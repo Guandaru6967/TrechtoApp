@@ -1,0 +1,95 @@
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+
+# NuGet packages
+packages/
+*.nupkg
+*.snupkg
+*.symbols.nupkg
+!**/packages/build/
+
+# .NET Core / .NET
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Node.js (if used)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Blazor / WebAssembly
+wwwroot/_framework/
+wwwroot/css/
+wwwroot/js/bundle.js*  # if using bundling
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# IDE – Rider
+.idea/
+*.sln.iml
+
+# Backup files
+*.bak
+*.tmp
+*.temp
+
+# Logs
+logs/
+*.log
+
+# Package Manager
+package-lock.json
+yarn.lock
+
+# Test results
+TestResults/
+*.trx
+
+# Profiling
+*.psess
+*.vsp
+*.vspx
+*.sap
+
+# Build results of old projects
+*.csproj.user
+*.vbproj.user
+*.fsproj.user
+
+# SQL Server files
+*.mdf
+*.ldf
+*.ndf
+
+# Azure Functions
+local.settings.json
+
+# Docker
+.dockerignore
+docker-compose*.override.yml
+
+# Misc
+.DS_Store
+Thumbs.db

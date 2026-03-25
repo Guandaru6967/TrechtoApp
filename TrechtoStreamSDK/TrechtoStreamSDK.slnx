@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="../../StreamingSDK.Domain/StreamingSDK.Domain.csproj" />
+  <Project Path="../../StreamingSDK.Server/StreamingSDK.Server.Client/StreamingSDK.Server.Client.csproj" />
+  <Project Path="../../StreamingSDK.Server/StreamingSDK.Server/StreamingSDK.Server.csproj" />
+  <Project Path="../../StreamSDK/StreamingSDK.Application/StreamingSDK.Application.csproj" />
+  <Project Path="../TrechtoStreamSDK.Client/TrechtoStreamSDK.Client.csproj" Id="15b6c404-e6f4-4d4f-ba61-68987377de2b" />
+  <Project Path="TrechtoStreamSDK.csproj" />
+</Solution>

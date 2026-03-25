@@ -1,0 +1,74 @@
+﻿using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using TrechtoStreamSDK.Client.Services;
+using TrechtoStreamSDK.Client.ViewModels;
+
+namespace TrechtoStreamSDK.Client.Pages
+{
+          public partial class MeetingSession
+          {
+                    [Inject]
+                    IJSRuntime JS { get; set; }
+                    [Inject]
+                    MeetingViewModel ViewModel { get; set; }
+
+                    [Inject]
+                    MeetingRoomService MeetingService { get; set; }
+
+                    [Parameter]
+                    public string UserId { get; set; } = string.Empty;
+                    [Parameter]
+                    public string MeetingId { get; set; }=string.Empty;
+                    [Parameter]
+                    public string UserName { get; set; } = string.Empty;
+                    protected override void OnInitialized()
+                    {
+                              base.OnInitialized();
+                              MeetingService.OnMemberJoined += (sender,e) =>
+                              {
+                                        StateHasChanged();
+
+                              };
+                              MeetingService.OnMemberLeft += (sender, e) =>
+                              {
+                                        StateHasChanged();
+
+                              };
+                              MeetingService.OnMemberToggleStream += (sender, e) =>
+                              {
+
+                                        StateHasChanged();
+                              };
+                              MeetingService.OnUserJoined += (sender, e) =>
+                              {
+
+                                        StateHasChanged();
+                              };
+                              MeetingService.OnMeetingJoined += (sender, e) =>
+                              {
+
+
+                              }; 
+                    }
+                    protected override async  Task OnAfterRenderAsync(bool firstRender)
+                    {
+                              await  base.OnAfterRenderAsync(firstRender);
+                              if (firstRender) 
+                              {
+                                        await MeetingService.InitJSAsync(await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/MeetingSession.razor.js"));
+                              }
+                    }
+                    public async Task JoinRoomFunction() 
+                    {
+                              if (ViewModel.IsJoining == false)
+                              {
+                                       
+                                        ViewModel.IsJoining = true;
+                                        ViewModel.IsWaitingRoom = false;
+                                        await MeetingService.JoinMeeting(string.Empty, UserId);
+                                        
+                              }
+                    }
+
+          }
+}
