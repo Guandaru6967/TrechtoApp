@@ -28,17 +28,18 @@ namespace TrechtoStreamSDK.Client.Services
                               if (isreceiver)
                               {
                                         await CreateRecvTransportAsync(transportparams);
+                                        SendTransportAvailable = true;
                               }
                               else
                               {
                                         await CreateSendTransportAsync(transportparams);
+                                        RecvTransportAvailable= true;
                               }
                              
                     }
 
                     public async Task LoadDeviceAsync(string rtpCapabilities)
                     {
-                              
                               await JSModule.InvokeVoidAsync("LoadDeviceRtpCapabilities", rtpCapabilities);
                     }
 
@@ -48,10 +49,10 @@ namespace TrechtoStreamSDK.Client.Services
                               return await JSModule.InvokeAsync<string>("CreateSendTransport", options);
                     }
 
-                    public async Task<string> GetRtpCapabilites() 
+                    public async Task<string?> GetRtpCapabilites() 
                     {
    
-                              return await JSModule.InvokeAsync<string>("GetRtpCapabilities");
+                              return await JSModule.InvokeAsync<string?>("GetRtpCapabilities");
                     }
 
                     public async Task<string> CreateRecvTransportAsync(string options)
@@ -59,14 +60,29 @@ namespace TrechtoStreamSDK.Client.Services
                               
                               return await JSModule.InvokeAsync<string>("CreateRecvTransport", options);
                     }
-
+                    public async Task CloseVideoProducers() 
+                    {
+                              await JSModule.InvokeVoidAsync("CloseVideoProducers");
+                    }
+                    public async Task SwapVideoProducer(IJSObjectReference stream) 
+                    {
+                              await JSModule.InvokeVoidAsync("SwapVideoTracks",stream);
+                    }
+                    public async Task ToggleVideoTracks() 
+                    {
+                              await JSModule.InvokeVoidAsync("ToggleVideoTracks", CameraStream is null?ScreenStream:CameraStream);
+                    }
+                    public async Task ToggleAudioTracks() 
+                    {
+                              await JSModule.InvokeVoidAsync("ToggleAudioTracks", CameraStream,ScreenStream);
+                    }
                     public async Task<IJSObjectReference> GetUserMediaAsync(string audiodevice,string videodevice) 
                     {
                               if(JSModule is null) 
                               {
                                         return null;
                               }
-                              return await JSModule.InvokeAsync<IJSObjectReference>("OpenMediaDevices",audiodevice,videodevice);
+                              return await JSModule.InvokeAsync<IJSObjectReference>("OpenMediaStream", MeetingVM.MeetingParticipant.Mic, MeetingVM.MeetingParticipant.Camera,audiodevice==string.Empty?null:audiodevice, videodevice == string.Empty ? null : videodevice);
                     }
                    public async Task<IJSObjectReference> GetUserMediaAsync(bool audio,bool video)=> await JSModule.InvokeAsync<IJSObjectReference>("StartUserMedia", audio,video);
 
@@ -86,9 +102,9 @@ namespace TrechtoStreamSDK.Client.Services
                           return   await JSModule.InvokeAsync<string>("ProduceVideo", stream);
                     }
 
-                    public async Task<string> CreateConsumerAsync(string options)
+                    public async Task<string> CreateConsumerAsync(string participantid, string kind, string consumerid, string producerid, string options)
                     {
-                              return await JSModule.InvokeAsync<string>("CreateConsumer", options);
+                              return await JSModule.InvokeAsync<string>("CreateConsumer", participantid, kind, consumerid, producerid, options);
                     }
                               
                    public async ValueTask DisposeAsync()

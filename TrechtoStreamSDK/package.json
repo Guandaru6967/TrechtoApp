@@ -21,7 +21,6 @@
     "@tailwindcss/cli": "^4.2.1",
     "@tailwindcss/postcss": "^4.2.1",
     "mediasfu-reactjs": "^4.2.4",
-    "mediasoup-client": "^3.18.7",
     "socket.io-client": "^4.8.3"
   },
   "description": ""

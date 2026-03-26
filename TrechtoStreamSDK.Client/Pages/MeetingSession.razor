@@ -1,4 +1,6 @@
 ﻿@page "/meeting-session/{meetingId}/{userId}"
+@using Microsoft.AspNetCore.Components.Web
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender:false){})
 @if(ViewModel.IsJoining)
 {
                <TrechtoStreamSDK.Client.Components.LoadingComponent Message="Joining Meeting"></TrechtoStreamSDK.Client.Components.LoadingComponent>
@@ -9,7 +11,7 @@ else
 @if(ViewModel.IsWaitingRoom)
           {
                     
-                         <TrechtoStreamSDK.Client.Components.WaitingRoomComponent UserId="@UserId" JoinMeetingFunction="JoinRoomFunction" UserName="@UserName"></TrechtoStreamSDK.Client.Components.WaitingRoomComponent>
+                         <TrechtoStreamSDK.Client.Components.WaitingRoomComponent UserId="@UserId"  JoinMeetingFunction="JoinRoomFunction" UserName="@UserName"></TrechtoStreamSDK.Client.Components.WaitingRoomComponent>
           }
           else
           {

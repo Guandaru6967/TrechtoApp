@@ -21,9 +21,18 @@ namespace TrechtoStreamSDK.Client.Pages
                     public string MeetingId { get; set; }=string.Empty;
                     [Parameter]
                     public string UserName { get; set; } = string.Empty;
+                    protected override async Task OnParametersSetAsync()
+                    {
+                              await base.OnParametersSetAsync();
+                              ViewModel.Meeting.Id = MeetingId;
+                    }
                     protected override void OnInitialized()
                     {
                               base.OnInitialized();
+                              MeetingService.OnMeetingLoaded += (sender, e) =>
+                              {
+                                        StateHasChanged();
+                              };
                               MeetingService.OnMemberJoined += (sender,e) =>
                               {
                                         StateHasChanged();
@@ -52,10 +61,13 @@ namespace TrechtoStreamSDK.Client.Pages
                     }
                     protected override async  Task OnAfterRenderAsync(bool firstRender)
                     {
+    
                               await  base.OnAfterRenderAsync(firstRender);
                               if (firstRender) 
                               {
+                                      
                                         await MeetingService.InitJSAsync(await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/MeetingSession.razor.js"));
+                                      
                               }
                     }
                     public async Task JoinRoomFunction() 
@@ -66,6 +78,7 @@ namespace TrechtoStreamSDK.Client.Pages
                                         ViewModel.IsJoining = true;
                                         ViewModel.IsWaitingRoom = false;
                                         await MeetingService.JoinMeeting(string.Empty, UserId);
+                                        StateHasChanged();
                                         
                               }
                     }

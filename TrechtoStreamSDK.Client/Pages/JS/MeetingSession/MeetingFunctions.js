@@ -1,4 +1,5 @@
 ﻿// mediaSfu.js – ES module
+import * as mediasoupClient from "mediasoup-client";
 let PageReference = null;
 let Device = null;
 let SendTransport = null;
@@ -25,6 +26,71 @@ export async function StartUserMedia(audio = true, video = true) {
     video: video === false ? false : { width: 1280, height: 720, frameRate: 30 },
     audio: audio
   });
+}
+export async function ToggleAudio(camerastream,screenstream) {
+ if (camerastream !== null) {
+  for (var audioTrack of camerastream.getAudioTracks()) {
+   audioTrack.enabled = !audioTrack.enabled;
+  }
+ }
+  if (screenstream !== null) {
+   for (var audioTrack of screenstream.getAudioTracks()) {
+    audioTrack.enabled = !audioTrack.enabled;
+   }
+ }
+}
+
+export async function ToggleVideo(stream) {
+ if (stream !== null) {
+  for (var videoTrack of stream.getVideoTracks()) {
+   videoTrack.enabled = !videoTrack.enabled;
+  }
+ }
+}
+
+export async function SwapVideoTracks(newTrack)
+{
+ var videoproducers = Producers.get("video");
+ const firstEntry = videoproducers.entries().next().value;
+
+ if (firstEntry) {
+  const [producerid, producer] = firstEntry;
+  console.log(producerid, producer);
+  await producer.replaceTrack({ track: newTrack });
+  return true;
+ }
+
+}
+
+export async function OpenMediaStream(audioenabled,videoenabled,audioDeviceId = null, videoDeviceId = null) {
+ try {
+  const constraints = {
+   audio: audioenabled?{
+    deviceId: audioDeviceId ? { exact: audioDeviceId } : undefined,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true
+   }:false,
+   video: videoenabled?{
+    deviceId: videoDeviceId ? { exact: videoDeviceId } : undefined,
+    width: { ideal: 1920 },   // try Full HD
+    height: { ideal: 1080 },
+    frameRate: { ideal: 30, max: 60 }
+   }:false
+  };
+
+  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  WaitingRoomMediaStream = stream;
+  const videoElement = document.getElementById("videoElement");
+
+  videoElement.srcObject = stream;  // stream = MediaStream
+  videoElement.play();
+  return "success"
+
+ } catch (err) {
+  return parseMediaError(err)
+
+ }
 }
 
 export async function StartScreenShare() {
@@ -68,13 +134,18 @@ export function LoadMeetingRoom(meetingRoomInstance) { MeetingRoom = meetingRoom
 export function LoadMeetingRoomService(serviceInstance) { MeetingRoomService = serviceInstance; }
 
 export async function CreateDevice() {
-  Device = new mediasoupClient.Device();   // uses the global variable
+ console.log(mediasoupClient);
+ Device = new mediasoupClient.Device();   // uses the global variable
+ console.log("Device : ",Device);
 }
 
 export async function LoadDeviceRtpCapabilities(routerRtpCapabilities) {
+ console.log("Executing Device load " ,Device);
   if (!Device) throw new Error("Device not created");
-  const rtpCapabilities = JSON.parse(routerRtpCapabilities);
-  await Device.load({ rtpCapabilities });
+ const rtpCapabilities = JSON.parse(routerRtpCapabilities);
+ console.log("loading rtp capabilities ", rtpCapabilities);
+ await Device.load({ routerRtpCapabilities: rtpCapabilities });
+ console.log("loaded router rtp capabilities");
 }
 
 export function GetRtpCapabilities() {
@@ -93,14 +164,9 @@ export async function CreateSendTransport(transportOptions) {
     } catch (err) { errback(err); }
   });
 
-  SendTransport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
+  SendTransport.on("produce", async ({ kind, rtpParameters }, callback, errback) => {
     try {
-      const producerId = await MeetingRoomService.invoke("Produce", {
-        transportId: SendTransport.id,
-        kind,
-        rtpParameters,
-        appData
-      });
+     const producerId = await MeetingRoomService.invoke("SendClientProducerRtpParams", JSON.stringify(rtpParameters),kind);
       callback({ id: producerId });
     } catch (err) { errback(err); }
   });
@@ -111,8 +177,8 @@ export async function CreateSendTransport(transportOptions) {
 export async function CreateRecvTransport(transportOptions) {
   if (!Device) throw new Error("Device not loaded");
   const params = JSON.parse(transportOptions);
-  RecvTransport = Device.createRecvTransport(params);
-
+ RecvTransport = Device.createRecvTransport(params);
+ console.log("Created recv transport ", RecvTransport, RecvTransport.connectionState," params : ",params);
   RecvTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
     try {
       await MeetingRoomService.invoke("ForwardDTLSParams", true, JSON.stringify(dtlsParameters));
@@ -122,38 +188,75 @@ export async function CreateRecvTransport(transportOptions) {
       errback(err);
     }
   });
+ 
 
   return RecvTransport.id;
 }
 
-export async function ProduceAudio(track) {
-  if (!SendTransport) throw new Error("SendTransport not created");
-  const producer = await SendTransport.produce({ track, appData: { mediaTag: "audio" } });
-  Producers.set(producer.id, producer);
+export async function ProduceAudio(stream) {
+ if (!SendTransport) throw new Error("SendTransport not created");
+ 
+ if (stream.getAudioTracks().length < 1)
+ {
+  return;
+ }
+ var track = stream.getAudioTracks()[0];
+ const producer = await SendTransport.produce({ track});
+
+ if (!Producers.has("audio")) {
+  Producers.set("audio", new Map([[producer.id, producer]]));
+ }
+ else {
+  Producers.get("audio").set(producer.id, producer);
+ }
   return producer.id;
 }
-
-export async function ProduceVideo(track) {
-  if (!SendTransport) throw new Error("SendTransport not created");
-  const producer = await SendTransport.produce({
-    track,
-    encodings: [
-      { maxBitrate: 100000 },
-      { maxBitrate: 300000 },
-      { maxBitrate: 900000 }
-    ],
-    appData: { mediaTag: "video" }
-  });
-  Producers.set(producer.id, producer);
+  
+export async function ProduceVideo(stream) {
+ if (!SendTransport) throw new Error("SendTransport not created");
+ if (stream.getVideoTracks().length < 1) {
+  return;
+ }
+ var track = stream.getVideoTracks()[0];
+ const producer = await SendTransport.produce({
+  track,
+  encodings: [
+   { maxBitrate: 100000 },
+   { maxBitrate: 300000 },
+   { maxBitrate: 900000 }
+  ],
+  appData: { mediaTag: "video" }
+ });
+ if (!Producers.has("video")) {
+  Producers.set("video", new Map([[producer.id, producer]]));
+ }
+ else
+ {
+  Producers.get("videos").set(producer.id, producer);
+ }
   return producer.id;
 }
 
 export function CloseProducer(producerId) {
-  const producer = Producers.get(producerId);
-  if (producer) { producer.close(); Producers.delete(producerId); }
+ var producer = null;
+ if (Producers.has("video")) {
+  if (Producers.get("video").has(producerId)) {
+   producer = Producers.get("videos").get(producerId);
+  }
+ }
+ if (Producers.has("audio")) {
+  if (Producers.get("audio").has(producerId)) {
+   producer = Producers.get("audio").get(producerId);
+  }
+ }
+ if (producer)
+ {
+  producer.close();
+  Producers.delete(producerId);
+ }
 }
 
-export async function CreateConsumer(consumerOptions) {
+export async function CreateConsumer(participantid, kind,  consumerid, producerid,consumerOptions) {
   if (!RecvTransport) throw new Error("RecvTransport not created");
   const params = JSON.parse(consumerOptions);
   const consumer = await RecvTransport.consume({
@@ -162,12 +265,13 @@ export async function CreateConsumer(consumerOptions) {
     kind: params.kind,
     rtpParameters: params.rtpParameters
   });
-  Consumers.set(consumer.id, consumer);
-  return {
+ Consumers.set(consumer.id, consumer);
+ await MeetingRoomService.invokeMethodAsync("AddMemberTrack", participantid, kind, consumerid, producerid,consumer.track);
+ /* return {
     consumerId: consumer.id,
     kind: consumer.kind,
     track: consumer.track
-  };
+  };*/
 }
 
 export function ResumeConsumer(consumerId) {
