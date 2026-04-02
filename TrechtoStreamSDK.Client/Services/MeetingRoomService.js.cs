@@ -1,0 +1,158 @@
+﻿using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.JSInterop;
+using StreamingSDK.Application.MediaSfuDefinitions.Requests;
+using TrechtoStreamSDK.Client.ViewModels;
+
+namespace TrechtoStreamSDK.Client.Services
+{
+          public partial class MeetingRoomService
+          {
+                    [JSInvokable]
+                    public async Task LoadCameraVideoTrack(IJSObjectReference track) 
+                    {
+                              CameraVideoTrack = track;
+                    }
+                    [JSInvokable]
+                    public async Task LoadScreenVideoTrack(IJSObjectReference track)
+                    {
+                              ScreenVideoTrack = track;
+                    }
+                    [JSInvokable]
+                    public async Task LoadScreenAudioTrack(IJSObjectReference track)
+                    {
+                              ScreenAudioTrack = track;
+                    }
+                    [JSInvokable]
+                    public async Task LoadMicAudioTrack(IJSObjectReference track)
+                    {
+                              MicAudioTrack = track;
+                    }
+                    [JSInvokable]
+                    public async Task SetMemberResolution(string participantid,int width,int height) 
+                    {
+                              var participant=MeetingVM.MemberTracks.FirstOrDefault(x => x.ParticipantId == participantid);
+                              if(participant is not null) 
+                              {
+                                        participant.Width = width;
+                                        participant.Height = height;
+                              }
+                    }
+                    [JSInvokable]
+                    public async Task SetUserResolution(int width, int height)
+                    {
+                              Width = width;
+                              Height = height;
+                    }
+                    [JSInvokable]
+                    public async Task AddMemberTrack(string participantid, string kind, string consumerid, string producerid, IJSObjectReference track)
+                    {
+                              Console.WriteLine($"Adding member track  {track is null} of type {kind} {track}");
+                              var participant = MeetingVM.Participants.Where(x => x.ParticipantId == participantid).FirstOrDefault();
+                              participant.Connecting = false;
+
+                              if (participant.ProducerTracks.AudioProducerId == producerid || participant.ProducerTracks.SecondaryAudioProducerId == producerid || participant.ProducerTracks.VideoProducerId == producerid)
+                              {
+                                        participant.Connected = true;
+
+                              }
+                              MeetingVM.MemberTracks.Add(new MemberTracks { Kind = kind, TrackJSObject = track, ParticipantId = participantid, ProducerId = producerid });
+                             
+                              MeetingVM.IsJoining = MeetingVM.Participants.All(x => x.Connected);
+                              OnMeetingLoaded?.Invoke(this, new EventArgs());
+                              Console.WriteLine($"IsJoinedMeeting  :{kind} isjoining : {MeetingVM.IsJoining}"  );
+                    }
+                    [JSInvokable]
+                    public async Task ForwardDTLSParams(bool isreceiver, string dtlsparams)
+                    {
+                              Console.WriteLine($"Forwarding DTLS paramerters  {isreceiver} ");
+
+                              await connection.InvokeAsync("ForwardDTLSParamaters", new DtlsParametersRequest
+                              {
+                                        DtlsParameters = dtlsparams,
+                                        IsReceiver = isreceiver,
+                                        MeetingId = MeetingVM.Meeting.Id,
+                                        ParticipantId = MeetingVM.MeetingParticipant.Id
+                              });
+                    }
+                    [JSInvokable]
+                    public async Task OnProducerPause(string participantid)
+                    {
+                              Console.WriteLine($"{participantid} has been paused");
+                              OnMemberTrackPause?.Invoke(this, new EventArgs { });
+                    }
+                    [JSInvokable]
+                    public async Task OnProducerResume(string participantid)
+                    {
+                              Console.WriteLine($"{participantid} has been resumed");
+                              OnMemberTrackResume?.Invoke(this, new EventArgs { });
+                    }
+                    [JSInvokable]
+                    public async Task LoadScreenStream(IJSObjectReference stream) 
+                    {
+                              Console.WriteLine("Loaded ScreenStream");
+                              ScreenStream = stream;
+                    }
+                    [JSInvokable]
+                    public async Task LoadUserStream(IJSObjectReference stream)
+                    {
+                              Console.WriteLine("Loaded CameraStream");
+                              CameraStream = stream;
+                    }
+                    [JSInvokable]
+                    public async Task SetSenderTransportAvailability(bool active)
+                    {
+                              SendTransportAvailable = active;
+                              if (active)
+                              {
+                                        await StreamUserMedia();
+                                        await StreamScreenMedia();
+                              }
+                    }
+                    [JSInvokable]
+                    public async Task SetReceiverTransportAvailability(bool active)
+                    {
+                              RecvTransportAvailable = active;
+                              if (active)
+                              {
+                                        await InvokeGetParticipantProducers();
+                              }
+                    }
+                    [JSInvokable]
+                    public async Task OnMicAudioTrackClose() 
+                    {
+                              
+                    }
+                    [JSInvokable]
+                    public async Task OnDeviceError(string error,string device) 
+                    {
+                              OnMediaDeviceError?.Invoke(this, new DeviceErrorArgs { ErrorTitle = "Error opening " + device, ErrorMessage = error });
+                    }
+                    [JSInvokable]
+                    public async Task OnScreenAudioTrackClose()
+                    {
+                    }
+                    [JSInvokable]
+                    public async Task OnCameraVideoTrackClose() 
+                    {
+                    }
+                    [JSInvokable]
+                    public async Task OnScreenVideoTrackClose()
+                    {
+                    }
+                    [JSInvokable]
+                    public async Task CleanStreams() 
+                    {
+                              if(CameraStream is not null) 
+                              {
+                                        await CameraStream.DisposeAsync();
+                                        CameraStream = null;
+                              }
+
+                              if (ScreenStream is not null)
+                              {
+                                        await ScreenStream.DisposeAsync();
+                                        ScreenStream = null;
+                              }
+                    }
+          }
+}

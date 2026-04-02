@@ -1,8 +1,8 @@
 ﻿using Microsoft.JSInterop;
+using StreamingSDK.Application.ResponseSchema;
 
 namespace TrechtoStreamSDK.Client.Services
-{
-          public class ParticipantStreamToggleEventArgs 
+{ public class ParticipantStreamToggleEventArgs 
           {
                     public bool IsScreen { get; set; } = false;
                     public bool IsAudio { get; set; } = false;
@@ -13,10 +13,31 @@ namespace TrechtoStreamSDK.Client.Services
                     public IJSObjectReference Track { get; set; }
                     public string ParticipantId { get; set; } = string.Empty;
           }
+          public class ParticipantPresentingArgs : EventArgs 
+          {
+                    public string ParticipantId { get; set; }=string.Empty;
+                    public bool ToggleAction { get; set; } = false;
+          }
           public class ParticipantStreamArgs : EventArgs
           {
                     public IJSObjectReference Stream { get; set; }
                    
+          }
+          public class DeviceErrorArgs : EventArgs 
+          {
+                    public string ErrorMessage { get; set; } = string.Empty;
+                    public string ErrorTitle { get; set; } = string.Empty;
+          }
+          public class ParticipantJoinedArgs : EventArgs
+          {
+                    public string ParticipantId { get; set; } = string.Empty;
+                    public string ParticipantUserName { get; set; } = string.Empty; 
+          }
+          public class ParticipantLeftArgs : EventArgs
+          {
+                    public MeetingLeaveReason Reason { get; set; } = MeetingLeaveReason.NONE;
+                    public string ParticipantId { get; set; } = string.Empty;
+                    public string ParticipantUserName { get; set; } = string.Empty;
           }
           public partial class MeetingRoomService
           {
@@ -24,8 +45,8 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler OnMeetingLeave;
                     public event EventHandler OnMeetingJoined;
 
-                    public event EventHandler OnMemberJoined;
-                    public event EventHandler OnMemberLeft;
+                    public event EventHandler<ParticipantJoinedArgs> OnMemberJoined;
+                    public event EventHandler<ParticipantLeftArgs> OnMemberLeft;
 
                     public event EventHandler OnMeetingDisconnected;
                     public event EventHandler OnMeetingReconnected;
@@ -44,6 +65,17 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler OnAllParticipantsLoaded;
                     public event EventHandler<ParticipantStreamArgs> OnScreenStreamReady;
                     public event EventHandler<ParticipantStreamArgs> OnUserStreamReady;
+                    public event EventHandler<DeviceErrorArgs> OnMediaDeviceError;
+                    public event EventHandler<ParticipantPresentingArgs> OnMemberPresenting;
+
+                    public event EventHandler OnMemberTrackPause;
+                    public event EventHandler OnMemberTrackResume;
+                    public event EventHandler OnUserTracksConnected;
+                    public event EventHandler OnMemberStreamToggle;
+
+
+
 
           }
-}
+
+         }

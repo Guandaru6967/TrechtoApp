@@ -1,170 +1,235 @@
-﻿
-@using Microsoft.JSInterop
+﻿@using Microsoft.JSInterop
+@using System.Text.Json
 @using TrechtoStreamSDK.Client.Services
 @using TrechtoStreamSDK.Client.ViewModels
 @inject MeetingRoomService MeetingService
 @inject MeetingViewModel ViewModel
 
+
 <div class="poppins-regular  bg-background-50 text-themeColorB h-full min-h-screen overflow-hidden" style="height: auto; min-height: 100%;">
-    <!-- Main App Container -->
-    <div class="relative w-full h-screen flex flex-col overflow-hidden bg-background-100">
-        
-        <!-- Header / Top Bar -->
-        <header class="absolute top-0 left-0 w-full z-10 px-6 py-4 flex justify-between items-center pointer-events-none">
-            <div class="pointer-events-auto flex items-center gap-3 glass-panel px-4 py-2 rounded-full shadow-sm">
-                <div class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></div>
-                <span class="text-sm font-semibold text-neutral-700">12:45</span>
-                <div class="w-px h-4 bg-neutral-300 mx-1"></div>
-                <span class="text-sm font-medium text-neutral-600">Weekly Design Sync</span>
-            </div>
-            
-            <div @onclick="@ToggleView" class="pointer-events-auto glass-panel p-2 rounded-full shadow-sm hover:bg-white transition-colors cursor-pointer">
-                <i data-lucide="layout-grid"  class="w-5 h-5 text-neutral-600"></i>
-            </div>
-        </header>
 
-        <!-- Main Content Area: Flex Container to prevent overlap -->
-        <main class="flex-1 flex flex-row h-full relative overflow-hidden pt-20 pb-24 px-4 lg:px-6 gap-4">
-            
-            <!-- Video Grid Container (Flex-1 to take available space) -->
-            <!-- GRID MODE (Default) -->
-                              <div id="grid-view" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 h-full content-center">
+          <!-- Main App Container -->
+          <div class="relative w-full h-screen flex flex-col overflow-hidden bg-background-100">
 
-                                        @foreach (var member in ViewModel.Participants)
+                    <!-- Header / Top Bar -->
+                    <header class="absolute top-0 left-0 w-full z-10 px-6 py-4 flex justify-between items-center pointer-events-none">
+                              <div class="pointer-events-auto flex items-center gap-3 glass-panel px-4 py-2 rounded-full shadow-sm">
+                                        <div class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></div>
+                                        <span class="text-sm font-semibold text-neutral-700">@ViewModel?.Meeting?.StartTime.ToString(@"hh\:mm tt")</span>
+                                        <div class="w-px h-4 bg-neutral-300 mx-1">
+                                        </div>
+                                        <span class="text-sm font-medium text-neutral-600">@ViewModel?.Meeting?.Title</span>
+                              </div>
+
+                              <!-- View Toggle Buttons -->
+
+                              @*      <div class="bg-neutral-100 p-1 rounded-small flex gap-1 border border-neutral-200">
+                                        <button onclick="@(async () => await SetGridMode())" id="btn-grid" class="p-1.5 rounded-small bg-white shadow-xs text-primary-600 transition-all hover:text-primary-700" title="Grid View">
+                                                  <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                                        </button>
+                                        <button onclick="@(async ()=>await SetSpotlightMode())" id="btn-spotlight" class="p-1.5 rounded-small text-neutral-500 hover:bg-white hover:shadow-xs hover:text-neutral-900 transition-all" title="Spotlight View">
+                                                  <i data-lucide="layout" class="w-4 h-4"></i>
+                                        </button>
+                              </div> *@
+
+                              <div onclick="@(async () => await ToggleView())" class="pointer-events-auto glass-panel p-2 rounded-full shadow-sm hover:bg-white transition-colors cursor-pointer">
+                                        @if (IsGridMode)
+                                        {
+
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-neutral-600"><rect width="18" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /></svg>
+                                        }
+                                        else
+                                        {
+                                                  <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-neutral-600"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>
+                                        }
+              
+                              </div>
+                    </header>
+
+                    <!-- Main Content Area: Flex Container to prevent overlap -->
+                    <main class="flex-1 flex flex-row h-full relative overflow-hidden pt-20 pb-24 px-4 lg:px-6 gap-4">
+
+                              <!-- Video Grid Container (Flex-1 to take available space) -->
+                              @if (IsGridMode)
+                              {
+                                        <!-- GRID MODE (Default) -->
+                                        <!--div id="grid-view" class="grid h-full w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-fr gap-4"-->
+                                                  <div id="grid-view" class="grid h-full w-full gap-4 auto-rows-fr"  style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+
+                                                  @foreach (var member in ViewModel.Participants)
                                                   {
-                                                  var participant = ViewModel.JoinedParticipants.Where(x => x.Id ==member.ParticipantId).FirstOrDefault();
-                                                  var IsUser = member.ParticipantId == ViewModel.MeetingParticipant.Id;
+                                                            var participant = ViewModel.JoinedParticipants.Where(x => x.Id == member.ParticipantId).FirstOrDefault();
+                                                          
+                                                            var IsUser = member.ParticipantId == ViewModel.MeetingParticipant.Id;
                                                             var userClassName = (IsUser ? "user-video" : participant?.UserId);
                                                             var nameTag = IsUser ? "YOU" : participant?.UserName;
 
-                                                  bool audioEnabled = participant is null ? false: participant.Mic;
-                                                  bool videoEnabled = participant is null ? false : participant.Camera;
+                                                            bool audioEnabled = participant is null ? false : member.IsAudioEnabled;
+                                                            bool videoEnabled = participant is null ? false : member.IsVideoEnabled;// ||participant.Screen;
+                                                            Console.WriteLine($"participant : audio : {audioEnabled} video:  {videoEnabled} , user: {IsUser}");
+                                                           
 
-                                                         @*    if (PeerStreams.ContainsKey(participant.UserId))
-                                                            {
-                                                                      var stream = PeerStreams[participant.UserId];
-                                                                      if (stream is not null)
+                                                            <div @key="member.ParticipantId" class="relative aspect-video rounded-large max-h-[75vh]   shadow-lg group cursor-pointer @(videoEnabled ? "bg-black" : "bg-ThemeColorA")" ondblclick="@(() => ToggleView(participant.Id))">
+                                                                      @if (audioEnabled)
                                                                       {
-                                                                                var audioTrack = stream.GetAudioTracks().FirstOrDefault();
-                                                                                if (audioTrack is not null)
-                                                                                {
-                                                                                          audioEnabled = audioTrack.Enabled;
-                                                                                }
-                                                                                var videoTrack = stream.GetVideoTracks().FirstOrDefault();
-                                                                                if (videoTrack is not null)
-                                                                                {
-                                                                                          videoEnabled = videoTrack.Enabled;
-                                                                                }
+                                                                                <audio id="audio-@participant?.Id" play></audio>
                                                                       }
-                                                                      Console.WriteLine($"Video for user id {participant.UserId} {videoEnabled} and audio {audioEnabled}");
-                                                            } *@
-
-                                                            <div class="relative shadow-lg group cursor-pointer @(videoEnabled?"bg-black":"bg-ThemeColorA")" @ondblclick="()=>ToggleView(participant.Id)">
-                                                                 @if(audioEnabled)
-                                                                 {
-                                                                      <audio id="audio-@participant?.Id" ></audio>
-                                                                 }
-                                                                      @if(videoEnabled)
-                                                                     {
-                                                                              <video id="video-@participant?.Id" class="@userClassName  w-full object-fit aspect-video rounded-lg shadow-lg @(videoEnabled?string.Empty:"bg-ThemeColorA")"></video>
+                                                                      @if (videoEnabled)
+                                                                      {
+                                                                                <video id="video-@participant?.Id" class="@userClassName  w-full object-cover aspect-video rounded-lg shadow-lg @(videoEnabled ? string.Empty : "bg-ThemeColorA")"></video>
                                                                       }
                                                                       else
                                                                       {
                                                                                 <div class="w-full aspect-video rounded-lg grid bg-ThemeColorA">
-                                                                                               <div class="h-4/5 grid aspect-square rounded-full text-black text-xl bg-ThemeColorD self-center place-self-center   items-center">
-                                                                                                         <div class="self-center text-6xl content-center text-center place-self-center items-center place-items-center"> @participant?.UserName.FirstOrDefault().ToString().ToUpper()</div>
-                                                                                               </div>
+                                                                                          <div class="h-4/5 grid aspect-square rounded-full text-black text-xl bg-ThemeColorD self-center place-self-center   items-center">
+                                                                                                    <div class="self-center text-6xl content-center text-center place-self-center items-center place-items-center"> @participant?.UserName.FirstOrDefault().ToString().ToUpper()</div>
+                                                                                          </div>
                                                                                 </div>
                                                                       }
+
                                                                       <div class="absolute top-2 left-2 flex space-x-2   p-1 rounded">
                                                                                 @if (IsUser)
                                                                                 {
-                                                                                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6  text-white">
-                                                                                                         <path fill-rule="evenodd" d="M18.685 19.097A9.723 9.723 0 0 0 21.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 0 0 3.065 7.097A9.716 9.716 0 0 0 12 21.75a9.716 9.716 0 0 0 6.685-2.653Zm-12.54-1.285A7.486 7.486 0 0 1 12 15a7.486 7.486 0 0 1 5.855 2.812A8.224 8.224 0 0 1 12 20.25a8.224 8.224 0 0 1-5.855-2.438ZM15.75 9a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" clip-rule="evenodd" />
-                                                                                               </svg>
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6  text-white">
+                                                                                                    <path fill-rule="evenodd" d="M18.685 19.097A9.723 9.723 0 0 0 21.75 12c0-5.385-4.365-9.75-9.75-9.75S2.25 6.615 2.25 12a9.723 9.723 0 0 0 3.065 7.097A9.716 9.716 0 0 0 12 21.75a9.716 9.716 0 0 0 6.685-2.653Zm-12.54-1.285A7.486 7.486 0 0 1 12 15a7.486 7.486 0 0 1 5.855 2.812A8.224 8.224 0 0 1 12 20.25a8.224 8.224 0 0 1-5.855-2.438ZM15.75 9a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" clip-rule="evenodd" />
+                                                                                          </svg>
                                                                                 }
-                                                                                else
+                                                                       @*          else
                                                                                 {
-                                                                                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6  text-green-500">
-                                                                                                              <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm13.36-1.814a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd" />
-                                                                                               </svg>
-                                                                                }
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6  text-green-500">
+                                                                                                    <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm13.36-1.814a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd" />
+                                                                                          </svg>
+                                                                                } *@
+
                                                                       </div>
                                                                       <div class="absolute top-2 right-2 flex space-x-2   text-white p-1 rounded">
-                                                                                <div >
-                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(audioEnabled == false)" class="size-6">
-                                                                                          <path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM18.584 5.106a.75.75 0 0 1 1.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 0 1-1.06-1.06 8.25 8.25 0 0 0 0-11.668.75.75 0 0 1 0-1.06Z" />
-                                                                                          <path d="M15.932 7.757a.75.75 0 0 1 1.061 0 6 6 0 0 1 0 8.486.75.75 0 0 1-1.06-1.061 4.5 4.5 0 0 0 0-6.364.75.75 0 0 1 0-1.06Z" />
-                                                                                </svg>
-                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(audioEnabled == true)" class="size-6">
-                                                                                          <path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM17.78 9.22a.75.75 0 1 0-1.06 1.06L18.44 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06l1.72-1.72 1.72 1.72a.75.75 0 1 0 1.06-1.06L20.56 12l1.72-1.72a.75.75 0 1 0-1.06-1.06l-1.72 1.72-1.72-1.72Z" />
-                                                                                </svg>
+                                                                                <div>
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(audioEnabled == false)" class="size-6">
+                                                                                                    <path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM18.584 5.106a.75.75 0 0 1 1.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 0 1-1.06-1.06 8.25 8.25 0 0 0 0-11.668.75.75 0 0 1 0-1.06Z" />
+                                                                                                    <path d="M15.932 7.757a.75.75 0 0 1 1.061 0 6 6 0 0 1 0 8.486.75.75 0 0 1-1.06-1.061 4.5 4.5 0 0 0 0-6.364.75.75 0 0 1 0-1.06Z" />
+                                                                                          </svg>
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(audioEnabled == true)" class="size-6">
+                                                                                                    <path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM17.78 9.22a.75.75 0 1 0-1.06 1.06L18.44 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06l1.72-1.72 1.72 1.72a.75.75 0 1 0 1.06-1.06L20.56 12l1.72-1.72a.75.75 0 1 0-1.06-1.06l-1.72 1.72-1.72-1.72Z" />
+                                                                                          </svg>
 
                                                                                 </div>
-                                                                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
-                                                                                <path d="M4.5 4.5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h8.25a3 3 0 0 0 3-3v-9a3 3 0 0 0-3-3H4.5ZM19.94 18.75l-2.69-2.69V7.94l2.69-2.69c.944-.945 2.56-.276 2.56 1.06v11.38c0 1.336-1.616 2.005-2.56 1.06Z" />
-                                                                      </svg>
-                                                                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(videoEnabled == false)" class="size-6">
-                                                                                <path d="M4.5 4.5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h8.25a3 3 0 0 0 3-3v-9a3 3 0 0 0-3-3H4.5ZM19.94 18.75l-2.69-2.69V7.94l2.69-2.69c.944-.945 2.56-.276 2.56 1.06v11.38c0 1.336-1.616 2.005-2.56 1.06Z" />
-                                                                      </svg>
-                                                                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(videoEnabled == true)" class="size-6">
-                                                                                <path d="M.97 3.97a.75.75 0 0 1 1.06 0l15 15a.75.75 0 1 1-1.06 1.06l-15-15a.75.75 0 0 1 0-1.06ZM17.25 16.06l2.69 2.69c.944.945 2.56.276 2.56-1.06V6.31c0-1.336-1.616-2.005-2.56-1.06l-2.69 2.69v8.12ZM15.75 7.5v8.068L4.682 4.5h8.068a3 3 0 0 1 3 3ZM1.5 16.5V7.682l11.773 11.773c-.17.03-.345.045-.523.045H4.5a3 3 0 0 1-3-3Z" />
-                                                                      </svg>
+
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(videoEnabled == false)" class="size-6">
+                                                                                          <path d="M4.5 4.5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h8.25a3 3 0 0 0 3-3v-9a3 3 0 0 0-3-3H4.5ZM19.94 18.75l-2.69-2.69V7.94l2.69-2.69c.944-.945 2.56-.276 2.56 1.06v11.38c0 1.336-1.616 2.005-2.56 1.06Z" />
+                                                                                </svg>
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(videoEnabled == true)" class="size-6">
+                                                                                          <path d="M.97 3.97a.75.75 0 0 1 1.06 0l15 15a.75.75 0 1 1-1.06 1.06l-15-15a.75.75 0 0 1 0-1.06ZM17.25 16.06l2.69 2.69c.944.945 2.56.276 2.56-1.06V6.31c0-1.336-1.616-2.005-2.56-1.06l-2.69 2.69v8.12ZM15.75 7.5v8.068L4.682 4.5h8.068a3 3 0 0 1 3 3ZM1.5 16.5V7.682l11.773 11.773c-.17.03-.345.045-.523.045H4.5a3 3 0 0 1-3-3Z" />
+                                                                                </svg>
 
                                                                       </div>
-                                                                      <div class="absolute left-2 bottom-2 bg-gray-500 bg-opacity-50 text-white p-1 rounded">
-                                                                                <span class="text-white text-sm">@(nameTag?.Length > 20 ? nameTag.Substring(0, 18) + "..." : nameTag)</span>
+                                                                      <div class="absolute left-2 bottom-2 bg-white  poppins-light text-ThemeColorA p-1 rounded rounded-md">
+                                                                                <span class="text-ThemeColorA text-sm">@(nameTag?.Length > 20 ? nameTag.Substring(0, 7) + "..." : nameTag)</span>
                                                                       </div>
-                                                                      <button class="absolute poppins-light bottom-2 text-sm bg-white text-ThemeColorA right-2   p-1 rounded opacity-0 group-hover:opacity-100" @onclick="async () => await ToggleFullScreen(participant.UserId)">
+                                                                      <button onclick="@(async() =>await ToggleFullScreen(participant?.Id))"  class="absolute poppins-light bottom-2 text-sm bg-white text-ThemeColorA right-2   p-1 rounded opacity-0 group-hover:opacity-100" >
                                                                                 @(hasFullScreen ? "⤢ Exit Fullscreen" : "⛶ Fullscreen")
                                                                       </button>
                                                             </div>
-                                                  
-                                             }
-                              </div>
 
-                              <!-- SPOTLIGHT MODE (Hidden by default) -->
-                              <div id="spotlight-view" class="hidden h-full flex flex-col lg:flex-row gap-4">
-                                        <!-- Main Stage -->
-                                        <div class="flex-1 bg-neutral-800 rounded-large overflow-hidden relative shadow-2xl ring-1 ring-neutral-700">
-                                                  <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80" class="w-full h-full object-cover" alt="Spotlight">
-                                                  <div class="absolute top-4 right-4 bg-primary-600 text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
-                                                            Speaker
-                                                  </div>
-                                                  <div class="absolute bottom-6 left-6 bg-black/60 backdrop-blur-md px-4 py-2 rounded-small flex items-center gap-3">
-                                                            <span class="text-white text-lg font-semibold">Sarah Miller</span>
-                                                            <div class="flex gap-1">
-                                                                      <div class="w-1 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                                                                      <div class="w-1 h-4 bg-green-500 rounded-full animate-pulse delay-75"></div>
-                                                                      <div class="w-1 h-2 bg-green-500 rounded-full animate-pulse delay-150"></div>
+                                                  }
+
+                                        </div>
+                              }
+                              else
+                              {
+                                        var participant = ViewModel.JoinedParticipants.Where(x => x.Id == SelectedParticipant.ParticipantId).FirstOrDefault();
+                                        var IsUser = SelectedParticipant.ParticipantId == ViewModel.MeetingParticipant.Id;
+                                        var userClassName = (IsUser ? "user-video" : participant?.UserId);
+                                        var nameTag = IsUser ? "YOU" : participant?.UserName;
+
+                                        bool audioEnabled = participant is null ? false : participant.Mic;
+                                        bool videoEnabled = participant is null ? false : participant.Camera;
+                                        <!-- SPOTLIGHT MODE (Hidden by default) -->
+                                        <div id="spotlight-view" class="w-full h-full flex flex-col">
+                                                  <!-- Main Stage: takes 3/4 of the remaining height -->
+                                                  <div class="flex-3  rounded-md rounded object-center content-center overflow-hidden self-center relative  w-2/3 min-h-[50vh] aspect-video">
+                                                            @if (SelectedParticipant.IsVideoEnabled)
+                                                            {
+                                                                      <video id="video-@SelectedMember?.Id" class="@(SelectedMember?.Id == ViewModel.Meeting.HostId ? "user-video" : SelectedMember?.UserId) p-4 inset-0 shrink-0  h-full aspect-video object-cover rounded-md">
+                                                                      </video>
+                                                            }
+                                                            else
+                                                            {
+                                                                      <div class="shrink-0  h-full aspect-video object-cover rounded rounded-md  grid bg-ThemeColorA">
+                                                                                <div class="h-4/5 grid aspect-square rounded-full text-black text-xl bg-ThemeColorD self-center place-self-center items-center">
+                                                                                          <div class="self-center text-6xl content-center text-center place-self-center items-center place-items-center">
+                                                                                                    @SelectedMember?.UserName.FirstOrDefault().ToString().ToUpper()
+                                                                                          </div>
+                                                                                </div>
+                                                                      </div>
+                                                            }
+
+                                                            <!-- Overlays (name, mic, camera, fullscreen button) – same as before -->
+                                                            <div class="absolute top-2 left-2 flex space-x-2 p-1 rounded">
+                                                                      <!-- user icon, etc. -->
                                                             </div>
+                                                            <div class="absolute top-2 right-2 flex space-x-2 text-white p-1 rounded">
+                                                                      <!-- audio/video indicators -->
+                                                            </div>
+                                                            <div class="absolute left-2 bottom-2 bg-white bg-opacity-50 poppins-bold text-ThemeColorA p-1 rounded-large">
+                                                                      <span class="text-white text-sm">@(nameTag?.Length > 20 ? nameTag.Substring(0, 18) + "..." : nameTag)</span>
+                                                            </div>
+                                                            <button class="absolute poppins-light bottom-2 text-sm bg-white text-ThemeColorA right-2 p-1 rounded rounded-md "
+                                                                    onclick="@(async () => await ToggleFullScreen(participant.UserId))">
+                                                                      @(hasFullScreen ? "⤢ Exit Fullscreen" : "⛶ Fullscreen")
+                                                            </button>
                                                   </div>
-                                        </div>
 
-                                        <!-- Side List -->
-                                        <div class="w-full lg:w-64 flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto lg:h-full shrink-0 pb-2 lg:pb-0">
-                                                  <!-- List Item 1 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover">
-                                                            <div class="absolute bottom-1 left-1 bg-black/60 px-2 py-0.5 rounded-sm text-xs text-white">David</div>
-                                                  </div>
-                                                  <!-- List Item 2 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover">
-                                                            <div class="absolute bottom-1 left-1 bg-black/60 px-2 py-0.5 rounded-sm text-xs text-white">Elena</div>
-                                                  </div>
-                                                  <!-- List Item 3 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <div class="w-full h-full flex items-center justify-center bg-primary-900 text-white font-bold">MK</div>
-                                                            <div class="absolute bottom-1 left-1 bg-black/60 px-2 py-0.5 rounded-sm text-xs text-white">Michael</div>
-                                                  </div>
-                                                  <!-- List Item 4 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover">
-                                                            <div class="absolute bottom-1 left-1 bg-primary-600 px-2 py-0.5 rounded-sm text-xs text-white">You</div>
+                                                  <!-- Bottom Participants Row: takes 1/4 of the remaining height, scrolls horizontally -->
+                                                  <div class="flex-1 w-full overflow-x-auto flex flex-nowrap gap-3 py-3 px-2 min-h-0">
+                                                            @foreach (var member in ViewModel.Participants.Where(x => x.ParticipantId != SelectedParticipant.ParticipantId))
+                                                            {
+                                                                       participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == member.ParticipantId);
+                                                                       IsUser = member.ParticipantId == ViewModel.MeetingParticipant.Id;
+                                                                       userClassName = IsUser ? "user-video" : participant?.UserId;
+                                                                       nameTag = IsUser ? "YOU" : participant?.UserName;
+                                                                       audioEnabled = participant?.Mic ?? false;
+                                                                       videoEnabled = participant?.Camera ?? false;
+
+                                                                      <div @key="participant.Id"
+                                                                           class="relative flex rounded-large group cursor-pointer min-h-[15vh]  aspect-video shrink-0 @(videoEnabled ? "bg-black" : "bg-ThemeColorA")"
+                                                                           ondblclick="@(async () => await ToggleView(participant?.Id))">
+
+                                                                                @if (videoEnabled)
+                                                                                {
+                                                                                          <video id="video-@participant?.Id"
+                                                                                                 class="@userClassName w-full h-full object-cover rounded-lg">
+                                                                                          </video>
+                                                                                }
+                                                                                else
+                                                                                {
+                                                                                          <div class="w-full aspect-video rounded-lg grid bg-ThemeColorA">
+                                                                                                    <div class="h-4/5 grid aspect-square rounded-full text-black text-xl bg-ThemeColorD self-center place-self-center items-center">
+                                                                                                              <div class="self-center text-6xl content-center text-center place-self-center items-center place-items-center">
+                                                                                                                        @participant?.UserName.FirstOrDefault().ToString().ToUpper()
+                                                                                                              </div>
+                                                                                                    </div>
+                                                                                          </div>
+                                                                                }
+
+                                                                                <!-- Overlays (same as main stage) -->
+                                                                                <div class="absolute top-2 left-2 flex space-x-2 p-1 rounded">
+                                                                                          <!-- user icon -->
+                                                                                </div>
+                                                                                <div class="absolute top-2 right-2 flex space-x-2 text-white p-1 rounded">
+                                                                                          <!-- mic/video indicators -->
+                                                                                </div>
+                                                                                <div class="absolute left-2 bottom-2 bg-white bg-opacity-50 poppins-bold text-ThemeColorA p-1 rounded-large">
+                                                                                          <span class="text-ThemeColorA text-sm poppins-light">@(nameTag?.Length > 20 ? nameTag.Substring(0, 18) + "..." : nameTag)</span>
+                                                                                </div>
+                                                                                <button class="absolute poppins-light bottom-2 text-sm bg-white text-ThemeColorA right-2 p-1 rounded opacity-0 group-hover:opacity-100"
+                                                                                        @onclick="async () => await ToggleFullScreen(participant.UserId)">
+                                                                                          @(hasFullScreen ? "⤢ Exit Fullscreen" : "⛶ Fullscreen")
+                                                                                </button>
+                                                                      </div>
+                                                            }
                                                   </div>
                                         </div>
-                                        </div>
+                              }
                               <!-- Right Sidebar Panel (Chat) - Static on Desktop to prevent overlap -->
                               @if (ChatActive)
                               {
@@ -173,142 +238,155 @@
                                                   <div class="p-4 border-b border-neutral-200 flex justify-between items-center bg-white/50 rounded-t-large">
                                                             <h3 class="font-heading font-semibold text-neutral-800">In-Call Messages</h3>
                                                             <button onclick="(async ()=>@ToggleChat())" class="p-1.5 hover:bg-neutral-100 rounded-full text-neutral-500 transition-colors">
-                                                                      <i data-lucide="x" class="w-4 h-4"></i>
+                                                           
+                                                                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                                                             </button>
                                                   </div>
 
                                                   <!-- Chat Content -->
                                                   <div class="flex-1 overflow-y-auto p-4 space-y-4 no-scrollbar">
-                                                            <!-- Message 1 -->
-                                                            <div class="flex gap-3">
-                                                                      <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-600 shrink-0">DC</div>
-                                                                      <div class="flex flex-col gap-1">
-                                                                                <div class="flex items-baseline gap-2">
-                                                                                          <span class="text-xs font-bold text-neutral-700">David Chen</span>
-                                                                                          <span class="text-[10px] text-neutral-400">12:32 PM</span>
-                                                                                </div>
-                                                                                <div class="bg-white p-3 rounded-r-lg rounded-bl-lg shadow-sm text-sm text-neutral-600 border border-neutral-100">
-                                                                                          Can you share the Figma link?
-                                                                                </div>
-                                                                      </div>
-                                                            </div>
+                                                            @foreach (var message in MeetingService.ChatMessages)
+                                                            {
 
-                                                            <!-- Message 2 -->
-                                                            <div class="flex gap-3 flex-row-reverse">
-                                                                      <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=100&auto=format&fit=crop" class="w-8 h-8 rounded-full object-cover shrink-0" alt="You">
-                                                                      <div class="flex flex-col gap-1 items-end">
-                                                                                <div class="flex items-baseline gap-2">
-                                                                                          <span class="text-[10px] text-neutral-400">12:33 PM</span>
-                                                                                          <span class="text-xs font-bold text-neutral-700">You</span>
+                                                                      if (message.SenderId != ViewModel.MeetingParticipant.Id)
+                                                                      {
+                                                                                <!-- Message 1 -->
+                                                                                <div class="flex gap-3">
+                                                                                          <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-600 shrink-0">@(message.SenderId == ViewModel.Meeting.HostId ? "H" : "US")</div>
+                                                                                          <div class="flex flex-col gap-1">
+                                                                                                    <div class="flex items-baseline gap-2">
+                                                                                                              <span class="text-xs font-bold text-neutral-700">@message.SenderName</span>
+                                                                                                              <span class="text-[10px] text-neutral-400">@message.TimeStamp.ToString(@"hh\:mm tt")</span>
+                                                                                                    </div>
+                                                                                                    <div class="bg-white p-3 rounded-r-lg rounded-bl-lg shadow-sm text-sm text-neutral-600 border border-neutral-100">
+                                                                                                              @message.Message
+                                                                                                    </div>
+                                                                                          </div>
                                                                                 </div>
-                                                                                <div class="bg-primary-50 p-3 rounded-l-lg rounded-br-lg shadow-sm text-sm text-neutral-700 border border-primary-100">
-                                                                                          Sure, sending it now.
+                                                                      }
+                                                                      else
+                                                                      {
+                                                                                <!-- Message 2 -->
+                                                                                <div class="flex gap-3 flex-row-reverse">
+                                                                                          <div class="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-xs font-bold text-primary-600 shrink-0">@(message.SenderName.Substring(0, 2))</div>
+                                                                                          <div class="flex flex-col gap-1 items-end">
+                                                                                                    <div class="flex items-baseline gap-2">
+                                                                                                              <span class="text-[10px] text-neutral-400">@message.TimeStamp.ToString(@"hh\:mm tt")</span>
+                                                                                                              <span class="text-xs font-bold text-neutral-700">You</span>
+                                                                                                    </div>
+                                                                                                    <div class="bg-primary-50 p-3 rounded-l-lg rounded-br-lg shadow-sm text-sm text-neutral-700 border border-primary-100">
+                                                                                                              @message.Message
+                                                                                                    </div>
+                                                                                          </div>
                                                                                 </div>
-                                                                      </div>
-                                                            </div>
-
-                                                            <!-- Message 3 -->
-                                                            <div class="flex gap-3">
-                                                                      <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=100&auto=format&fit=crop" class="w-8 h-8 rounded-full object-cover shrink-0" alt="Sarah">
-                                                                      <div class="flex flex-col gap-1">
-                                                                                <div class="flex items-baseline gap-2">
-                                                                                          <span class="text-xs font-bold text-neutral-700">Sarah Miller</span>
-                                                                                          <span class="text-[10px] text-neutral-400">12:35 PM</span>
-                                                                                </div>
-                                                                                <div class="bg-white p-3 rounded-r-lg rounded-bl-lg shadow-sm text-sm text-neutral-600 border border-neutral-100">
-                                                                                          Thanks! Let's review the mobile screens first.
-                                                                                </div>
-                                                                      </div>
-                                                            </div>
+                                                                      }
+                                                            }
                                                   </div>
 
                                                   <!-- Input Area -->
                                                   <div class="p-4 border-t border-neutral-200 bg-white/50 rounded-b-large">
                                                             <div class="relative">
                                                                       <input type="text" placeholder="Type a message..." class="w-full pl-4 pr-10 py-2.5 bg-white border border-neutral-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all shadow-sm">
-                                                                      <button class="absolute right-1.5 top-1.5 p-1.5 bg-primary-500 text-white rounded-full hover:bg-primary-600 transition-colors shadow-sm hover-scale">
-                                                                                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                                                      <button class="absolute right-1.5 top-1.5 p-1.5 bg-ThemeColorA  text-white rounded-large hover:bg-primary-600 transition-colors shadow-sm hover-scale">
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z" /><path d="M6 12h16" /></svg>
                                                                       </button>
                                                             </div>
                                                   </div>
-                                        </aside>                              
+                                        </aside>
                               }
                     </main>
 
-        <!-- Bottom Control Bar Zone -->
-        <div class="absolute bottom-0 left-0 w-full z-30 flex justify-center items-end pb-6 pointer-events-none">
-            
-            <!-- Floating Control Bar -->
-            <div class="glass-control-bar px-2 sm:px-4 py-2 sm:py-3 rounded-2xl flex items-center gap-2 sm:gap-3 shadow-custom pointer-events-auto mx-4 max-w-[95%] sm:max-w-none overflow-x-auto no-scrollbar">
-                
-                <!-- Mic Toggle -->
-                <button class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="Mute Microphone">
-                    <i data-lucide="mic" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"></i>
-                </button>
+                    <!-- Bottom Control Bar Zone -->
+                    <div class="absolute bottom-0 left-0 w-full z-30 flex justify-center items-end pb-6 pointer-events-none">
 
-                <!-- Camera Toggle -->
-                <button class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="Turn Off Camera">
-                    <i data-lucide="video" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"></i>
-                </button>
+                              <!-- Floating Control Bar -->
+                              <div class="glass-control-bar px-2 sm:px-4 py-2 sm:py-3 rounded-2xl flex items-center gap-2 sm:gap-3 shadow-custom pointer-events-auto mx-4 max-w-[95%] sm:max-w-none overflow-x-auto no-scrollbar">
 
-                <!-- Divider -->
-                <div class="w-px h-6 sm:h-8 bg-neutral-300 mx-1"></div>
+                                        <!-- Mic Toggle -->
+                                        <button onclick="@(async ()=>await ToggleAudio())" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="Mute Microphone">
+                                         @if(ViewModel.MeetingParticipant.Mic)
+                                         {       
+                                                            <!--svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M12 19v3" /><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" /><path d="M16.95 16.95A7 7 0 0 1 5 12v-2" /><path d="M18.89 13.23A7 7 0 0 0 19 12v-2" /><path d="m2 2 20 20" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12" /></!svg-->
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" /></svg>
+                                            
+                                         }
+                                         else 
+                                         {
+                                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M12 19v3"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M16.95 16.95A7 7 0 0 1 5 12v-2"/><path d="M18.89 13.23A7 7 0 0 0 19 12v-2"/><path d="m2 2 20 20"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/></svg>
+                                                           
+                                          }
+                                        </button>
 
-                <!-- Screen Share -->
-                <button class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-primary-50 focus:ring-2 focus:ring-primary-500/20" title="Share Screen">
-                    <i data-lucide="monitor-up" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-primary-600 hover-scale"></i>
-                </button>
+                                        <!-- Camera Toggle -->
+                                        <button onclick="@(async ()=>await ToggleVideo())" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="Turn Off Camera">
+                                                  @if (ViewModel.MeetingParticipant.Camera)
+                                                  {
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-ThemeColorA group-hover:text-neutral-900 hover-scale"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /><rect x="2" y="6" width="14" height="12" rx="2" /></svg>
+                                                        
+                                                  }
+                                                  else
+                                                  {
+                                                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/><path d="m2 2 20 20"/></svg>
 
-                <!-- Chat (Active State) -->
-                <button onclick="@(()=>{ChatActive=!ChatActive;})" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition bg-primary-100 text-primary-600 shadow-inner focus:ring-2 focus:ring-primary-500/20" title="Chat">
-                    <i data-lucide="message-square" class="w-5 h-5 sm:w-6 sm:h-6 hover-scale fill-current"></i>
-                    <span class="absolute top-2 right-2 w-2 h-2 bg-primary-500 rounded-full border border-white"></span>
-                </button>
+                                                  }
+                                        </button>
 
-                <!-- Participants -->
-                <button class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="Participants">
-                    <i data-lucide="users" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"></i>
-                    <span class="absolute -top-1 -right-1 bg-neutral-200 text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-white text-neutral-600">6</span>
-                </button>
+                                        <!-- Divider -->
+                                        <div class="w-px h-6 sm:h-8 bg-neutral-300 mx-1"></div>
 
-                <!-- Info -->
-                                        <button onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20 hidden sm:flex" title="Meeting Info">
-                    <i data-lucide="info" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"></i>
-                </button>
+                                        <!-- Screen Share -->
+                                        <button onclick="@(async ()=>await OpenScreenShare())" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-primary-50 focus:ring-2 focus:ring-primary-500/20" title="Share Screen">
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-primary-600 hover-scale"><path d="m9 10 3-3 3 3" /><path d="M12 13V7" /><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M12 17v4" /><path d="M8 21h8" /></svg>
+        
+                                        </button>
 
-                <!-- Divider -->
-                <div class="w-px h-6 sm:h-8 bg-neutral-300 mx-1"></div>
+                                        <!-- Chat (Active State) -->
+                                        <button onclick="@(() => { ChatActive = !ChatActive; })" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition bg-primary-100 text-ThemeColorA shadow-inner focus:ring-2 focus:ring-primary-500/20" title="Chat">
+                                              
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 hover-scale fill-current"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /></svg>
+                                                           @*  <span class="absolute top-2 right-2 w-2 h-2 bg-primary-500 rounded-full border border-white"></span>                              
+                                               *@
+                                        </button>
 
-                <!-- Leave Button -->
-                <button class="group relative px-4 sm:px-6 h-10 sm:h-12 rounded-xl bg-danger-500 hover:bg-danger-600 flex items-center justify-center gap-2 btn-transition shadow-lg shadow-danger-500/30 hover:shadow-danger-500/40 focus:ring-2 focus:ring-danger-500/20 ml-1">
-                    <span class="text-white font-semibold text-sm hidden sm:block">End Call</span>
-                    <i data-lucide="phone-off" class="w-5 h-5 text-white hover-scale"></i>
-                </button>
-            </div>
-        </div>
+                                        <!-- Recording -->
+                                        <button class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="Recording">
 
-    </div>
+                                                  <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="12" cy="12" r="5" /><path d="M12 12h.01" /></svg>
+                                        </button>
 
-    <script>
-        // Initialize Lucide Icons
-        lucide.createIcons();
-    </script>
+                                        <!-- Info -->
+                                        <button onclick="@(async () => { await JSModule.InvokeVoidAsync("ToggleInfoModal"); StateHasChanged(); })" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20 hidden sm:flex" title="Meeting Info">
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+                                    
+                                        </button>
+
+                                        <!-- Divider -->
+                                        <div class="w-px h-6 sm:h-8 bg-neutral-300 mx-1"></div>
+
+                                        <!-- Leave Button -->
+                                        <button onclick="@(async ()=>await LeaveMeeting())" class="group relative px-4 sm:px-6 h-10 sm:h-12 rounded-xl bg-danger-500 hover:bg-danger-600 flex items-center justify-center gap-2 btn-transition shadow-lg shadow-danger-500/30 hover:shadow-danger-500/40 focus:ring-2 focus:ring-danger-500/20 ml-1">
+                                                  <span class="text-white font-semibold text-sm hidden sm:block">End Call</span>
+                                                  <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-white hover-scale"><path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272" /><path d="M22 2 2 22" /><path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473" /></svg>
+                                        </button>
+                              </div>
+                    </div>
+
+          </div>
 
           <!-- INFO MODAL (Hidden by default) -->
           <div id="info-modal" class="fixed inset-0 z-50 hidden">
                     <!-- Backdrop -->
-                    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))"></div>
-
-
+                    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onclick="@(async () => await JSModule.InvokeVoidAsync("ToggleInfoModal"))"></div>
                     <!-- Modal Content -->
                     <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
                               <div class="flex justify-between items-start mb-6">
                                         <div>
                                                   <h2 class="font-heading text-xl font-bold text-neutral-900">Meeting Details</h2>
-                                                  <p class="text-sm text-neutral-500 mt-1">Q4 Product Roadmap Review</p>
+                                                  <p class="text-sm text-neutral-500 mt-1">@ViewModel.Meeting.Title</p>
                                         </div>
-                                        <button onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))" class="p-1 hover:bg-neutral-100 rounded-full text-neutral-400 transition-colors">
-                                                  <i data-lucide="x" class="w-5 h-5"></i>
+                                        <button onclick="@(async () => await JSModule.InvokeVoidAsync("ToggleInfoModal"))" class="p-1 hover:bg-neutral-100 rounded-full text-neutral-400 transition-colors">
+               
+                                                  <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                                         </button>
                               </div>
 
@@ -317,29 +395,32 @@
                                         <div class="grid grid-cols-2 gap-4">
                                                   <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
                                                             <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-1">Start Time</p>
-                                                            <p class="text-sm font-semibold text-neutral-900">10:00 AM</p>
+                                                            <p class="text-sm font-semibold text-neutral-900">@ViewModel.Meeting.StartTime.ToString(@"hh\:mm tt")</p>
                                                   </div>
                                                   <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
                                                             <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-1">Duration</p>
-                                                            <p class="text-sm font-semibold text-neutral-900">1 hour</p>
+                                                            <p class="text-sm font-semibold text-neutral-900">@ViewModel.Meeting.Duration min</p>
                                                   </div>
                                         </div>
-
-                                        <!-- Description -->
-                                        <div>
-                                                  <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Description</p>
-                                                  <p class="text-sm text-neutral-600 leading-relaxed">
-                                                            Reviewing the upcoming feature set for Q4, discussing mobile integration timelines, and assigning resource allocation for the backend team.
-                                                  </p>
-                                        </div>
+                                        @if (ViewModel.Meeting.Description != string.Empty && ViewModel.Meeting.Description is not null)
+                                        {
+                                                  <!-- Description -->
+                                                  <div>
+                                                            <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Description</p>
+                                                            <p class="text-sm text-neutral-600 leading-relaxed">
+                                                                      @ViewModel.Meeting.Description
+                                                            </p>
+                                                  </div>
+                                        }
 
                                         <!-- Link Copy -->
                                         <div>
                                                   <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Joining Info</p>
                                                   <div class="flex gap-2">
-                                                            <input type="text" value="meet.connect.com/q4-roadmap-review" readonly class="flex-1 bg-neutral-50 border border-neutral-200 rounded-small px-3 py-2 text-sm text-neutral-600 focus:outline-hidden">
+                                                            <input type="text" value="@NavManager.BaseUri/@ViewModel.Meeting.Id/@Guid.NewGuid().ToString().Replace("-", "")" readonly class="flex-1 bg-neutral-50 border border-neutral-200 rounded-small px-3 py-2 text-sm text-neutral-600 focus:outline-hidden">
                                                             <button class="px-4 py-2 bg-primary-50 text-primary-600 font-medium text-sm rounded-small hover:bg-primary-100 transition-colors flex items-center gap-2">
-                                                                      <i data-lucide="copy" class="w-4 h-4"></i>
+                                               
+                                                                      <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
                                                                       Copy
                                                             </button>
                                                   </div>
@@ -347,361 +428,12 @@
                               </div>
 
                               <div class="mt-6 pt-6 border-t border-neutral-100 flex justify-end">
-                                        <button onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))" class="px-4 py-2 bg-neutral-900 text-white text-sm font-medium rounded-small hover:bg-neutral-800 transition-colors">
+                                        <button onclick="@(async () => await JSModule.InvokeVoidAsync("ToggleInfoModal"))" class="px-4 py-2 bg-neutral-900 text-white text-sm font-medium rounded-small hover:bg-neutral-800 transition-colors">
                                                   Done
                                         </button>
                               </div>
                     </div>
           </div>
-    </div>
- 
 
-@* <div class="font-poppins bg-background-900 text-neutral-900 overflow-hidden h-screen w-full flex flex-col" style="height: 100vh;">
-
-          <!-- 1. TOP BAR -->
-          <header class="h-16 bg-white border-b border-neutral-200 flex items-center justify-between px-4 lg:px-6 shrink-0 z-20 shadow-xs">
-                    <div class="flex items-center gap-4">
-                              <div class="flex items-center gap-2">
-                                        <div class="w-8 h-8 bg-primary-600 rounded-small flex items-center justify-center text-white">
-                                                  <i data-lucide="video" class="w-4 h-4"></i>
-                                        </div>
-                                        <h1 class="font-heading font-semibold text-neutral-900 hidden sm:block">Q4 Product Roadmap Review</h1>
-                              </div>
-                              <div class="h-4 w-px bg-neutral-300 hidden sm:block"></div>
-                              <div class="flex items-center gap-2 bg-primary-50 px-3 py-1 rounded-full border border-primary-100">
-                                        <div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-                                        <span class="text-xs font-medium text-primary-900 font-mono" id="meeting-timer">04:12</span>
-                              </div>
-                    </div>
-
-                    <div class="flex items-center gap-4">
-                              <!-- View Toggle Buttons -->
-                              <div class="bg-neutral-100 p-1 rounded-small flex gap-1 border border-neutral-200">
-                                        <button onclick="setGridMode()" id="btn-grid" class="p-1.5 rounded-small bg-white shadow-xs text-primary-600 transition-all hover:text-primary-700" title="Grid View">
-                                                  <i data-lucide="layout-grid" class="w-4 h-4"></i>
-                                        </button>
-                                        <button onclick="setSpotlightMode()" id="btn-spotlight" class="p-1.5 rounded-small text-neutral-500 hover:bg-white hover:shadow-xs hover:text-neutral-900 transition-all" title="Spotlight View">
-                                                  <i data-lucide="layout" class="w-4 h-4"></i>
-                                        </button>
-                              </div>
-
-                              <div class="flex items-center gap-3 pl-4 border-l border-neutral-200">
-                                        <div class="text-right hidden md:block">
-                                                  <p class="text-sm font-semibold text-neutral-900">Alex Morgan</p>
-                                                  <p class="text-xs text-neutral-500">Host</p>
-                                        </div>
-                                        <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80" alt="Profile" class="w-9 h-9 rounded-full border-2 border-primary-100 object-cover">
-                              </div>
-                    </div>
-          </header>
-
-          <!-- MIDDLE SECTION: VIDEO STAGE & CHAT -->
-          <div class="flex-1 flex overflow-hidden relative">
-
-                    <!-- 2. PARTICIPANT VIDEO VIEW SECTION -->
-                    <main id="video-stage" class="flex-1 bg-neutral-900 p-4 overflow-y-auto custom-scrollbar relative transition-all duration-300">
-
-                              <!-- GRID MODE (Default) -->
-                              <div id="grid-view" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 h-full content-center">
-
-                                        <!-- Card 1 (Active Speaker) -->
-                                        <div class="relative aspect-video bg-neutral-800 rounded-large overflow-hidden ring-2 ring-primary-500 shadow-lg group">
-                                                  <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover" alt="Participant">
-                                                  <div class="absolute top-3 right-3 flex gap-2">
-                                                            <div class="bg-black/50 backdrop-blur-md p-1.5 rounded-full text-white">
-                                                                      <i data-lucide="mic" class="w-3 h-3"></i>
-                                                            </div>
-                                                  </div>
-                                                  <div class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-small flex items-center gap-2">
-                                                            <span class="text-white text-sm font-medium">Sarah Miller</span>
-                                                            <span class="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
-                                                  </div>
-                                                  <!-- Hover Actions -->
-                                                  <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                                                            <button class="p-2 bg-white rounded-full text-neutral-900 hover:scale-110 transition-transform"><i data-lucide="pin" class="w-4 h-4"></i></button>
-                                                            <button class="p-2 bg-white rounded-full text-neutral-900 hover:scale-110 transition-transform"><i data-lucide="maximize" class="w-4 h-4"></i></button>
-                                                  </div>
-                                        </div>
-
-                                        <!-- Card 2 -->
-                                        <div class="relative aspect-video bg-neutral-800 rounded-large overflow-hidden shadow-lg group">
-                                                  <img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover" alt="Participant">
-                                                  <div class="absolute top-3 right-3 flex gap-2">
-                                                            <div class="bg-red-500/90 backdrop-blur-md p-1.5 rounded-full text-white">
-                                                                      <i data-lucide="mic-off" class="w-3 h-3"></i>
-                                                            </div>
-                                                  </div>
-                                                  <div class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-small">
-                                                            <span class="text-white text-sm font-medium">David Chen</span>
-                                                  </div>
-                                        </div>
-
-                                        <!-- Card 3 -->
-                                        <div class="relative aspect-video bg-neutral-800 rounded-large overflow-hidden shadow-lg group">
-                                                  <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover" alt="Participant">
-                                                  <div class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-small">
-                                                            <span class="text-white text-sm font-medium">Elena Rodriguez</span>
-                                                  </div>
-                                        </div>
-
-                                        <!-- Card 4 (No Video) -->
-                                        <div class="relative aspect-video bg-neutral-800 rounded-large overflow-hidden shadow-lg flex items-center justify-center group border border-neutral-700">
-                                                  <div class="w-20 h-20 rounded-full bg-primary-900 flex items-center justify-center text-white text-2xl font-bold">MK</div>
-                                                  <div class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-small">
-                                                            <span class="text-white text-sm font-medium">Michael Kim</span>
-                                                  </div>
-                                                  <div class="absolute top-3 right-3">
-                                                            <div class="bg-neutral-900/50 backdrop-blur-md p-1.5 rounded-full text-neutral-400">
-                                                                      <i data-lucide="video-off" class="w-3 h-3"></i>
-                                                            </div>
-                                                  </div>
-                                        </div>
-
-                                        <!-- Card 5 -->
-                                        <div class="relative aspect-video bg-neutral-800 rounded-large overflow-hidden shadow-lg group">
-                                                  <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover" alt="Participant">
-                                                  <div class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-small">
-                                                            <span class="text-white text-sm font-medium">Marcus Johnson</span>
-                                                  </div>
-                                        </div>
-
-                                        <!-- Card 6 (You) -->
-                                        <div class="relative aspect-video bg-neutral-800 rounded-large overflow-hidden shadow-lg group border-2 border-primary-900/50">
-                                                  <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover" alt="Participant">
-                                                  <div class="absolute bottom-3 left-3 bg-primary-600 px-3 py-1.5 rounded-small">
-                                                            <span class="text-white text-sm font-medium">You</span>
-                                                  </div>
-                                        </div>
-                              </div>
-
-                              <!-- SPOTLIGHT MODE (Hidden by default) -->
-                              <div id="spotlight-view" class="hidden h-full flex flex-col lg:flex-row gap-4">
-                                        <!-- Main Stage -->
-                                        <div class="flex-1 bg-neutral-800 rounded-large overflow-hidden relative shadow-2xl ring-1 ring-neutral-700">
-                                                  <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80" class="w-full h-full object-cover" alt="Spotlight">
-                                                  <div class="absolute top-4 right-4 bg-primary-600 text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
-                                                            Speaker
-                                                  </div>
-                                                  <div class="absolute bottom-6 left-6 bg-black/60 backdrop-blur-md px-4 py-2 rounded-small flex items-center gap-3">
-                                                            <span class="text-white text-lg font-semibold">Sarah Miller</span>
-                                                            <div class="flex gap-1">
-                                                                      <div class="w-1 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                                                                      <div class="w-1 h-4 bg-green-500 rounded-full animate-pulse delay-75"></div>
-                                                                      <div class="w-1 h-2 bg-green-500 rounded-full animate-pulse delay-150"></div>
-                                                            </div>
-                                                  </div>
-                                        </div>
-
-                                        <!-- Side List -->
-                                        <div class="w-full lg:w-64 flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto lg:h-full shrink-0 pb-2 lg:pb-0">
-                                                  <!-- List Item 1 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <img src="https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover">
-                                                            <div class="absolute bottom-1 left-1 bg-black/60 px-2 py-0.5 rounded-sm text-xs text-white">David</div>
-                                                  </div>
-                                                  <!-- List Item 2 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover">
-                                                            <div class="absolute bottom-1 left-1 bg-black/60 px-2 py-0.5 rounded-sm text-xs text-white">Elena</div>
-                                                  </div>
-                                                  <!-- List Item 3 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <div class="w-full h-full flex items-center justify-center bg-primary-900 text-white font-bold">MK</div>
-                                                            <div class="absolute bottom-1 left-1 bg-black/60 px-2 py-0.5 rounded-sm text-xs text-white">Michael</div>
-                                                  </div>
-                                                  <!-- List Item 4 -->
-                                                  <div class="relative w-40 lg:w-full aspect-video bg-neutral-800 rounded-small overflow-hidden shrink-0 border border-neutral-700">
-                                                            <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" class="w-full h-full object-cover">
-                                                            <div class="absolute bottom-1 left-1 bg-primary-600 px-2 py-0.5 rounded-sm text-xs text-white">You</div>
-                                                  </div>
-                                        </div>
-                              </div>
-
-                    </main>
-
-                    <!-- 3. CHAT SECTION (Collapsible) -->
-                    <aside id="chat-panel" class="chat-visible bg-white border-l border-neutral-200 flex flex-col shadow-xl z-30">
-                              <!-- Chat Header -->
-                              <div class="p-4 border-b border-neutral-100 flex justify-between items-center bg-neutral-50">
-                                        <h3 class="font-heading font-semibold text-neutral-900">In-Call Messages</h3>
-                                        <button onclick="@(async () => await JS.InvokeVoidAsync("toggleChat"))" class="p-1 hover:bg-neutral-200 rounded-full text-neutral-500 transition-colors">
-                                                  <i data-lucide="x" class="w-4 h-4"></i>
-                                        </button>
-                              </div>
-
-                              <!-- Messages Area -->
-                              <div class="flex-1 overflow-y-auto  p-4 space-y-4 custom-scrollbar bg-white">
-                                        <!-- Message 1 -->
-                                        <div class="flex flex-col gap-1">
-                                                  <div class="flex items-baseline font-poppins justify-between">
-                                                            <span class="text-xs  font-poppins text-neutral-900">Sarah Miller</span>
-                                                            <span class="text-[10px] text-neutral-400">10:05 AM</span>
-                                                  </div>
-                                                  <div class="bg-neutral-100 p-3 rounded-lg rounded-tl-none text-sm text-neutral-700">
-                                                            Welcome everyone! Let's get started with the Q4 roadmap review.
-                                                  </div>
-                                        </div>
-
-                                        <!-- Message 2 -->
-                                        <div class="flex flex-col gap-1">
-                                                  <div class="flex items-baseline justify-between">
-                                                            <span class="text-xs font-bold text-neutral-900">David Chen</span>
-                                                            <span class="text-[10px] text-neutral-400">10:08 AM</span>
-                                                  </div>
-                                                  <div class="bg-neutral-100 p-3 rounded-lg rounded-tl-none text-sm text-neutral-700">
-                                                            I've uploaded the slide deck to the shared drive.
-                                                  </div>
-                                        </div>
-
-                                        <!-- Message 3 (You) -->
-                                        <div class="flex flex-col gap-1 items-end">
-                                                  <div class="flex items-baseline gap-2">
-                                                            <span class="text-[10px] text-neutral-400">10:09 AM</span>
-                                                            <span class="text-xs font-bold text-primary-600">You</span>
-                                                  </div>
-                                                  <div class="bg-primary-50 p-3 rounded-lg rounded-tr-none text-sm text-primary-900 border border-primary-100">
-                                                            Thanks David! I'm pulling it up now.
-                                                  </div>
-                                        </div>
-
-                                        <!-- System Message -->
-                                        <div class="flex items-center gap-2 py-2">
-                                                  <div class="h-px bg-neutral-100 flex-1"></div>
-                                                  <span class="text-[10px] text-neutral-400 uppercase font-medium">New Messages</span>
-                                                  <div class="h-px bg-neutral-100 flex-1"></div>
-                                        </div>
-
-                                        <!-- Message 4 -->
-                                        <div class="flex flex-col gap-1">
-                                                  <div class="flex items-baseline justify-between">
-                                                            <span class="text-xs font-bold text-neutral-900">Elena Rodriguez</span>
-                                                            <span class="text-[10px] text-neutral-400">10:12 AM</span>
-                                                  </div>
-                                                  <div class="bg-neutral-100 p-3 rounded-lg rounded-tl-none text-sm text-neutral-700">
-                                                            Can we discuss the mobile integration timeline first?
-                                                  </div>
-                                        </div>
-                              </div>
-
-                              <!-- Input Area -->
-                              <div class="p-4 border-t border-neutral-100 bg-neutral-50">
-                                        <div class="relative">
-                                                  <input type="text" placeholder="Type a message..." class="w-full pl-4 pr-10 py-3 bg-white border border-neutral-200 rounded-small text-sm focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent shadow-xs">
-                                                  <button class="absolute right-2 top-1/2 transform -translate-y-1/2 p-1.5 text-primary-600 hover:bg-primary-50 rounded-full transition-colors">
-                                                            <i data-lucide="send" class="w-4 h-4"></i>
-                                                  </button>
-                                        </div>
-                              </div>
-                    </aside>
-          </div>
-
-          <!-- 4. VIDEO CONTROL PANEL (Bottom) -->
-          <footer class="h-20 bg-white border-t border-neutral-200 flex items-center justify-between px-6 shrink-0 z-20 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
-
-                    <!-- Left: Info & Time -->
-                    <div class="flex items-center gap-4 w-1/4">
-                              <button onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))" class="p-2.5 rounded-full hover:bg-neutral-100 text-neutral-500 transition-colors" title="Meeting Info">
-                                        <i data-lucide="info" class="w-5 h-5"></i>
-                              </button>
-                              <div class="hidden md:block text-xs text-neutral-400">
-                                        <span class="font-semibold text-neutral-900">Connect</span> v4.2
-                              </div>
-                    </div>
-
-                    <!-- Center: Main Controls -->
-                    <div class="flex items-center gap-3 md:gap-6">
-                              <button class="w-12 h-12 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition-all" title="Mute">
-                                        <i data-lucide="mic" class="w-5 h-5"></i>
-                              </button>
-                              <button class="w-12 h-12 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition-all" title="Stop Video">
-                                        <i data-lucide="video" class="w-5 h-5"></i>
-                              </button>
-
-                              <!-- Share Screen (Prominent) -->
-                              <button class="w-14 h-14 rounded-full bg-primary-50 text-primary-600 hover:bg-primary-100 hover:scale-105 flex items-center justify-center transition-all border border-primary-100 shadow-xs mx-2" title="Share Screen">
-                                        <i data-lucide="monitor-up" class="w-6 h-6"></i>
-                              </button>
-
-                              <button class="w-12 h-12 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-700 flex items-center justify-center transition-all" title="Reactions">
-                                        <i data-lucide="smile-plus" class="w-5 h-5"></i>
-                              </button>
-                              <button class="w-12 h-12 rounded-full bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 flex items-center justify-center transition-all border border-red-100" title="Leave Meeting">
-                                        <i data-lucide="phone-off" class="w-5 h-5"></i>
-                              </button>
-                    </div>
-
-                    <!-- Right: Toggles -->
-                    <div class="flex items-center justify-end gap-3 w-1/4">
-                              <button onclick="@(async () => await JS.InvokeVoidAsync("toggleChat"))" id="chat-toggle-btn" class="relative p-2.5 rounded-small bg-primary-50 text-primary-600 hover:bg-primary-100 transition-colors flex items-center gap-2">
-                                        <i data-lucide="message-square" class="w-5 h-5"></i>
-                                        <span class="text-sm font-medium hidden lg:block">Chat</span>
-                                        <span class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[10px] font-bold flex items-center justify-center rounded-full border-2 border-white">3</span>
-                              </button>
-                              <button class="p-2.5 rounded-small hover:bg-neutral-100 text-neutral-500 transition-colors hidden sm:block" title="Participants">
-                                        <i data-lucide="users" class="w-5 h-5"></i>
-                              </button>
-                    </div>
-          </footer>
-
-          <!-- INFO MODAL (Hidden by default) -->
-          <div id="info-modal" class="fixed inset-0 z-50 hidden">
-                    <!-- Backdrop -->
-                    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))"></div>
-
-
-                    <!-- Modal Content -->
-                    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
-                              <div class="flex justify-between items-start mb-6">
-                                        <div>
-                                                  <h2 class="font-heading text-xl font-bold text-neutral-900">Meeting Details</h2>
-                                                  <p class="text-sm text-neutral-500 mt-1">Q4 Product Roadmap Review</p>
-                                        </div>
-                                        <button onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))" class="p-1 hover:bg-neutral-100 rounded-full text-neutral-400 transition-colors">
-                                                  <i data-lucide="x" class="w-5 h-5"></i>
-                                        </button>
-                              </div>
-
-                              <div class="space-y-6">
-                                        <!-- Info Grid -->
-                                        <div class="grid grid-cols-2 gap-4">
-                                                  <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
-                                                            <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-1">Start Time</p>
-                                                            <p class="text-sm font-semibold text-neutral-900">10:00 AM</p>
-                                                  </div>
-                                                  <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
-                                                            <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-1">Duration</p>
-                                                            <p class="text-sm font-semibold text-neutral-900">1 hour</p>
-                                                  </div>
-                                        </div>
-
-                                        <!-- Description -->
-                                        <div>
-                                                  <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Description</p>
-                                                  <p class="text-sm text-neutral-600 leading-relaxed">
-                                                            Reviewing the upcoming feature set for Q4, discussing mobile integration timelines, and assigning resource allocation for the backend team.
-                                                  </p>
-                                        </div>
-
-                                        <!-- Link Copy -->
-                                        <div>
-                                                  <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Joining Info</p>
-                                                  <div class="flex gap-2">
-                                                            <input type="text" value="meet.connect.com/q4-roadmap-review" readonly class="flex-1 bg-neutral-50 border border-neutral-200 rounded-small px-3 py-2 text-sm text-neutral-600 focus:outline-hidden">
-                                                            <button class="px-4 py-2 bg-primary-50 text-primary-600 font-medium text-sm rounded-small hover:bg-primary-100 transition-colors flex items-center gap-2">
-                                                                      <i data-lucide="copy" class="w-4 h-4"></i>
-                                                                      Copy
-                                                            </button>
-                                                  </div>
-                                        </div>
-                              </div>
-
-                              <div class="mt-6 pt-6 border-t border-neutral-100 flex justify-end">
-                                        <button onclick="@(async () => await JS.InvokeVoidAsync("toggleInfoModal"))" class="px-4 py-2 bg-neutral-900 text-white text-sm font-medium rounded-small hover:bg-neutral-800 transition-colors">
-                                                  Done
-                                        </button>
-                              </div>
-                    </div>
-          </div>
 </div>
-   *@  
 

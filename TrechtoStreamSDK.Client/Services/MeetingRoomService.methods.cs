@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.JSInterop;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
+using StreamingSDK.Application.RequestSchema;
 namespace TrechtoStreamSDK.Client.Services
 {
           public partial class MeetingRoomService
@@ -8,6 +9,21 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task InvokeGetParticipantProducers() 
                     {
                               await connection.InvokeAsync("GetParticipantProducers", new MembersStreamProducersRequest { MeetingId = MeetingVM.Meeting.Id });
+                    }
+                    public async Task InvokeMemberPresenting(bool action) 
+                    {
+                              await connection.InvokeAsync("MemberScreenPresent",new MemberScreenPresentRequest { Action=action,ParticipantId=MeetingVM.MeetingParticipant.Id,MeetingId=MeetingVM.Meeting.Id});
+                    }
+                    public async Task InvokeToggleMemberStream() 
+                    {
+                              OnMemberStreamToggle?.Invoke(this, new EventArgs());
+                              await connection.InvokeAsync("ToggleMemberTrack", new MemberStreamToggleRequest() 
+                              {
+                                        Audio=MeetingVM.MeetingParticipant.Mic,
+                                        Video=MeetingVM.MeetingParticipant.Camera,
+                                        MeetingId=MeetingVM.Meeting.Id,
+                                        ParticipantId=MeetingVM.MeetingParticipant.Id
+                              });
                     }
                     public async Task InvokeCreateRecvTransport() 
                     {
@@ -31,7 +47,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         RtpParameters= rtpParameters,});
                     }
 
-                    public async Task InvokeCreateConsumer(string rtpCapabilities,string producerid,string kind) 
+                    public async Task InvokeCreateConsumer(string participantid,string rtpCapabilities,string producerid,string kind) 
                     {
                             await   connection.InvokeAsync("CreateClientConsumerRtpParams",new ServerCreateConsumerRequest 
                               {
@@ -40,7 +56,8 @@ namespace TrechtoStreamSDK.Client.Services
                                         Kind=kind,
                                         ProducerId=producerid,
                                         RtpCabapilities=rtpCapabilities,
-                              } );
+                                        MemberId= participantid
+                            } );
                     }
 
           }

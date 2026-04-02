@@ -271,3 +271,9 @@ h1:focus {
 	font-style: italic;
 }
 
+.grid-auto-fit {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+	gap: 1rem; /* equivalent to gap-4 */
+}
+

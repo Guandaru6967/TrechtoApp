@@ -1,6 +1,7 @@
 ﻿let userstream = null;
 let screenstream = null;
 let participantStreams = new Map();
+
 export function LoadUserStream(stream)
 {
    userstream = stream;
@@ -57,7 +58,7 @@ export function RemoveParticipantStream(participantid)
  }
 }
 
-export function LoadUserStream(stream)
+export function LoadScreenStream(stream)
 {
  screenstream = stream;
 }
@@ -85,13 +86,14 @@ export function ToggleAudio()
   }
  }
  if (userstream) {
-  for (var track in userstream.getVideoTracks()) {
+  for (var track in userstream.getVideoTracks())
+  {
    track.enabled = !track.enabled;
   }
  }
 }
 
-export function setGridMode() {
+export function SetGridMode() {
  const gridView = document.getElementById('grid-view');
  const spotlightView = document.getElementById('spotlight-view');
  const btnGrid = document.getElementById('btn-grid');
@@ -100,14 +102,14 @@ export function setGridMode() {
  spotlightView.classList.add('hidden');
 
  // Update Button Styles
- btnGrid.classList.add('bg-white', 'shadow-sm', 'text-primary-600');
+/* btnGrid.classList.add('bg-white', 'shadow-sm', 'text-primary-600');
  btnGrid.classList.remove('text-neutral-500', 'hover:bg-white');
 
  btnSpotlight.classList.remove('bg-white', 'shadow-sm', 'text-neutral-900');
- btnSpotlight.classList.add('text-neutral-500', 'hover:bg-white');
+ btnSpotlight.classList.add('text-neutral-500', 'hover:bg-white');*/
 }
 
-export function setSpotlightMode()
+export function SetSpotlightMode()
 {
  const gridView = document.getElementById('grid-view');
  const spotlightView = document.getElementById('spotlight-view');
@@ -118,11 +120,11 @@ export function setSpotlightMode()
  spotlightView.classList.add('flex'); // Ensure flex is applied
 
  // Update Button Styles
- btnSpotlight.classList.add('bg-white', 'shadow-sm', 'text-primary-600');
+/* btnSpotlight.classList.add('bg-white', 'shadow-sm', 'text-primary-600');
  btnSpotlight.classList.remove('text-neutral-500', 'hover:bg-white');
 
  btnGrid.classList.remove('bg-white', 'shadow-sm', 'text-primary-600');
- btnGrid.classList.add('text-neutral-500', 'hover:bg-white');
+ btnGrid.classList.add('text-neutral-500', 'hover:bg-white');*/
 }
 
 // Chat Toggle Logic
@@ -148,7 +150,7 @@ export function toggleChat (){
 
 // Info Modal Logic
 
-export function toggleInfoModal()
+export function ToggleInfoModal()
 {
  const infoModal = document.getElementById('info-modal');
  infoModal.classList.toggle('hidden');

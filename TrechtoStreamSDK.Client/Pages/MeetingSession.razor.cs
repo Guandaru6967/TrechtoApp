@@ -65,9 +65,7 @@ namespace TrechtoStreamSDK.Client.Pages
                               await  base.OnAfterRenderAsync(firstRender);
                               if (firstRender) 
                               {
-                                      
-                                        await MeetingService.InitJSAsync(await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/MeetingSession.razor.js"));
-                                      
+                                     
                               }
                     }
                     public async Task JoinRoomFunction() 

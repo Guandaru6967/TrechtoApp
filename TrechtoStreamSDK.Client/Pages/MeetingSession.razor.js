@@ -2655,7 +2655,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			temporalLayers: 1
 		};
 	}
-})), F = /* @__PURE__ */ o(((e) => {
+})), ee = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.OfferMediaSection = e.AnswerMediaSection = e.MediaSection = void 0;
 	var t = N(), n = _(), r = class {
 		_mediaObject;
@@ -2891,9 +2891,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		if (!t) throw TypeError("invalid codec.mimeType");
 		return t[2];
 	}
-})), I = /* @__PURE__ */ o(((e) => {
+})), F = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.RemoteSdp = void 0;
-	var t = N(), n = p(), r = F(), i = W(), a = ["av1", "h264"], o = new n.Logger("RemoteSdp");
+	var t = N(), n = p(), r = ee(), i = z(), a = ["av1", "h264"], o = new n.Logger("RemoteSdp");
 	e.RemoteSdp = class {
 		_iceParameters;
 		_iceCandidates;
@@ -3056,7 +3056,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this._dtlsParameters && (this._sdpObject.groups[0].mids = this._mediaSections.filter((e) => !e.closed).map((e) => e.mid).join(" "));
 		}
 	};
-})), L = /* @__PURE__ */ o(((e) => {
+})), I = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.extractRtpCapabilities = n, e.extractDtlsParameters = r, e.getCname = i, e.applyCodecParameters = a, e.addHeaderExtension = o;
 	var t = N();
 	function n({ sdpObject: e }) {
@@ -3170,7 +3170,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			value: n
 		});
 	}
-})), R = /* @__PURE__ */ o(((e) => {
+})), L = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.getRtpEncodings = t, e.addLegacySimulcast = n;
 	function t({ offerMediaObject: e, codecs: t }) {
 		let n = /* @__PURE__ */ new Set();
@@ -3236,7 +3236,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		}
 	}
-})), z = /* @__PURE__ */ o(((e) => {
+})), R = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.addNackSupportForOpus = t, e.addHeaderExtensionSupport = n, e.getMsidStreamIdAndTrackId = r;
 	function t(e) {
 		for (let t of e.codecs ?? []) (t.mimeType.toLowerCase() === "audio/opus" || t.mimeType.toLowerCase() === "audio/multiopus") && !t.rtcpFeedback?.some((e) => e.type === "nack" && !e.parameter) && (t.rtcpFeedback ||= [], t.rtcpFeedback.push({ type: "nack" }));
@@ -3275,9 +3275,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			msidTrackId: void 0
 		};
 	}
-})), ee = /* @__PURE__ */ o(((e) => {
+})), te = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Chrome111 = void 0;
-	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = I(), c = L(), l = R(), u = z(), d = new r.Logger("Chrome111"), f = "Chrome111", m = {
+	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("Chrome111"), f = "Chrome111", m = {
 		OS: 1024,
 		MIS: 1024
 	};
@@ -3770,9 +3770,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), te = /* @__PURE__ */ o(((e) => {
+})), ne = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Chrome74 = void 0;
-	var t = N(), n = p(), r = h(), i = b(), a = g(), o = P(), s = I(), c = L(), l = R(), u = z(), d = new n.Logger("Chrome74"), f = "Chrome74", m = {
+	var t = N(), n = p(), r = h(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new n.Logger("Chrome74"), f = "Chrome74", m = {
 		OS: 1024,
 		MIS: 1024
 	};
@@ -4248,9 +4248,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), ne = /* @__PURE__ */ o(((e) => {
+})), re = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Firefox120 = void 0;
-	var t = N(), n = h(), r = p(), i = g(), a = b(), o = P(), s = I(), c = L(), l = R(), u = z(), d = new r.Logger("Firefox120"), f = "Firefox120", m = {
+	var t = N(), n = h(), r = p(), i = g(), a = b(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("Firefox120"), f = "Firefox120", m = {
 		OS: 16,
 		MIS: 2048
 	};
@@ -4734,9 +4734,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), re = /* @__PURE__ */ o(((e) => {
+})), ie = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Safari12 = void 0;
-	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = I(), c = L(), l = R(), u = z(), d = new r.Logger("Safari12"), f = "Safari12", m = {
+	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("Safari12"), f = "Safari12", m = {
 		OS: 1024,
 		MIS: 1024
 	};
@@ -5219,9 +5219,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), ie = /* @__PURE__ */ o(((e) => {
+})), ae = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.ReactNative106 = void 0;
-	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = I(), c = L(), l = R(), u = z(), d = new r.Logger("ReactNative106"), f = "ReactNative106", m = {
+	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("ReactNative106"), f = "ReactNative106", m = {
 		OS: 1024,
 		MIS: 1024
 	};
@@ -5708,9 +5708,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), ae = /* @__PURE__ */ o(((e) => {
+})), oe = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Device = void 0, e.detectDevice = m, e.detectDeviceAsync = v;
-	var t = p(), n = h(), r = g(), i = _(), a = b(), o = k(), s = ee(), c = te(), l = ne(), u = re(), d = ie(), f = new t.Logger("Device");
+	var t = p(), n = h(), r = g(), i = _(), a = b(), o = k(), s = te(), c = ne(), l = re(), u = ie(), d = ae(), f = new t.Logger("Device");
 	function m(e, t) {
 		return f.debug("detectDevice()"), !e && typeof navigator == "object" && (e = navigator.userAgent), !t && typeof navigator == "object" && (t = navigator.userAgentData), y(e, t);
 	}
@@ -5978,7 +5978,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	function E() {
 		return f.debug("isReactNative()"), typeof navigator == "object" && navigator.product === "ReactNative" ? (f.debug("isReactNative() | this is React-Native based on navigator.product"), !0) : (f.debug("isReactNative() | this is not React-Native => false"), !1);
 	}
-})), oe = /* @__PURE__ */ o(((e) => {
+})), se = /* @__PURE__ */ o(((e) => {
 	for (var t = 256, n = [], r; t--;) n[t] = (t + 256).toString(16).substring(1);
 	function i() {
 		var e = 0, i, a = "";
@@ -5990,7 +5990,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return t++, a;
 	}
 	e.v4 = i;
-})), se = /* @__PURE__ */ o(((e) => {
+})), ce = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeEventTarget = void 0, e.FakeEventTarget = class {
 		listeners = {};
 		addEventListener(e, t, n) {
@@ -6019,7 +6019,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return !e.defaultPrevented;
 		}
 	};
-})), ce = /* @__PURE__ */ o(((e) => {
+})), le = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeEvent = void 0, e.FakeEvent = class {
 		NONE = 0;
 		CAPTURING_PHASE = 1;
@@ -6051,14 +6051,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		initEvent(e, t, n) {}
 	};
-})), le = /* @__PURE__ */ o(((e) => {
+})), ue = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.clone = t;
 	function t(e) {
 		if (e !== void 0) return Number.isNaN(e) ? NaN : typeof structuredClone == "function" ? structuredClone(e) : JSON.parse(JSON.stringify(e));
 	}
-})), B = /* @__PURE__ */ o(((e) => {
+})), de = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeMediaStreamTrack = void 0;
-	var t = oe(), n = se(), r = ce(), i = le();
+	var t = se(), n = ce(), r = le(), i = ue();
 	e.FakeMediaStreamTrack = class e extends n.FakeEventTarget {
 		#e;
 		#t;
@@ -6189,7 +6189,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this.#a && (this.#a = !1, this.dispatchEvent(new r.FakeEvent("unmute")));
 		}
 	};
-})), V = /* @__PURE__ */ o(((e) => {
+})), fe = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeEventTarget = void 0, e.FakeEventTarget = class {
 		listeners = {};
 		addEventListener(e, t, n) {
@@ -6218,9 +6218,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return !e.defaultPrevented;
 		}
 	};
-})), H = /* @__PURE__ */ o(((e) => {
+})), pe = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeHandler = void 0;
-	var t = B(), n = h(), r = p(), i = _(), a = b(), o = g(), s = V(), c = new r.Logger("FakeHandler"), l = "FakeHandler";
+	var t = de(), n = h(), r = p(), i = _(), a = b(), o = g(), s = fe(), c = new r.Logger("FakeHandler"), l = "FakeHandler";
 	e.FakeHandler = class e extends n.EnhancedEventEmitter {
 		_closed = !1;
 		_fakeParameters;
@@ -6480,7 +6480,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._readyState !== "open") throw new o.InvalidStateError("not open");
 		}
 	};
-})), U = /* @__PURE__ */ o(((e) => {
+})), me = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.generateRouterRtpCapabilities = r, e.generateNativeRtpCapabilities = i, e.generateNativeSctpCapabilities = a, e.generateLocalDtlsParameters = o, e.generateTransportRemoteParameters = s, e.generateProducerRemoteParameters = c, e.generateConsumerRemoteParameters = l, e.generateDataProducerRemoteParameters = u, e.generateDataConsumerRemoteParameters = d;
 	var t = _();
 	function n() {
@@ -7140,9 +7140,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			})
 		};
 	}
-})), W = /* @__PURE__ */ o(((e) => {
+})), z = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.debug = e.testFakeParameters = e.FakeHandler = e.enhancedEvents = e.ortc = e.parseScalabilityMode = e.detectDeviceAsync = e.detectDevice = e.Device = e.version = e.types = void 0, e.debug = d().default, e.types = f(), e.version = "3.18.7";
-	var t = ae();
+	var t = oe();
 	Object.defineProperty(e, "Device", {
 		enumerable: !0,
 		get: function() {
@@ -7166,190 +7166,503 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return n.parse;
 		}
 	}), e.ortc = b(), e.enhancedEvents = h();
-	var r = H();
+	var r = pe();
 	Object.defineProperty(e, "FakeHandler", {
 		enumerable: !0,
 		get: function() {
 			return r.FakeHandler;
 		}
-	}), e.testFakeParameters = U();
-})), G = /* @__PURE__ */ c(W()), K = null, q = null, J = null, Y = null, X = /* @__PURE__ */ new Map(), Z = /* @__PURE__ */ new Map(), Q = null;
-function ue(e) {
-	K = e;
+	}), e.testFakeParameters = me();
+})), B = /* @__PURE__ */ c(z()), V = null, H = null, U = null, W = null, G = /* @__PURE__ */ new Map(), K = /* @__PURE__ */ new Map(), q = null, he = [{
+	urls: "turn:relay17.expressturn.com:3478?transport=tcp",
+	username: "...",
+	credential: "..."
+}, {
+	urls: "turn:relay18.expressturn.com:3478?transport=tcp",
+	username: "...",
+	credential: "..."
+}];
+console.log(B);
+function ge(e) {
+	V = e;
 }
-function de(e) {}
-function fe() {}
-async function pe(e = !0, t = !0) {
-	return await navigator.mediaDevices.getUserMedia({
-		video: t === !1 ? !1 : {
-			width: 1280,
-			height: 720,
-			frameRate: 30
-		},
-		audio: e
-	});
+function _e(e) {}
+function ve() {}
+function J(e) {
+	if (typeof e == "string") return e;
+	let t = e.name, n = e.message || "";
+	switch (t) {
+		case "NotAllowedError":
+		case "PermissionDeniedError": return "Access was denied. Please allow access in your browser settings.";
+		case "NotFoundError":
+		case "DevicesNotFoundError": return "No device found. Please ensure a device is connected and accessible.";
+		case "NotReadableError":
+		case "TrackStartError": return "Already in use by another application.";
+		case "OverconstrainedError": return "The requested video constraints could not be met. Try selecting a lower resolution.";
+		case "AbortError": return "The media request was aborted. Please try again.";
+		case "TypeError": return "Invalid media constraints. Check your configuration.";
+		case "SecurityError": return "Media access is blocked due to security restrictions (e.g., insecure context).";
+		default: return n || `Media error: ${t || "unknown"}`;
+	}
 }
-async function me(e, t) {
-	if (e !== null) for (var n of e.getAudioTracks()) n.enabled = !n.enabled;
-	if (t !== null) for (var n of t.getAudioTracks()) n.enabled = !n.enabled;
+function ye(e) {
+	let t = document.getElementById("videoElement");
+	t != null && (t.srcObject = e, t.play());
 }
-async function he(e) {
-	if (e !== null) for (var t of e.getVideoTracks()) t.enabled = !t.enabled;
+async function be(e = !0, t = !0) {
+	try {
+		var n = await navigator.mediaDevices.getUserMedia({
+			video: t === !1 ? !1 : {
+				width: { ideal: 1920 },
+				height: { ideal: 1080 },
+				frameRate: { exact: 30 }
+			},
+			audio: e
+		});
+		for (var r of n.getAudioTracks()) r.onended += async () => {
+			await q.invokeMethodAsync("OnScreenAudioTrackEnded");
+		};
+		for (var r of n.getVideoTracks()) r.onended += async () => {
+			await q.invokeMethodAsync("OnScreenVideoTrackEnded");
+		};
+		await X(n), await q.invokeMethodAsync("LoadUserStream", n);
+	} catch (e) {
+		await q.invokeMethodAsync("OnDeviceError", J(e), "camera | mic");
+	}
 }
-async function ge(e) {
-	let t = X.get("video").entries().next().value;
+async function xe() {
+	try {
+		var e = await navigator.mediaDevices.getDisplayMedia({
+			video: {
+				width: 1920,
+				height: 720
+			},
+			audio: !0
+		});
+		for (var t of e.getAudioTracks()) t.onended += async () => {
+			await q.invokeMethodAsync("OnScreenAudioTrackEnded");
+		}, await q.invokeMethodAsync("LoadScreenAudioTrack", DotNet.createJSObjectReference(t));
+		for (var t of e.getVideoTracks()) t.onended += async () => {
+			await q.invokeMethodAsync("OnScreenVideoTrackEnded");
+		}, await q.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(t));
+		await X(e), await q.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
+	} catch (e) {
+		await q.invokeMethodAsync("OnDeviceError", J(e), "screen");
+	}
+}
+function Se(e) {}
+function Ce() {
+	return G.has("video");
+}
+function we(e, t) {
+	if (e) for (var n of e.getAudioTracks()) n.enabled = t;
+}
+function Te(e) {
+	if (e) for (var t in e.getAudioTracks()) t.enabled = !t.enabled;
+}
+function Ee(e) {
+	if (e) for (var t in e.getVideoTracks()) t.enabled = !t.enabled;
+}
+async function De(e, t) {
+	if (e) for (var n of e.getVideoTracks()) n.enabled = t;
+}
+async function Oe() {
+	if (G.has("video")) {
+		var e = G.get("video");
+		for (let [t, n] of e.entries()) n.close(), e.delete(t);
+	}
+}
+async function ke() {
+	if (G.has("audio")) {
+		var e = G.get("audio");
+		for (let [t, n] of e.entries()) n.close(), e.delete(t);
+	}
+}
+async function Ae(e) {
+	let t = G.get("video").entries().next().value;
 	if (t) {
 		let [n, r] = t;
 		return console.log(n, r), await r.replaceTrack({ track: e }), !0;
 	}
 }
-async function _e(e, t, n = null, r = null) {
+async function je(e, t, n = null, r = null) {
+	console.log(r, n, e, t);
+	var i = new MediaStream();
 	try {
-		let i = {
+		var a = {
+			audio: !0,
+			video: !1
+		};
+		a = n && n != "" ? {
 			audio: e ? {
-				deviceId: n ? { exact: n } : void 0,
+				deviceId: { exact: n },
 				echoCancellation: !0,
 				noiseSuppression: !0,
 				autoGainControl: !0
 			} : !1,
+			video: !1
+		} : {
+			audio: e,
+			video: !1
+		}, console.log(a);
+		let t = await navigator.mediaDevices.getUserMedia(a);
+		for (var o of t.getAudioTracks()) i.addTrack(o), await q.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), t.removeTrack(o);
+	} catch (e) {
+		console.log(e, J(e)), await q.invokeMethodAsync("OnDeviceError", J(e), "microphone");
+	}
+	try {
+		var s = {
 			video: t ? {
-				deviceId: r ? { exact: r } : void 0,
+				deviceId: r && r != "" ? { exact: r } : void 0,
 				width: { ideal: 1920 },
 				height: { ideal: 1080 },
-				frameRate: {
-					ideal: 30,
-					max: 60
-				}
-			} : !1
-		}, a = await navigator.mediaDevices.getUserMedia(i);
-		WaitingRoomMediaStream = a;
-		let o = document.getElementById("videoElement");
-		return o.srcObject = a, o.play(), "success";
+				frameRate: { exact: 30 }
+			} : !1,
+			audio: !1
+		};
+		let e = await navigator.mediaDevices.getUserMedia(s);
+		for (var o of e.getVideoTracks()) await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), e.removeTrack(o);
+		await X(e);
 	} catch (e) {
-		return parseMediaError(e);
+		await q.invokeMethodAsync("OnDeviceError", J(e), "camera");
+	}
+	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(q)), i;
+}
+async function Me(e, t, n = null, r = null) {
+	let i = {
+		audio: e ? n ? {
+			deviceId: { exact: n },
+			echoCancellation: !0,
+			noiseSuppression: !0,
+			autoGainControl: !0
+		} : !0 : !1,
+		video: t ? r ? {
+			deviceId: { exact: r },
+			width: { ideal: 1920 },
+			height: { ideal: 1080 },
+			frameRate: {
+				ideal: 30,
+				max: 60
+			}
+		} : {
+			width: { ideal: 1920 },
+			height: { ideal: 1080 },
+			frameRate: {
+				ideal: 30,
+				max: 60
+			}
+		} : !1
+	};
+	try {
+		return await navigator.mediaDevices.getUserMedia(i);
+	} catch (e) {
+		console.error("Media error", e), await q.invokeMethodAsync("OnDeviceError", J(e), "camera");
 	}
 }
-async function ve() {
-	return await navigator.mediaDevices.getDisplayMedia({
-		video: {
-			width: 1920,
-			height: 720
-		},
-		audio: !0
-	});
-}
-async function ye(e, t) {
+async function Ne(e, t) {
 	return null;
 }
-function be(e, t) {
+function Pe(e, t) {
 	t.srcObject = new MediaStream([e]), t.autoplay = !0;
 }
-function xe(e) {
+function Fe(e) {
 	let t = document.createElement("audio");
 	t.srcObject = new MediaStream([e]), t.autoplay = !0, document.body.appendChild(t);
 }
-function Se(e, t, n) {
+function Ie(e) {
+	e.stop();
+}
+function Le(e, t) {
+	var n = document.getElementById(`video-${t}`);
+	n && (n.srcObject = e, n.muted = !0, n.autoplay = !0);
+}
+function Re(e, t) {
+	var n = document.getElementById(`video-${t}`);
+	if (n) {
+		var r = new MediaStream([e]);
+		n.onloadedmetadata = async () => {
+			console.log("Width:", n.videoWidth), console.log("Height:", n.videoHeight), await q.invokeMethodAsync("SetMemberResolution", t, n.videoWidth, n.videoHeight);
+		}, n.srcObject = r, n.autoplay = !0;
+	}
+}
+function ze(e, t) {
+	var n = `audio-${t}`, r = document.getElementById(n);
+	r || (r = document.createElement("audio"), r.id = n, document.body.appendChild(r));
+	var i = new MediaStream([e]);
+	r.srcObject = i, r.playsInline = !0, r.muted = !1, r.autoplay = !0;
+}
+function Be(e, t, n) {
 	e && (t && (t.srcObject = null), n && (n.srcObject = null), e.close());
 }
-async function Ce(e) {
+async function Y(e) {
 	if (!e) return;
 	let t = e.track;
-	e.close(), t && t.stop(), await K?.invokeMethodAsync("NotifyServerProducerStopped", e.id);
+	e.close(), t && t.stop(), await V?.invokeMethodAsync("NotifyServerProducerStopped", e.id);
 }
-function we(e) {}
-function Te(e) {
-	Q = e;
+function Ve(e) {}
+function He(e) {
+	q = e;
 }
-async function Ee() {
-	console.log(G), q = new G.Device(), console.log("Device : ", q);
+async function Ue() {
+	console.log(B), H = new B.Device(), console.log("Device : ", H);
 }
-async function De(e) {
-	if (console.log("Executing Device load ", q), !q) throw Error("Device not created");
+async function We(e) {
+	if (console.log("Executing Device load ", H), !H) throw Error("Device not created");
 	let t = JSON.parse(e);
-	console.log("loading rtp capabilities ", t), await q.load({ routerRtpCapabilities: t }), console.log("loaded router rtp capabilities");
+	console.log("loading rtp capabilities ", t), await H.load({ routerRtpCapabilities: t }), console.log("loaded router rtp capabilities");
 }
-function $() {
-	return q ? JSON.stringify(q.rtpCapabilities) : null;
+function Ge() {
+	return H ? JSON.stringify(H.rtpCapabilities) : null;
 }
-async function Oe(e) {
-	if (!q) throw Error("Device not loaded");
+async function Ke(e) {
+	if (!H) throw Error("Device not loaded");
 	let t = JSON.parse(e);
-	return J = q.createSendTransport(t), J.on("connect", async ({ dtlsParameters: e }, t, n) => {
-		try {
-			await Q.invoke("ForwardDTLSParams", !1, JSON.stringify(e)), t();
-		} catch (e) {
-			n(e);
+	return t.iceServers = he, console.log(t, H.loaded), U = H.createSendTransport(t), console.log(U), U.on("connectionstatechange", (e) => {
+		switch (console.log("Send transport state : ", e), e) {
+			case "connecting": break;
+			case "connected": break;
+			case "failed":
+				U.close();
+				break;
+			case "closed": break;
 		}
-	}), J.on("produce", async ({ kind: e, rtpParameters: t }, n, r) => {
+	}), U.on("connect", async ({ dtlsParameters: e }, t, n) => {
+		console.log("send transport on connect event invoked");
 		try {
-			n({ id: await Q.invoke("SendClientProducerRtpParams", JSON.stringify(t), e) });
+			await q.invokeMethodAsync("ForwardDTLSParams", !1, JSON.stringify(e)), t();
+		} catch (e) {
+			console.log("error: ", e), n(e);
+		}
+	}), U.on("produce", async ({ kind: e, rtpParameters: t }, n, r) => {
+		try {
+			console.log("SendTransport on 'produce'  event triggered ", e, t), n({ id: await q.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(t), e) });
 		} catch (e) {
 			r(e);
 		}
-	}), J.id;
+	}), await q.invokeMethodAsync("SetSenderTransportAvailability", !0), U.id;
 }
-async function ke(e) {
-	if (!q) throw Error("Device not loaded");
+async function qe(e) {
+	if (!H) throw Error("Device not loaded");
+	console.log("Creating Recv Transport");
 	let t = JSON.parse(e);
-	return Y = q.createRecvTransport(t), console.log("Created recv transport ", Y, Y.connectionState, " params : ", t), Y.on("connect", async ({ dtlsParameters: e }, t, n) => {
+	return W = H.createRecvTransport(t), console.log("Created recv transport ", W, W.connectionState, " params : ", t), W.on("connect", async ({ dtlsParameters: e }, t, n) => {
+		console.log("recv transport is now active...");
 		try {
-			await Q.invoke("ForwardDTLSParams", !0, JSON.stringify(e)), t();
+			await q.invokeMethodAsync("ForwardDTLSParams", !0, JSON.stringify(e)), t();
 		} catch (e) {
 			console.log("error connecting recv transport ... ", e), n(e);
 		}
-	}), Y.id;
+	}), await q.invokeMethodAsync("SetReceiverTransportAvailability", !0), W.id;
 }
-async function Ae(e) {
-	if (!J) throw Error("SendTransport not created");
-	if (e.getAudioTracks().length < 1) return;
+async function Je() {
+	for (var e in (await navigator.mediaDevices.getUserMedia({
+		audio: !1,
+		video: {
+			width: { ideal: 1920 },
+			height: { ideal: 1080 },
+			frameRate: { exact: 30 }
+		}
+	})).getVideoTracks()) await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(e));
+}
+async function Ye() {
+	var e = navigator.mediaDevices.getUserMedia({
+		audio: {
+			echoCancellation: !0,
+			noiseSuppression: !0,
+			autoGainControl: !0
+		},
+		video: !1
+	});
+	for (var t in (await e).getAudioTracks()) await q.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(t));
+	return e;
+}
+async function Xe() {
+	var e = await navigator.mediaDevices.getDisplayMedia();
+	return await X(e), e;
+}
+async function Ze(e) {
+	if (!U) throw Error("SendTransport not created");
+	if (console.log("aa", e.getAudioTracks()), e.getAudioTracks().length < 1) return;
 	var t = e.getAudioTracks()[0];
-	let n = await J.produce({ track: t });
-	return X.has("audio") ? X.get("audio").set(n.id, n) : X.set("audio", new Map([[n.id, n]])), n.id;
+	let n = await U.produce({ track: t });
+	console.log("producing audio....."), G.has("audio") ? G.get("audio").set(n.id, n) : G.set("audio", new Map([[n.id, n]]));
 }
-async function je(e) {
-	if (!J) throw Error("SendTransport not created");
-	if (e.getVideoTracks().length < 1) return;
+async function X(e) {
 	var t = e.getVideoTracks()[0];
-	let n = await J.produce({
+	if (!t) return;
+	let n = t.getSettings();
+	await q.invokeMethodAsync("SetUserResolution", n.width, n.height);
+}
+function Qe(e) {
+	window.location.assign(e);
+}
+async function $e(e) {
+	if (!U) throw Error("SendTransport not created");
+	if (console.log(e, e.getVideoTracks().length), e.getVideoTracks().length < 1) {
+		console.log("return null in ProduceVideo");
+		return;
+	}
+	var t = e.getVideoTracks()[0];
+	console.log(11);
+	let n = await U.produce({
 		track: t,
-		encodings: [
-			{ maxBitrate: 1e5 },
-			{ maxBitrate: 3e5 },
-			{ maxBitrate: 9e5 }
-		],
+		encodings: [{
+			rid: "r1",
+			maxBitrate: 5e5,
+			scaleResolutionDownBy: 2,
+			maxFramerate: 30
+		}, {
+			rid: "r2",
+			maxBitrate: 25e5,
+			scaleResolutionDownBy: 1,
+			maxFramerate: 30
+		}],
+		codecOptions: { videoGoogleStartBitrate: 3e3 },
 		appData: { mediaTag: "video" }
 	});
-	return X.has("video") ? X.get("videos").set(n.id, n) : X.set("video", new Map([[n.id, n]])), n.id;
+	console.log(22), console.log("producer ,", n), n.on("close", () => {
+		G.delete("video");
+	}), G.has("video") ? G.get("video").set(n.id, n) : G.set("video", new Map([[n.id, n]])), console.log("returning video producer id");
 }
-function Me(e) {
-	var t = null;
-	X.has("video") && X.get("video").has(e) && (t = X.get("videos").get(e)), X.has("audio") && X.get("audio").has(e) && (t = X.get("audio").get(e)), t && (t.close(), X.delete(e));
-}
-async function Ne(e, t, n, r, i) {
-	if (!Y) throw Error("RecvTransport not created");
-	let a = JSON.parse(i), o = await Y.consume({
-		id: a.id,
-		producerId: a.producerId,
-		kind: a.kind,
-		rtpParameters: a.rtpParameters
+async function et(e) {
+	if (!U) throw Error("SendTransport not created");
+	console.log(e), console.log(11);
+	let t = await U.produce({
+		track: e,
+		encodings: [{
+			rid: "r1",
+			maxBitrate: 5e5,
+			scaleResolutionDownBy: 2,
+			maxFramerate: 30
+		}, {
+			rid: "r2",
+			maxBitrate: 25e5,
+			scaleResolutionDownBy: 1,
+			maxFramerate: 30
+		}],
+		codecOptions: { videoGoogleStartBitrate: 3e3 },
+		appData: { mediaTag: "video" }
 	});
-	Z.set(o.id, o), await Q.invokeMethodAsync("AddMemberTrack", e, t, n, r, o.track);
+	console.log(22), console.log("producer ,", t), t.on("close", () => {
+		G.delete("video");
+	}), G.has("video") ? G.get("video").set(t.id, t) : G.set("video", new Map([[t.id, t]])), console.log("returning video producer id");
 }
-function Pe(e) {
-	return Q.invoke("ResumeConsumer", { consumerId: e });
+async function tt(e) {
+	if (!U) throw Error("SendTransport not created");
+	console.log(e), console.log(11);
+	let t = await U.produce({ track: e });
+	console.log(22), console.log("producer ,", t), t.on("close", () => {
+		G.delete("audio");
+	}), G.has("audio") ? G.get("audio").set(t.id, t) : G.set("audio", new Map([[t.id, t]])), console.log("returning audio producer id");
 }
-function Fe(e) {
-	let t = Z.get(e);
-	t && (t.close(), Z.delete(e));
+function nt(e) {
+	var t = null;
+	G.has("video") && G.get("video").has(e) && (t = G.get("video").get(e)), G.has("audio") && G.get("audio").has(e) && (t = G.get("audio").get(e)), t && (t.close(), G.delete(e));
 }
-function Ie() {
-	return J?.id || null;
+function rt(e) {
+	if (G.has("audio")) {
+		var t = G.get("audio");
+		if (t.size > 0) {
+			var [n, r] = t.entries().next().value;
+			e ? r.resume() : r.pause();
+		}
+	}
 }
-function Le() {
-	return Y?.id || null;
+function it(e) {
+	if (G.has("video")) {
+		var t = G.get("video");
+		if (t.size > 0) {
+			var [n, r] = t.entries().next().value;
+			e ? r.resume() : r.pause();
+		}
+	}
 }
-function Re() {
-	return q !== null && q.loaded;
+async function at(e, t, n, r, i) {
+	if (console.log("creating client consumer"), !W) throw Error("RecvTransport not created");
+	console.log("creating consumer..");
+	let a = JSON.parse(i);
+	console.log(121, a);
+	let o = await W.consume({
+		id: n,
+		producerId: r,
+		kind: t,
+		rtpParameters: a
+	});
+	console.log(122), o.on("producerpause", async () => {
+		await q.invokeMethodAsync("OnProducerPause", e, t);
+	}), o.on("producerresume", async () => {
+		await q.invokeMethodAsync("OnProducerResume", e, t);
+	}), console.log(o), K.set(o.id, o), console.log(123, o.track), await q.invokeMethodAsync("AddMemberTrack", e, t, n, r, DotNet.createJSObjectReference(o.track)), console.log(124);
+}
+async function Z() {
+	try {
+		U &&= (await U.close(), null), W &&= (await W.close(), null);
+	} catch (e) {
+		console.warn("Error closing transports", e);
+	}
+}
+function Q() {
+	if (K) {
+		for (let [e, t] of K.entries()) try {
+			t.close();
+		} catch (t) {
+			console.warn("Error closing consumer", e, t);
+		}
+		K.clear();
+	}
+}
+async function $() {
+	if (G) {
+		for (let [e, t] of G.entries()) for (let [e, n] of t.entries()) try {
+			await Y(n);
+		} catch (t) {
+			console.warn("Error closing producer", e, t);
+		}
+		G.clear();
+	}
+}
+async function ot() {
+	await $(), Q(), await Z();
+}
+async function st(e) {
+	await q.invokeMethodAsync("ResumeConsumer", { consumerId: e });
+}
+function ct(e) {
+	let t = K.get(e);
+	t && (t.close(), K.delete(e));
+}
+function lt() {
+	return U?.id || null;
+}
+function ut() {
+	return W?.id || null;
+}
+function dt() {
+	return H !== null && H.loaded;
+}
+function ft() {
+	if (G.has("video")) {
+		var e = G.get("video");
+		for (let [t, n] of e.entries()) console.log(" pausing video producers..."), n.pause();
+	}
+}
+function pt() {
+	if (G.has("video")) {
+		var e = G.get("video");
+		for (let [t, n] of e.entries()) console.log(" resuming video producers..."), n.resume();
+	}
+}
+function mt() {
+	if (G.has("audio")) {
+		var e = G.get("audio");
+		for (let [t, n] of e.entries()) console.log(" resuming audio producers..."), n.resume();
+	}
+}
+function ht() {
+	if (G.has("audio")) {
+		var e = G.get("audio");
+		for (let [t, n] of e.entries()) console.log(" pausing audio producers..."), n.pause();
+	}
 }
 //#endregion
-export { xe as AttachAudioTrack, be as AttachVideoTrack, Fe as CloseConsumer, Me as CloseProducer, ye as CombineStreams, Ne as CreateConsumer, Ee as CreateDevice, ke as CreateRecvTransport, Oe as CreateSendTransport, Re as GetDeviceLoaded, Le as GetRecvTransportId, $ as GetRtpCapabilities, Ie as GetSendTransportId, ue as InitializePageReference, De as LoadDeviceRtpCapabilities, we as LoadMeetingRoom, Te as LoadMeetingRoomService, _e as OpenMediaStream, Ae as ProduceAudio, je as ProduceVideo, de as RecordingUploadFunction, Pe as ResumeConsumer, fe as StartRecording, ve as StartScreenShare, pe as StartUserMedia, Se as StopConsumerObject, Ce as StopProducerObject, ge as SwapVideoTracks, me as ToggleAudio, he as ToggleVideo };
+export { Fe as AttachAudioTrack, ze as AttachMemberAudioTrack, Re as AttachMemberVideoTrack, Le as AttachUserStream, Pe as AttachVideoTrack, Q as CloseAllConsumers, $ as CloseAllProducers, ke as CloseAudioProducers, ct as CloseConsumer, nt as CloseProducer, Ie as CloseTrack, Z as CloseTransports, Oe as CloseVideoProducers, Ne as CombineStreams, at as CreateConsumer, Ue as CreateDevice, qe as CreateRecvTransport, Ke as CreateSendTransport, dt as GetDeviceLoaded, ut as GetRecvTransportId, Ge as GetRtpCapabilities, lt as GetSendTransportId, X as GetUserStreamResolution, Ce as HasVideoProducer, ge as InitializePageReference, ot as LeaveMeetingCleanup, Je as LoadCamera, We as LoadDeviceRtpCapabilities, Ve as LoadMeetingRoom, He as LoadMeetingRoomService, Ye as LoadMic, je as OpenMediaStream, Xe as OpenScreen, Me as OpenUserMediaStream, ht as PauseAudioProducer, ft as PauseVideoProducer, Ze as ProduceAudio, tt as ProduceAudioTrack, $e as ProduceVideo, et as ProduceVideoTrack, _e as RecordingUploadFunction, Qe as RedirectToUrl, mt as ResumeAudioProducer, st as ResumeConsumer, pt as ResumeVideoProducer, ye as ShowWaitingRoomStream, ve as StartRecording, xe as StartScreenShare, be as StartUserMedia, Be as StopConsumerObject, Y as StopProducerObject, Se as SwapVideoProducerTrack, Ae as SwapVideoTracks, rt as ToggleAudioProducer, we as ToggleAudioTracks, Te as ToggleStreamAudio, Ee as ToggleStreamVideo, it as ToggleVideoProducer, De as ToggleVideoTracks };

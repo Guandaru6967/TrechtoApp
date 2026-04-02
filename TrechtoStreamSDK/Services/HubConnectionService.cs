@@ -7,6 +7,10 @@ namespace TrechtoStreamingSDK.Services
 {
           public class ParticipantSession 
           {
+                    public bool IsWaitingRoom { get; set; } = true;
+                    public string SenderTransportId { get; set; } = string.Empty;
+
+                    public string RecvTransportId { get; set; } = string.Empty;
                     /// <summary>
                     /// 
                     /// </summary>
@@ -51,6 +55,7 @@ namespace TrechtoStreamingSDK.Services
           {
                     public string Id { get; set; } = string.Empty;
                     public string RouterRtpCapabilites { get; set; } = string.Empty;
+                    public bool IsFetchingRtp { get; set; } = false;
           }
 
           public interface IHubConnectionService

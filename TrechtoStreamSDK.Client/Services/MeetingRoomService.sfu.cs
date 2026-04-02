@@ -2,6 +2,8 @@
 
 namespace TrechtoStreamSDK.Client.Services
 {
+       
+
           public partial class MeetingRoomService
           {
                           
@@ -16,7 +18,27 @@ namespace TrechtoStreamSDK.Client.Services
                               Console.WriteLine(JSModule);
                               Console.WriteLine(JSModule is null);
                               }
-
+                    public async Task GetCameraTrack() 
+                    {
+                    }
+                    public async Task GetMicTrack() 
+                    {
+                    }
+                    public async Task GetScreenVideoTrack() 
+                    {
+                    }
+                    public async Task ProduceVideoTrack(IJSObjectReference track) 
+                    {
+                              await JSModule.InvokeVoidAsync("ProduceVideoTrack",track); 
+                    }
+                    public async Task ProduceAudioTrack(IJSObjectReference track)
+                    {
+                              await JSModule.InvokeVoidAsync("ProduceAudioTrack", track);
+                    }
+                    public async Task CloseTrack(IJSObjectReference track) 
+                    {
+                              await JSModule.InvokeVoidAsync("CloseTrack",track);
+                    }
                     public async Task CreateDeviceAsync()
                     {
                               
@@ -49,6 +71,39 @@ namespace TrechtoStreamSDK.Client.Services
                               return await JSModule.InvokeAsync<string>("CreateSendTransport", options);
                     }
 
+                    public async Task ShowUserStream(string participantid)
+                    {
+                              if (CameraStream is not null)
+                              {
+                                        await JSModule.InvokeVoidAsync("AttachUserStream", CameraStream,participantid);
+                              }
+                              if(ScreenStream is not null) 
+                              {
+                                        await JSModule.InvokeVoidAsync("AttachUserStream", ScreenStream, participantid);
+                              }
+                    }
+                    public async Task ShowMemberVideoTrack(IJSObjectReference track,string participantid) 
+                    {
+                              await JSModule.InvokeVoidAsync("AttachMemberVideoTrack", track,participantid);
+                    }
+                    public async Task ShowMemberAudioTrack(IJSObjectReference track,string participantid) 
+                    {
+                              await JSModule.InvokeVoidAsync("AttachMemberAudioTrack", track, participantid);
+                    }
+                    public async Task ShowAllMembersStream() 
+                    {
+                              foreach (var participant in MeetingVM.MemberTracks)
+                              {
+                                        if (participant.Kind == "audio") 
+                                        {
+                                                  await ShowMemberAudioTrack(participant.TrackJSObject, participant.ParticipantId);
+                                        }
+                                        else if (participant.Kind == "video") 
+                                        {
+                                                  await ShowMemberVideoTrack(participant.TrackJSObject, participant.ParticipantId);
+                                        }
+                              }
+                    }
                     public async Task<string?> GetRtpCapabilites() 
                     {
    
@@ -64,47 +119,107 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule.InvokeVoidAsync("CloseVideoProducers");
                     }
+                    public async Task CloseAllConsumers()
+                    {
+                              await JSModule.InvokeVoidAsync("CloseAllConsumers");
+                    }
+                    public async Task CloseAudioProducers()
+                    {
+                              await JSModule.InvokeVoidAsync("CloseAudioProducers");
+                    }
                     public async Task SwapVideoProducer(IJSObjectReference stream) 
                     {
                               await JSModule.InvokeVoidAsync("SwapVideoTracks",stream);
                     }
-                    public async Task ToggleVideoTracks() 
+                    public async Task ToggleVideoTracks(bool action) 
                     {
-                              await JSModule.InvokeVoidAsync("ToggleVideoTracks", CameraStream is null?ScreenStream:CameraStream);
+                              await JSModule.InvokeVoidAsync("ToggleVideoTracks", CameraStream is null?ScreenStream:CameraStream,action);
                     }
-                    public async Task ToggleAudioTracks() 
+                    public async Task PauseAudioProducers() 
                     {
-                              await JSModule.InvokeVoidAsync("ToggleAudioTracks", CameraStream,ScreenStream);
+                              await JSModule.InvokeVoidAsync("PauseAudioProducer");
                     }
-                    public async Task<IJSObjectReference> GetUserMediaAsync(string audiodevice,string videodevice) 
+                    public async Task ResumeAudioProducers()
+                    {
+                              await JSModule.InvokeVoidAsync("ResumeAudioProducer");
+                    }
+                    public async Task PauseVideoProducers()
+                    {
+                              await JSModule.InvokeVoidAsync("PauseVideoProducer");
+                    }
+                    public async Task ResumeVideoProducers()
+                    {
+                              await JSModule.InvokeVoidAsync("ResumeVideoProducer");
+                    }
+                    public async Task ToggleAudioTracks(bool action) 
+                    {
+                              await JSModule.InvokeVoidAsync("ToggleAudioTracks", CameraStream,action);
+                    }
+                    public async Task  GetUserMediaAsync(string audiodevice,string videodevice) 
                     {
                               if(JSModule is null) 
                               {
-                                        return null;
+                                        return ;
                               }
-                              return await JSModule.InvokeAsync<IJSObjectReference>("OpenMediaStream", MeetingVM.MeetingParticipant.Mic, MeetingVM.MeetingParticipant.Camera,audiodevice==string.Empty?null:audiodevice, videodevice == string.Empty ? null : videodevice);
+                              if(CameraStream is not null) 
+                              {
+                                        await CameraStream.DisposeAsync();
+                                        CameraStream = null;
+                              }
+                              CameraStream = await JSModule.InvokeAsync<IJSInProcessObjectReference?>("OpenMediaStream", MeetingVM.MeetingParticipant.Mic, MeetingVM.MeetingParticipant.Camera,audiodevice,  videodevice);
+                              //Console.WriteLine($"stream : {stream}");
+                               
                     }
-                   public async Task<IJSObjectReference> GetUserMediaAsync(bool audio,bool video)=> await JSModule.InvokeAsync<IJSObjectReference>("StartUserMedia", audio,video);
-
+               
+                    public async Task  GetUserMediaAsync(bool audio, bool video)
+                    {
+                              await JSModule.InvokeVoidAsync("StartUserMedia", audio, video);
+                    }
+                    public async Task SwapVideoProducerTrack(IJSObjectReference track)
+                    {
+                              await JSModule.InvokeVoidAsync("SwapVideoTracks", track);
+                    }
+                    public async Task<bool> HasVideoProducer() 
+                    {
+                              return await JSModule.InvokeAsync<bool>("HasVideoProducer");
+                    }
                    public async Task<IJSObjectReference> GetScreenShareMediaAsync() 
                     {
                               return await JSModule.InvokeAsync<IJSObjectReference>("StartScreenShare");
                     }
                     //, bool video,IJSObjectReference usermedia,bool addusermedia=true)=> await JSModule.InvokeAsync<IJSObjectReference>("StartScreenShare", audio, video,usermedia,addusermedia);
 
-                    public async Task<string> ProduceAudioAsync(IJSObjectReference stream)
+                    public async Task  ProduceAudioAsync(IJSObjectReference stream)
                     {
-                              return await JSModule.InvokeAsync<string>("ProduceAudio", stream);
+                               await JSModule.InvokeVoidAsync("ProduceAudio", stream);
+                    }
+                    public async Task ToggleVideoProducer(bool action) 
+                    {
+                              await JSModule.InvokeVoidAsync("ToggleVideoProducer", action);
+                    }
+                    public async Task ToggleAudioProducer(bool action)
+                    {
+                              await JSModule.InvokeVoidAsync("ToggleAudioProducer", action);
+                    }
+                    public async Task<IJSObjectReference> OpenMic() 
+                    {
+                              return await JSModule.InvokeAsync<IJSObjectReference>("LoadMic");
+                    }
+                    public async Task  OpenCamera() 
+                    {
+                               await JSModule.InvokeAsync<IJSObjectReference>("LoadCamera");
                     }
 
-                    public async Task<string> ProduceVideoAsync(IJSObjectReference stream)
+                    public async Task ProduceVideoAsync(IJSObjectReference stream)
                     {
-                          return   await JSModule.InvokeAsync<string>("ProduceVideo", stream);
+                             await JSModule.InvokeVoidAsync("ProduceVideo", stream);
                     }
 
-                    public async Task<string> CreateConsumerAsync(string participantid, string kind, string consumerid, string producerid, string options)
+                    public async Task CreateConsumerAsync(string participantid, string kind, string consumerid, string producerid, string options)
                     {
-                              return await JSModule.InvokeAsync<string>("CreateConsumer", participantid, kind, consumerid, producerid, options);
+                              Console.WriteLine("CreatingConsumerAsync .....");
+                               await JSModule.InvokeVoidAsync("CreateConsumer", participantid, kind, consumerid, producerid, options);
+                              Console.WriteLine("Executed Create consumer");
                     }
                               
                    public async ValueTask DisposeAsync()

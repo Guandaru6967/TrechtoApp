@@ -2,7 +2,7 @@
 @using Microsoft.JSInterop
 @using TrechtoStreamSDK.Client.Services
 @using TrechtoStreamSDK.Client.ViewModels
-@rendermode @(new InteractiveWebAssemblyRenderMode(prerender:false){})
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender:true){})
 
 <div class="font-body bg-background-50 text-neutral-900" style="height: auto; min-height: 100%;">
           <!-- Main Layout Container -->
@@ -12,7 +12,9 @@
                     <header class="w-full px-6 p-4  flex justify-between items-center bg-white border-b border-neutral-100">
                                    <div class="flex items-center  gap-3">
                                                 <div class="w-10 h-10 bg-ThemeColorA rounded-sm flex items-center justify-center text-white shadow-custom">
-                                                  <i data-lucide="video" class="w-5 h-5"></i>
+                                      
+                                                  <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /><rect x="2" y="6" width="14" height="12" rx="2" /></svg>
+                                                  
                                         </div>
                                         <div class="font-heading font-bold text-xl text-neutral-900 tracking-tight">
                                                      <div>Trechto</div>  <div  class="text-ThemeColorA text-xs font-medium">Online meetings.Simplified.</div></div>
@@ -44,10 +46,13 @@
 
                                                   <!-- Top Overlay Info -->
                                                   <div class="absolute top-0 left-0 w-full p-6 flex justify-between items-start bg-gradient-to-b from-black/60 to-transparent">
-                                                            <div class="bg-black/40 backdrop-blur-md px-4 py-1.5 rounded-full flex items-center gap-2 border border-white/10">
-                                                                      <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                                                                      <span class="text-xs font-medium text-white tracking-wide">HD Camera Active</span>
-                                                            </div>
+                                                                 @if(VideoDevices.Count>1 && ViewModel.MeetingParticipant.Camera)
+                                                                 {
+                                                                           <div class="bg-black/40 backdrop-blur-md px-4 py-1.5 rounded-full flex items-center gap-2 border border-white/10">
+                                                                                     <div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                                                                                     <span class="text-xs font-medium text-white tracking-wide">@VideoDevices.FirstOrDefault()?.Name</span>
+                                                                           </div>
+                                                                           }
 
                                                             <!-- Audio Visualizer -->
                                                             @* <div class="bg-black/40 backdrop-blur-md px-3 py-2 rounded-full border border-white/10">
@@ -62,14 +67,25 @@
 
                                                   <!-- Bottom Controls Overlay -->
                                                   <div class="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex items-center gap-4 z-10">
-                                                            <button class="w-14 h-14 rounded-lg bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Microphone">
-                                                                      <i data-lucide="mic" class="w-6 h-6"></i>
+                                                            <button onclick="@(async ()=>await ToggleAudio())" class="w-14 h-14 rounded rounded-xl bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Microphone">
+                                                                      @if (ViewModel.MeetingParticipant?.Mic==true) {
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" /></svg>
+                                                                      }
+                                                                     else
+                                                                      {
+                                                                                <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M12 19v3" /><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" /><path d="M16.95 16.95A7 7 0 0 1 5 12v-2" /><path d="M18.89 13.23A7 7 0 0 0 19 12v-2" /><path d="m2 2 20 20" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12" /></svg>
+                                                                      }
                                                             </button>
-                                                            <button class="w-14 h-14 rounded-full bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Camera">
-                                                                      <i data-lucide="video" class="w-6 h-6"></i>
-                                                            </button>
-                                                            <button class="w-14 h-14 rounded-full bg-neutral-900/80 hover:bg-neutral-900 text-white backdrop-blur-md flex items-center justify-center transition-all border border-white/10 hover:scale-105" aria-label="Background Effects">
-                                                                      <i data-lucide="sparkles" class="w-6 h-6"></i>
+                                                            <button onclick="@(async () => await ToggleVideo())"  class="w-14 h-14 rounded-full rounded bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Camera">
+                                                                    
+                                                                      @if (ViewModel.MeetingParticipant?.Camera == true )
+                                                                      {
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /><rect x="2" y="6" width="14" height="12" rx="2" /></svg>
+                                                                      }
+                                                                      else
+                                                                      {
+                                                                                <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196" /><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2" /><path d="m2 2 20 20" /></svg>
+                                                                      }
                                                             </button>
                                                   </div>
                                         </div>
@@ -138,26 +154,34 @@
                                                   <div class="h-px w-full bg-neutral-100"></div>
 
                                                   <div class="space-y-4">
+                                                            @if (AudioDevices.Count > 0)
+                                                            {
+                                                                      <div class="group flex items-center gap-3 text-sm text-neutral-700 cursor-pointer hover:text-primary-600 transition-colors">
+                                                                                <div class="w-8 h-8 rounded-full bg-primary-50 flex items-center justify-center text-primary-600 group-hover:bg-primary-100 transition-colors">
+                                                                                        
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" /></svg>
+                                                                                </div>
+                                                                                <span class="font-medium">@AudioDevices.FirstOrDefault().Name</span>
+                                                                               
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 ml-auto text-neutral-400"><path d="m6 9 6 6 6-6" /></svg>
+                                                                      </div>                              
+                                                            }
+                                                             @if (AudioDevices.Where(x=>x.IsInput==false).Count() > 0)
+                                                            {
                                                             <div class="group flex items-center gap-3 text-sm text-neutral-700 cursor-pointer hover:text-primary-600 transition-colors">
                                                                       <div class="w-8 h-8 rounded-full bg-primary-50 flex items-center justify-center text-primary-600 group-hover:bg-primary-100 transition-colors">
-                                                                                <i data-lucide="mic" class="w-4 h-4"></i>
+                                                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>
                                                                       </div>
-                                                                      <span class="font-medium">MacBook Pro Microphone</span>
-                                                                      <i data-lucide="chevron-down" class="w-4 h-4 ml-auto text-neutral-400"></i>
+                                                                                <span class="font-medium">@AudioDevices.Where(x => x.IsInput == false).FirstOrDefault().Name</span>
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 ml-auto text-neutral-400"><path d="m6 9 6 6 6-6" /></svg>
                                                             </div>
-                                                            <div class="group flex items-center gap-3 text-sm text-neutral-700 cursor-pointer hover:text-primary-600 transition-colors">
-                                                                      <div class="w-8 h-8 rounded-full bg-primary-50 flex items-center justify-center text-primary-600 group-hover:bg-primary-100 transition-colors">
-                                                                                <i data-lucide="speaker" class="w-4 h-4"></i>
-                                                                      </div>
-                                                                      <span class="font-medium">System Default Speakers</span>
-                                                                      <i data-lucide="chevron-down" class="w-4 h-4 ml-auto text-neutral-400"></i>
-                                                            </div>
+                                                            }
                                                   </div>
                                         </div>
 
                                         <!-- Action Buttons -->
                                         <div class="flex flex-col gap-3 pt-2">
-                                                  <button onclick="@(async ()=>await JoinMeeting())" class="w-full py-4 px-6 bg-ThemeColorA hover:bg-primary-700 text-white font-bold text-lg rounded-lg shadow-lg shadow-primary-500/30 hover:shadow-primary-600/40 transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-3">
+                                                  <button onclick="@(async ()=>await JoinMeeting())" class="w-full py-4 px-6 bg-ThemeColorA rounded hover:bg-primary-700 text-white font-bold text-lg rounded-lg rounded-large rounded-lg shadow-lg shadow-primary-500/30 hover:shadow-primary-600/40 transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-3">
                                                             Join Meeting
                                                             <i data-lucide="arrow-right" class="w-5 h-5"></i>
                                                   </button>
@@ -173,6 +197,7 @@
           </div>
 </div>
 
+
 @code {
 
           [Inject]
@@ -182,14 +207,7 @@
           [Inject]
           MeetingRoomService MeetSession{ get; set; }
 
-          public void ToggleVideo()
-          {
-                    ViewModel.MeetingParticipant.Camera = !ViewModel.MeetingParticipant.Camera;
-          }
-          public void ToggleAudio()
-          {
-                    ViewModel.MeetingParticipant.Mic = !ViewModel.MeetingParticipant.Mic;
-          }
+
           [Parameter]
           public EventCallback JoinMeetingFunction{ get; set; }
           [Inject]
@@ -199,26 +217,37 @@
                     await JoinMeetingFunction.InvokeAsync();
                     ViewModel.IsWaitingRoom = false;
           }
+
+          public void ToggleAlert()
+          {
+
+          }
           public class MediaDevice
           {
                     public string DeviceId { get; set; } = string.Empty;
                     public string Name { get; set; } = string.Empty;
+                    public bool IsInput { get; set; } = false;
           }
           List<MediaDevice> AudioDevices { get; set; } = new List<MediaDevice>();
           List<MediaDevice> VideoDevices { get; set; } = new List<MediaDevice>();
-          public async Task<List<MediaDevice>> GetAudioDevices()
+          public async Task GetAudioDevices()
           {
-                    return (await JSModule.InvokeAsync<MediaDevice[]>("GetAudioDevices")).ToList();
+                    AudioDevices= (await JSModule.InvokeAsync<MediaDevice[]>("GetAudioDevices")).ToList();
           }
-          public async Task<List<MediaDevice>> GetVideoDevices()
+          public async Task  GetVideoDevices()
           {
-                    return (await JSModule.InvokeAsync<MediaDevice[]>("GetVideoDevices")).ToList();
+                    VideoDevices=(await JSModule.InvokeAsync<MediaDevice[]>("GetVideoDevices")).ToList();
           }
           IJSObjectReference JSModule{ get; set; }
           public async Task LoadJSModule()
           {
 
+                    MeetSession.LoadJS(JS);
+                    await MeetSession.InitJSAsync(await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/MeetingSession.razor.js"));
+                    await MeetSession.LoadServiceJSRef();
+
                     JSModule = await JS.InvokeAsync<IJSObjectReference>("import" ,"./Components/WaitingRoomComponent.razor.js");
+
           }
           [Parameter]
           public string UserId { get; set; } = string.Empty;
@@ -242,16 +271,24 @@
           public async Task OpenMedia()
           {
 
-                    object response= await JSModule.InvokeAsync<string>("OpenMediaStream");
-                    if (response == "success")
-                    {
-
-                    }
-                    else
-                    {
-
-
-                    }
+                    //object response= await JSModule.InvokeAsync<string>("OpenMediaStream");
+                    ViewModel.MeetingParticipant.Mic = true;
+                    ViewModel.MeetingParticipant.Camera = true;
+                    await MeetSession.OpenMedia();
+                    await MeetSession.ShowWaitingRoomStream();
+                    StateHasChanged();
+          }
+          public async Task ToggleAudio()
+          {
+                    StateHasChanged();
+                    await MeetSession.ToggleWaitingRoomAudio();
+                    StateHasChanged();
+          }
+          public async Task ToggleVideo()
+          {
+                    StateHasChanged();
+                    await MeetSession.ToggleWaitingRoomVideo();
+                    StateHasChanged();
           }
           protected override async Task OnAfterRenderAsync(bool firstRender)
           {
@@ -259,19 +296,15 @@
                     await base.OnAfterRenderAsync(firstRender);
                     if (firstRender)
                     {
-                              await LoadJSModule();
-                              MeetSession.LoadJS(JS);
-                              await OpenMedia();
-                              
-                              try
-                              {
-                                        await JS.InvokeVoidAsync("LoadLucidIcons");
-                                      
-                              }
-                              catch
-                              {
 
-                              }
+                              await LoadJSModule();
+
+                              await OpenMedia();
+                              await GetAudioDevices();
+
+                              await GetVideoDevices();
+
+                          
                     }
 
           }
