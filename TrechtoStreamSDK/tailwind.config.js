@@ -2,6 +2,7 @@
 module.exports = {
  content: [
   "./**/*.{razor,html,cshtml}",
+  "../TrechtoStreamSDK.Client/**/*.{razor,html,cshtml,js}",
  ],
   theme: {
    extend:

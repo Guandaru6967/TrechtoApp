@@ -11,6 +11,7 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
           o.Debug = true;
 });*/
 builder.Services.AddSingleton<MeetingRoomService>();
+builder.Services.AddSingleton<RecordingService>();
 builder.Services.AddSingleton<MeetingViewModel>();
 //builder.Services.AddSingleton<IMeetingSession, MeetingSession>();
 //var authService = new AuthService();
@@ -18,6 +19,6 @@ builder.Services.AddSingleton<MeetingViewModel>();
 //builder.Services.AddSingleton<MeetingService, MeetingSessionService>();
 
 //builder.RootComponents.RegisterCustomElement<MeetingComponent>("meeting-component");
-
+builder.Services.AddLocalStorageServices();
 var host = builder.Build();//.BlazorJSRunAsync();
 await host.RunAsync();

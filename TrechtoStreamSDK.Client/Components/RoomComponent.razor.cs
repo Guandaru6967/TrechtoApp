@@ -2,8 +2,10 @@
 using Microsoft.JSInterop;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
 using StreamingSDK.Domain.Entities;
+using System.Buffers.Text;
+using System.Threading.Tasks;
 using TrechtoStreamSDK.Client.Services;
-using static System.Net.Mime.MediaTypeNames;
+using TrechtoStreamSDK.Client.Services.EventArguments;
 
 namespace TrechtoStreamSDK.Client.Components
 {
@@ -20,16 +22,28 @@ namespace TrechtoStreamSDK.Client.Components
                     public string SecureCode { get; set; } = string.Empty;
           }
 
+          public class RoomComponentViewModel 
+          {
+
+          }
+
           public partial class RoomComponent
           {
                     bool hasFullScreen { get; set; } = false;
                     bool ChatActive { get; set; } = false;
-                    [Inject]
-                    IJSRuntime JS { get; set; }
+                    
                     IJSObjectReference? JSModule { get; set; }
+
                     [Parameter]
                     public string Username { get; set; } = string.Empty;
-                  
+
+                    [Inject]
+                    public RecordingService RecordService { get; set; }
+                    [Inject]
+                    IJSRuntime JS { get; set; }
+
+                    public string TextMessage { get; set; } = string.Empty;
+
                     public async Task ToggleAudio()
                     {
                               //await 
@@ -89,10 +103,33 @@ namespace TrechtoStreamSDK.Client.Components
                               StateHasChanged();
                     }
 
-
                     bool IsGridMode { get; set; } = true;
+
+                    public bool IsRecordingModalVisible { get; set; } = false;
+
+                    public async Task StartCloudRecording() 
+                    {
+                              
+                              await CloudRecord(NavManager.BaseUri);
+                    }
+                    public async Task StopCloudRecording() 
+                    {
+                              await RecordService.StopCloudRecording();
+                              
+                    }
+
+                    public async Task ToggleRecordingModal() 
+                    {
+                              IsRecordingModalVisible = !IsRecordingModalVisible;
+                              await InvokeAsync(StateHasChanged);
+                    }
+
+                    [Parameter]
+                    public EventCallback<string> NotifyFunction { get; set; }
+
                     [Inject]
                     NavigationManager NavManager { get; set; }
+
                     public async Task LoadPage()
                     {
 
@@ -102,6 +139,15 @@ namespace TrechtoStreamSDK.Client.Components
                               SelectedParticipant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == participantid);
                               await SetSpotlightMode();
                     }
+                    public async Task ToggleView()
+                    {
+                              if (IsGridMode)
+                              {
+                                        SelectedParticipant = ViewModel.Participants.FirstOrDefault();     
+                              }
+                              IsGridMode = !IsGridMode;
+                              await InvokeAsync(StateHasChanged);
+                    }
                     public async Task SetSpotlightMode() 
                     {
                               if (SelectedParticipant == null) 
@@ -109,47 +155,116 @@ namespace TrechtoStreamSDK.Client.Components
                                         SelectedParticipant = ViewModel.Participants.FirstOrDefault();
                               }
                               IsGridMode = false;
-                              StateHasChanged();
+                              await InvokeAsync(StateHasChanged);
                     }
                     public async Task SetGridMode() 
                     {
                               IsGridMode = true;
                               StateHasChanged();
                     }
-                    public async Task ToggleView()
-                    {
-                              
-                     
-                              if (SelectedParticipant == null)
-                              {
-                                        SelectedParticipant = ViewModel.Participants.FirstOrDefault();
-                              }
-                              IsGridMode = !IsGridMode;
-                              StateHasChanged();
-                    }
+                    
                     public ParticipantModel SelectedParticipant { get; set; } = new ParticipantModel();
                     public MeetingParticipantEntity? SelectedMember => ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == SelectedParticipant.ParticipantId);
-                    private async Task ToggleChat() 
-                    {
-                              await JSModule.InvokeVoidAsync("toggleChat");
-                              StateHasChanged();
-                    }
                     
+                    ChatComponent? MeetingChatComponent { get; set; }
+                    public async Task ToggleChat()
+                    {
+                              if (MeetingChatComponent is not null)
+                              {
+                                        //ChatActive = !ChatActive;
+                              
+                                        await MeetingChatComponent.ToggleChat(); 
+                              }
+                    }
                     protected override async Task OnInitializedAsync()
                     {
                               await base.OnInitializedAsync();
                               MeetingService.OnMemberTrackReady += OnMemberTrackReady;
+
                               MeetingService.OnMemberJoined += OnMemberJoined;
-                              MeetingService.OnMemberJoined += OnMemberLeft;
+                              MeetingService.OnMemberLeft += OnMemberLeft;
                               MeetingService.OnScreenStreamReady += OnScreenStreamReady;
+
                               MeetingService.OnMeetingLoaded += OnMeetingLoaded;
-                              MeetingService.OnMemberTrackReady += MeetingService_OnMemberTrackReady;
+
                               MeetingService.OnMemberStreamToggle += OnMemberStreamToggle;
                               MeetingService.OnMemberPresenting += MeetingService_OnMemberPresenting;
-                              
-                             // Test();
+
+                              MeetingService.OnChatMessage += OnChatMessage;
+
+                     
+                             // RecordService.OnRecordingError += RecordServiceOnRecordingError;
+                              RecordService.OnRecording += OnRecordRTCConnected;
+
+                              MeetingService.OnDisconnected += MeetingServiceOnDisconnect;
+                              MeetingService.OnReconnecting += MeetingServiceOnReconnecting;
+                              MeetingService.OnReconnected += MeetingServiceOnReconnected;
+                            
+
+
+                              //  Test();
+                    }
+                    public enum ConnectionState 
+                    {
+                              Reconnecting,
+                              Reconnected,
+                              Disconnected,
+                              Connected
+                    }
+                    public Tuple<string,string> ConnectionMessage
+                    {
+                              get 
+                              {
+                                        if(MeetingConnectionState == ConnectionState.Reconnecting) 
+                                        {
+                                                  return new ("Rejoining meeting ", "Disconnected from meeting. Attempting to reconnect to the meeting.");
+                                        }
+                                        else if(MeetingConnectionState == ConnectionState.Disconnected)
+                                        {
+                                                  return new ("Disconnected from meeting.","Failed to reconnect to meeting.You have been disconnected from the meeting.");
+                                        }
+                                        else
+                                        {
+                                                  return new ("Connected .","Successfully connected to meeting");
+                                        }
+                              }
                     }
 
+                    public ConnectionState MeetingConnectionState { get; set; }=ConnectionState.Connected;
+
+                    private void MeetingServiceOnReconnecting(object? sender, EventArgs e)
+                    {
+                              MeetingConnectionState=ConnectionState.Reconnecting;
+                              StateHasChanged();
+                    }
+
+                    private void MeetingServiceOnReconnected(object? sender, EventArgs e)
+                    {
+                             MeetingConnectionState=ConnectionState.Connected;
+                              StateHasChanged();
+                    }
+
+                    private async void MeetingServiceOnDisconnect(object sender, EventArgs e)
+                    {
+                          
+                              MeetingConnectionState = ConnectionState.Disconnected;
+                              StateHasChanged();
+                              Console.WriteLine("Disconenctd from meeting...");
+                    }
+
+                    private async void OnRecordRTCConnected(object sender, EventArgs e)
+                    {
+                              //await RecordingModule.InvokeVoidAsync("PlayAnimation");
+                              ViewModel.IsRecording = true;
+                    }
+
+                   
+
+                    public async void OnChatMessage(object sender, EventArgs e) 
+                    {
+                              await InvokeAsync(StateHasChanged);
+                    }
+                    
                     private async void MeetingService_OnMemberPresenting(object? sender, ParticipantPresentingArgs e)
                     {
 
@@ -160,27 +275,34 @@ namespace TrechtoStreamSDK.Client.Components
                                         {
                                                   //SelectedParticipant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == e.ParticipantId);
                                                   await ToggleView(e.ParticipantId);
-                                                  StateHasChanged();
+                                                  MemberPresenting = e.ParticipantId;
+                                                  
+                                                  await RecordService.PresentPeerStream(e.ParticipantId);
+                                                  //StateHasChanged();
                                         }
                               }
                               else 
                               {
                                         IsGridMode = true;
+                                        MemberPresenting= string.Empty;
                               }
                     }
-
-                    public async Task OpenScreenShare() 
+                    
+                    public async Task ToggleScreenShare() 
                     {
+                              ViewModel.MeetingParticipant.Camera = false;
                               if (MeetingService.ScreenVideoTrack is null)
                               {
+                                        await MeetingService.DisableCamera();
                                         await MeetingService.SwapTracks("screen");
                               }
                               else 
                               {
-                                        if(MeetingService.CameraVideoTrack is not null) 
+                                        await MeetingService.CloseScreenVideoTrack();
+                                    /*    if(MeetingService.CameraVideoTrack is not null) 
                                         {
-                                                  await MeetingService.SwapTracks("camera");
-                                        }
+                                                 // await MeetingService.SwapTracks("camera");
+                                        }*/
                               }
                     }
 
@@ -188,12 +310,14 @@ namespace TrechtoStreamSDK.Client.Components
                     {
                               await MeetingService.LeaveMeeting();
                     }
+                    
                     private void MeetingService_OnMemberTrackReady(object? sender, ParticipantTrackReadyArgs e)
                     {
                               //throw new NotImplementedException();
+                            
                               StateHasChanged();
                     }
-
+                    public string MemberPresenting { get; set; } = string.Empty;
                     private async void  OnMemberStreamToggle(object? sender, EventArgs e)
                     {
                               //StateHasChanged();//   throw new NotImplementedException();
@@ -206,17 +330,17 @@ namespace TrechtoStreamSDK.Client.Components
                               StateHasChanged();
                     }
 
-                    private void OnMemberTrackReady(object? sender, Services.ParticipantTrackReadyArgs e)
+                    private async void OnMemberTrackReady(object? sender, Services.ParticipantTrackReadyArgs e)
                     {
                               StateHasChanged();
+                              //RecordService.AddUserStreams(e.ParticipantId, e.Track,e);
+                   
                     }
 
-                    
                     private void OnMemberLeft(object? sender, EventArgs e)
                     {
                               StateHasChanged();
                     }
-
 
                     private void OnMemberJoined(object? sender, EventArgs e)
                     {
@@ -437,32 +561,7 @@ namespace TrechtoStreamSDK.Client.Components
                               
                     }
                     
-                    private string GetGridClasses()
-                    {
-                              int count = ViewModel.Participants.Count;
-
-                              if (SelectedParticipant != null || count == 1)
-                              {
-                                        return "w-5xl md:w-2/3 lg:w-5xl object-cover aspect-video mx-auto";
-                              }
-                              else if (count == 2)
-                              {
-                                        return "grid grid-cols-2 w-full gap-4";
-                              }
-                              else if (count > 2 && count < 5)
-                              {
-                                        return "grid grid-cols-2 md:grid-cols-2 gap-4 w-4xl";
-                              }
-                              else
-                              {
-                                        // Use auto-rows-min so each row sizes to its content.
-                                        // Use a sensible max-height so overflow-y-auto actually scrolls.
-                                        // Increase gap to avoid clamped rows.
-                                        var baseClasses = "grid grid-cols-3 md:grid-cols-3 auto-rows-min lg:grid-cols-3 gap-6 overflow-y-auto overflow-x-hidden w-full";
-                                        // Prefer max-h (viewport-relative) for predictable scrolling; fallback to h-3/4 when you need that.
-                                        return baseClasses + (ChatActive == false ? " max-h-[80vh]" : " max-h-[80vh]");
-                              }
-                    }
+               
                     
                     private async Task ToggleFullScreen(string participantId)
                     {
@@ -484,14 +583,102 @@ namespace TrechtoStreamSDK.Client.Components
 
                               if (firstRender)
                               {
-                                        JSModule = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/RoomComponent.razor.js");    
+                                        JSModule = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/RoomComponent.razor.js");
+                                        await SetupRecordingStream();
                               }
                               //await JS.InvokeVoidAsync("lucide.createIcons");
                               
                               await MeetingService.ShowUserStream(ViewModel.MeetingParticipant.Id);
                               await MeetingService.ShowAllMembersStream();
+
+                              
+                              if (firstRender)
+                              {
+                                        Console.WriteLine();
+                                        if (ViewModel.MeetingSettings.CloudRecordOnJoin)
+                                        {
+
+                                                  await StartCloudRecording();
+                                        }
+                              }
+
+
                     }
 
-                    
+                    public async Task SetupRecordingStream()
+                    {
+                             
+                              if (RecordService is not null && MeetingService.CameraStream is not null )
+                              {
+                                        await RecordService.SetRecordingParameters(JS, DotNetObjectReference.Create(RecordService),2000);
+                              }
+
+                    }
+
+                    public async Task CloudRecord(string baseurl)
+                    {
+                             
+                              if (RecordService is not null)
+                              {
+                                        RecordService.BaseUrl = baseurl;
+
+                                        Console.WriteLine("Fetching recording");
+
+                                        Console.WriteLine("Invkoing JS StartCloudRecording");
+
+                                        if (MeetingService.MicAudioTrack is not null|| MeetingService.ScreenVideoTrack is not null || MeetingService.CameraVideoTrack is not null || MeetingService.ScreenAudioTrack is not null)
+                                        {
+
+                                                  var videoTrack= MeetingService.ScreenVideoTrack is not null ? MeetingService.ScreenVideoTrack : MeetingService.CameraVideoTrack;
+                                                  var audioTrack= MeetingService.MicAudioTrack;
+                                                  await RecordService.AddUserStreams(ViewModel.MeetingParticipant.Id,audioTrack, videoTrack);
+                                                  await RecordService.StartRecorder();
+                                                  await RecordService.StartStreamUpload(ViewModel.Meeting.Id, ViewModel.MeetingParticipant.Id);//.Where(x => x.UserId == UserAuthService.Id).Select(x => x.Id).FirstOrDefault());
+                                                  //// (ViewModel.FileName);
+                                        }
+                                        //await    RecordService.StartUpload(MeetSession.Meeting.Id,uploadUrl);
+                              }
+                              Console.WriteLine($"Recording is null {RecordService is null} CloudRecordOnJoin: {ViewModel.MeetingSettings.CloudRecordOnJoin} {RecordService.IS_STREAM_STARTED}");
+
+                    }
+
+                    public async Task StopRecording()
+                    {
+                              if (ViewModel is null)
+                              {
+                                        return;
+                              }
+                              if (ViewModel.IsRecording)
+                              {
+                                        if (RecordService is null)
+                                        {
+                                                  return;
+                                        }
+                                        // await RecordService.StopRecorder();
+                                        ViewModel.IsRecording = false;
+
+                                        await RecordService.CompleteStreamSession();
+                                        await ShowNotifyPopup("Meeting recording stopped and saved");
+                              }
+
+                    }
+
+                    public async Task ShowNotifyPopup(string message) 
+                    {
+                           
+                                        //await JSModule.InvokeVoidAsync("showNotifyPopup", message);
+                                        await NotifyFunction.InvokeAsync(message);
+                              
+                    }
+
+                    public async Task LocalRecord()
+                    {
+                              //  await RecordingModule.InvokeVoidAsync("StartLocalRecording", ViewModel.FileName, ViewModel.AudioEnabled, ViewModel.VideoEnabled);
+
+                              await ShowNotifyPopup("The meeting is being recorded to local computer");
+
+                    }
+
+
           }
 }

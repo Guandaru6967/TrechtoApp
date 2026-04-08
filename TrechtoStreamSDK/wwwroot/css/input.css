@@ -3,6 +3,7 @@
 @source "../**/*.cshtml";
 @source "../**/*.html";
 @source "../../../TrechtoStreamSDK.Client/**/*.{razor,html,js,ts}";
+@source "../../TrechtoStreamSDK.Client/**/*.{razor,html,cshtml,js}";
 @config "../../tailwind.config.js";
 /* Custom Scrollbar for Chat */
 .custom-scrollbar::-webkit-scrollbar {

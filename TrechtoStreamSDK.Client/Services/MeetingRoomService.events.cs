@@ -1,5 +1,6 @@
 ﻿using Microsoft.JSInterop;
 using StreamingSDK.Application.ResponseSchema;
+using StreamingSDK.Domain.Interfaces;
 
 namespace TrechtoStreamSDK.Client.Services
 { public class ParticipantStreamToggleEventArgs 
@@ -8,10 +9,16 @@ namespace TrechtoStreamSDK.Client.Services
                     public bool IsAudio { get; set; } = false;
                     public bool IsVideo { get; set; } = false;
           }
+          public class ParticipantTrackDisposeArgs : EventArgs 
+          {
+                    public string ParticipantId { get; set; } = string.Empty;
+                    public string Kind { get; set; } = string.Empty;
+          }
           public class ParticipantTrackReadyArgs :EventArgs
           {
                     public IJSObjectReference Track { get; set; }
                     public string ParticipantId { get; set; } = string.Empty;
+                    public string Kind { get; set; } = string.Empty;
           }
           public class ParticipantPresentingArgs : EventArgs 
           {
@@ -61,6 +68,7 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler<ParticipantStreamToggleEventArgs> OnMemberToggleStream;
 
                     public event EventHandler<ParticipantTrackReadyArgs> OnMemberTrackReady;
+                    public event EventHandler<ParticipantTrackDisposeArgs> OnMemberTrackDisposed;
 
                     public event EventHandler OnAllParticipantsLoaded;
                     public event EventHandler<ParticipantStreamArgs> OnScreenStreamReady;
@@ -73,9 +81,12 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler OnUserTracksConnected;
                     public event EventHandler OnMemberStreamToggle;
 
+                    public event EventHandler OnChatMessage;
 
-
+                    public event EventHandler OnDisconnected;
+                    public event EventHandler OnReconnected;
+                    public event EventHandler OnReconnecting;
 
           }
 
-         }
+}

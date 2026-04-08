@@ -8,9 +8,19 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Remove="wwwroot\js\VideoStreamMerger.js" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Folder Include="Components\Components\" />
     <Folder Include="Pages\" />
     <Folder Include="ViewModels\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="wwwroot\js\VideoStreamMerger.js">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -23,5 +33,11 @@
   <ItemGroup>
     <ProjectReference Include="..\TrechtoStreamSDK.Client\TrechtoStreamSDK.Client.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Update="package.json" CopyToPublishDirectory="Never" />
+    <None Update="package-lock.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+  
 
 </Project>

@@ -1,46 +1,49 @@
 ﻿@using System.Timers
 @using TrechtoStreamSDK.Client.Services
-@if(IsVisible){
-<div class="fixed poppins-regular bottom-5 right-5 z-50">
+@using TrechtoStreamSDK.Client.Services.EventArguments
 
-          <div id="toast-notification"
-               class="w-full min-w-[320px] max-w-xs space-y-4 p-3 text-body bg-white rounded-md shadow-lg border border-ThemeColorA"
-               role="alert">
-@* 
+@if (IsVisible)
+{
+          <div class="fixed poppins-regular bottom-5 right-5 z-50">
+
+                    <div id="toast-notification"
+                         class="w-full min-w-[320px] max-w-xs space-y-4 p-3 text-body bg-white rounded-md shadow-lg border border-ThemeColorA"
+                         role="alert">
+                              @* 
                     <div class="flex items-center bg-neutral-tertiary py-2 px-2.5 rounded-md">
                               <span class="text-sm font-medium text-heading">New notification</span>
                     </div> *@
 
-                    <div class="flex">
-                              <div class="relative inline-block shrink-0">
-                                        @*         <img class="w-8 h-8 rounded-full"
+                              <div class="flex">
+                                        <div class="relative inline-block shrink-0">
+                                                  @*         <img class="w-8 h-8 rounded-full"
                                              src="https://flowbite.com/docs/images/people/profile-picture-3.jpg"
                                              alt="Jese Leos image" /> *@
 
-                                             @if(MemberPrompt !=string.Empty && MemberPrompt!=null)
-                                        {
-                                                                            <div class="w-8 h-8 bg-blue-300 text-xs text-ThemeColorA p-2">
-                                                                                           <span>@MemberPrompt.Substring(0,1).ToUpper()</span>
+                                                  @if (MemberPrompt != string.Empty && MemberPrompt != null)
+                                                  {
+                                                            <div class="w-8 h-8 bg-blue-300 text-xs text-ThemeColorA p-2">
+                                                                      <span>@MemberPrompt.Substring(0, 1).ToUpper()</span>
 
-                                                                            </div>
-}
-                                        @if (IsAlert)
-                                        {
-                                                  <i data-lucide="triangle-alert" class="w-8 h-8 ml-auto  text-ThemeColorA "></i>
-                                        }
-                                        else
-                                        {
-                                                  <i data-lucide="info" class="w-8 h-8 ml-auto  text-ThemeColorA "></i>                              
-                                        }
+                                                            </div>
+                                                  }
+                                                  @if (IsAlert)
+                                                  {
+                                                            <i data-lucide="triangle-alert" class="w-8 h-8 ml-auto  text-ThemeColorA "></i>
+                                                  }
+                                                  else
+                                                  {
+                                                            <i data-lucide="info" class="w-8 h-8 ml-auto  text-ThemeColorA "></i>
+                                                  }
+                                        </div>
+
+                                        <div class="ms-3 text-sm font-normal text-body">
+                                                  <div class="font-medium  text-heading text-ThemeColorA">@Title</div>
+                                                  <div>@Message</div>
+                                        </div>
                               </div>
 
-                              <div class="ms-3 text-sm font-normal text-body">
-                                        <div class="font-medium  text-heading text-ThemeColorA">@Title</div>
-                                        <div>@Message</div>
-                              </div>
-                    </div>
-
-                    @*  <div class="flex items-center space-x-3">
+                              @*  <div class="flex items-center space-x-3">
                               <button type="button"
                                       class="w-full text-body bg-neutral-secondary-medium border border-default-medium hover:bg-neutral-tertiary-medium hover:text-heading focus:ring-4 focus:ring-ThemeColorA shadow-xs font-medium leading-5 rounded-md text-xs px-3 py-1.5 focus:outline-none">
                                         Close
@@ -59,9 +62,9 @@
                               </button>
                     </div> *@
 
-          </div>
+                    </div>
 
-</div>
+          </div>
 }
 @code {
           [Parameter]
@@ -77,7 +80,9 @@
 
           public bool IsVisible { get; set; } = false;
           [Inject]
-          MeetingRoomService MeetingService{ get; set; }
+          MeetingRoomService MeetingService { get; set; }
+          [Inject]
+          RecordingService RecordService { get; set; }
           public void Clear()
           {
                     IsAlert = false;
@@ -87,7 +92,25 @@
           }
           protected override async Task OnInitializedAsync()
           {
-                    await  base.OnInitializedAsync();
+                    await base.OnInitializedAsync();
+                    RecordService.OnRecordSessionDisConnected += (sender, e) =>
+                    {
+                              if (RecordService.IsCurrentlyRecording == true)
+                              {
+                                        //await RecordingModule.InvokeVoidAsync("PauseAnimation");
+                                        Title = "Recording session";
+                                        Message = "Meeting recording  session on pause due to disconnect.";
+                                        IsAlert = true;
+                                        //RecordService.IsCurrentlyRecording
+                              }
+                    };
+                    RecordService.OnRecordingInfo += async (object? sender, RecordingInfoEventArgs info) =>
+                                                {
+                                                          // await ShowNotifyPopup(info.Message);
+                                                          // await
+                                                          //await JS.InvokeVoidAsync("alert", $"Recording Info: {info.Message}");
+
+                                                };
                     MeetingService.OnMediaDeviceError += (sender, e) =>
                     {
                               Title = e.ErrorTitle;
@@ -112,16 +135,18 @@
           public void Show()
           {
                     IsVisible = true;
-                   try{
-                    StateHasChanged();
-                    ParentStateChange.Invoke();
-                   }catch{}
+                    try
+                    {
+                              StateHasChanged();
+                              ParentStateChange.Invoke();
+                    }
+                    catch { }
                     aTimer = new System.Timers.Timer(10000);
                     aTimer.Elapsed += OnTimedEvent;
                     aTimer.AutoReset = false; // Run only once
                     aTimer.Enabled = true;
           }
-          private  void OnTimedEvent(Object source, ElapsedEventArgs e)
+          private void OnTimedEvent(Object source, ElapsedEventArgs e)
           {
                     Hide();
           }
@@ -131,7 +156,7 @@
                     IsVisible = false;
                     Clear();
                     StateHasChanged();
-                   
+
 
           }
 

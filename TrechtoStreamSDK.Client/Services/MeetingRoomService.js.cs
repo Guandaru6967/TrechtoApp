@@ -11,11 +11,13 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task LoadCameraVideoTrack(IJSObjectReference track) 
                     {
                               CameraVideoTrack = track;
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM.MeetingParticipant.Id, Track = track });
                     }
                     [JSInvokable]
                     public async Task LoadScreenVideoTrack(IJSObjectReference track)
                     {
                               ScreenVideoTrack = track;
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM.MeetingParticipant.Id, Track = track });
                     }
                     [JSInvokable]
                     public async Task LoadScreenAudioTrack(IJSObjectReference track)
@@ -26,6 +28,12 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task LoadMicAudioTrack(IJSObjectReference track)
                     {
                               MicAudioTrack = track;
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM.MeetingParticipant.Id, Track = track });
+                    }
+                    [JSInvokable]
+                    public bool OnBeforePageUnload()
+                    {
+                              return MeetingVM.IsRecording && !(connection.State==HubConnectionState.Connected);
                     }
                     [JSInvokable]
                     public async Task SetMemberResolution(string participantid,int width,int height) 
@@ -49,17 +57,33 @@ namespace TrechtoStreamSDK.Client.Services
                               Console.WriteLine($"Adding member track  {track is null} of type {kind} {track}");
                               var participant = MeetingVM.Participants.Where(x => x.ParticipantId == participantid).FirstOrDefault();
                               participant.Connecting = false;
-
                               if (participant.ProducerTracks.AudioProducerId == producerid || participant.ProducerTracks.SecondaryAudioProducerId == producerid || participant.ProducerTracks.VideoProducerId == producerid)
                               {
                                         participant.Connected = true;
 
                               }
                               MeetingVM.MemberTracks.Add(new MemberTracks { Kind = kind, TrackJSObject = track, ParticipantId = participantid, ProducerId = producerid });
-                             
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = kind, ParticipantId = participantid, Track = track });
                               MeetingVM.IsJoining = MeetingVM.Participants.All(x => x.Connected);
                               OnMeetingLoaded?.Invoke(this, new EventArgs());
                               Console.WriteLine($"IsJoinedMeeting  :{kind} isjoining : {MeetingVM.IsJoining}"  );
+                    }
+                    [JSInvokable]
+                    public async Task OnTrackDisposed(string participantid,string kind,string trackid) 
+                    {
+                              var member_track = MeetingVM.MemberTracks.Where(x => x.Kind == kind && x.ParticipantId == participantid).FirstOrDefault();
+                              if(member_track is not null) 
+                              {
+                                        MeetingVM.MemberTracks.Remove(member_track);
+                              }
+                              OnMemberTrackDisposed?.Invoke(this, new ParticipantTrackDisposeArgs { Kind = kind, ParticipantId = participantid });
+
+                    }
+                    [JSInvokable]
+                    public async Task OnUserTrackDisposed(string kind,string trackid) 
+                    {
+                             var meetingparticipant= MeetingVM.MemberTracks.Where(x => x.Kind == kind && x.ParticipantId==MeetingVM.MeetingParticipant.Id).FirstOrDefault();
+                              OnMemberTrackDisposed?.Invoke(this, new ParticipantTrackDisposeArgs { Kind = kind, ParticipantId = MeetingVM.MeetingParticipant.Id });
                     }
                     [JSInvokable]
                     public async Task ForwardDTLSParams(bool isreceiver, string dtlsparams)

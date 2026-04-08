@@ -2,12 +2,8 @@
 
 namespace TrechtoStreamSDK.Client.Services
 {
-       
-
           public partial class MeetingRoomService
           {
-                          
-                              
                     IJSObjectReference? JSModule { get; set; }
 
                     public async Task InitJSAsync(IJSObjectReference jsmodule)
@@ -18,27 +14,38 @@ namespace TrechtoStreamSDK.Client.Services
                               Console.WriteLine(JSModule);
                               Console.WriteLine(JSModule is null);
                               }
+
                     public async Task GetCameraTrack() 
                     {
+                              await JSModule!.InvokeVoidAsync("LoadCamera");
                     }
+
                     public async Task GetMicTrack() 
                     {
+                              await JSModule!.InvokeVoidAsync("LoadMic");
                     }
+
                     public async Task GetScreenVideoTrack() 
                     {
                     }
+
                     public async Task ProduceVideoTrack(IJSObjectReference track) 
                     {
                               await JSModule.InvokeVoidAsync("ProduceVideoTrack",track); 
                     }
+
                     public async Task ProduceAudioTrack(IJSObjectReference track)
                     {
                               await JSModule.InvokeVoidAsync("ProduceAudioTrack", track);
                     }
+
                     public async Task CloseTrack(IJSObjectReference track) 
                     {
                               await JSModule.InvokeVoidAsync("CloseTrack",track);
+                         
                     }
+                  
+
                     public async Task CreateDeviceAsync()
                     {
                               
@@ -75,11 +82,11 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               if (CameraStream is not null)
                               {
-                                        await JSModule.InvokeVoidAsync("AttachUserStream", CameraStream,participantid);
+                                        await JSModule!.InvokeVoidAsync("AttachUserStream", CameraStream,participantid);
                               }
                               if(ScreenStream is not null) 
                               {
-                                        await JSModule.InvokeVoidAsync("AttachUserStream", ScreenStream, participantid);
+                                        await JSModule!.InvokeVoidAsync("AttachUserStream", ScreenStream, participantid);
                               }
                     }
                     public async Task ShowMemberVideoTrack(IJSObjectReference track,string participantid) 
@@ -92,7 +99,7 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task ShowAllMembersStream() 
                     {
-                              foreach (var participant in MeetingVM.MemberTracks)
+                              foreach (var participant in MeetingVM!.MemberTracks)
                               {
                                         if (participant.Kind == "audio") 
                                         {

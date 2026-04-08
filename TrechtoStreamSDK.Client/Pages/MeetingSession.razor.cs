@@ -21,10 +21,15 @@ namespace TrechtoStreamSDK.Client.Pages
                     public string MeetingId { get; set; }=string.Empty;
                     [Parameter]
                     public string UserName { get; set; } = string.Empty;
+
+                    [SupplyParameterFromQuery]
+                    public bool Roj { get; set; } = true;
+
                     protected override async Task OnParametersSetAsync()
                     {
                               await base.OnParametersSetAsync();
                               ViewModel.Meeting.Id = MeetingId;
+                              
                     }
                     protected override void OnInitialized()
                     {
@@ -76,6 +81,7 @@ namespace TrechtoStreamSDK.Client.Pages
                                         ViewModel.IsJoining = true;
                                         ViewModel.IsWaitingRoom = false;
                                         await MeetingService.JoinMeeting(string.Empty, UserId);
+                                        ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
                                         StateHasChanged();
                                         
                               }

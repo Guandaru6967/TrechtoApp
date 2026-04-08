@@ -7209,13 +7209,19 @@ function ye(e) {
 	let t = document.getElementById("videoElement");
 	t != null && (t.srcObject = e, t.play());
 }
+window.addEventListener("beforeunload", async function(e) {
+	await q.invokeMethodAsync("OnBeforePageUnload") && (e.preventDefault(), e.returnValue = "");
+});
 async function be(e = !0, t = !0) {
 	try {
 		var n = await navigator.mediaDevices.getUserMedia({
 			video: t === !1 ? !1 : {
 				width: { ideal: 1920 },
 				height: { ideal: 1080 },
-				frameRate: { exact: 30 }
+				frameRate: {
+					ideal: 30,
+					max: 60
+				}
 			},
 			audio: e
 		});
@@ -7243,7 +7249,7 @@ async function xe() {
 			await q.invokeMethodAsync("OnScreenAudioTrackEnded");
 		}, await q.invokeMethodAsync("LoadScreenAudioTrack", DotNet.createJSObjectReference(t));
 		for (var t of e.getVideoTracks()) t.onended += async () => {
-			await q.invokeMethodAsync("OnScreenVideoTrackEnded");
+			await q.invokeMethodAsync("OnScreenVideoTrackEnded"), await q.invokeMethodAsync("OnUserTrackDisposed", "video", t.id);
 		}, await q.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(t));
 		await X(e), await q.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
 	} catch (e) {
@@ -7258,10 +7264,10 @@ function we(e, t) {
 	if (e) for (var n of e.getAudioTracks()) n.enabled = t;
 }
 function Te(e) {
-	if (e) for (var t in e.getAudioTracks()) t.enabled = !t.enabled;
+	if (e) for (var t of e.getAudioTracks()) t.enabled = !t.enabled;
 }
 function Ee(e) {
-	if (e) for (var t in e.getVideoTracks()) t.enabled = !t.enabled;
+	if (e) for (var t of e.getVideoTracks()) t.enabled = !t.enabled;
 }
 async function De(e, t) {
 	if (e) for (var n of e.getVideoTracks()) n.enabled = t;
@@ -7306,7 +7312,9 @@ async function je(e, t, n = null, r = null) {
 			video: !1
 		}, console.log(a);
 		let t = await navigator.mediaDevices.getUserMedia(a);
-		for (var o of t.getAudioTracks()) i.addTrack(o), await q.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), t.removeTrack(o);
+		for (var o of t.getAudioTracks()) i.addTrack(o), await q.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), o.onended = async () => {
+			await q.invokeMethodAsync("OnUserTrackDisposed", "audio", o.id);
+		}, t.removeTrack(o);
 	} catch (e) {
 		console.log(e, J(e)), await q.invokeMethodAsync("OnDeviceError", J(e), "microphone");
 	}
@@ -7316,12 +7324,17 @@ async function je(e, t, n = null, r = null) {
 				deviceId: r && r != "" ? { exact: r } : void 0,
 				width: { ideal: 1920 },
 				height: { ideal: 1080 },
-				frameRate: { exact: 30 }
+				frameRate: {
+					ideal: 30,
+					max: 60
+				}
 			} : !1,
 			audio: !1
 		};
 		let e = await navigator.mediaDevices.getUserMedia(s);
-		for (var o of e.getVideoTracks()) await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), e.removeTrack(o);
+		for (var o of e.getVideoTracks()) await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
+			await q.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
+		}, e.removeTrack(o);
 		await X(e);
 	} catch (e) {
 		await q.invokeMethodAsync("OnDeviceError", J(e), "camera");
@@ -7340,10 +7353,7 @@ async function Me(e, t, n = null, r = null) {
 			deviceId: { exact: r },
 			width: { ideal: 1920 },
 			height: { ideal: 1080 },
-			frameRate: {
-				ideal: 30,
-				max: 60
-			}
+			frameRate: { max: 60 }
 		} : {
 			width: { ideal: 1920 },
 			height: { ideal: 1080 },
@@ -7460,7 +7470,10 @@ async function Je() {
 		video: {
 			width: { ideal: 1920 },
 			height: { ideal: 1080 },
-			frameRate: { exact: 30 }
+			frameRate: {
+				ideal: 30,
+				max: 60
+			}
 		}
 	})).getVideoTracks()) await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(e));
 }
@@ -7510,12 +7523,12 @@ async function $e(e) {
 			rid: "r1",
 			maxBitrate: 5e5,
 			scaleResolutionDownBy: 2,
-			maxFramerate: 30
+			maxFramerate: 60
 		}, {
 			rid: "r2",
 			maxBitrate: 25e5,
 			scaleResolutionDownBy: 1,
-			maxFramerate: 30
+			maxFramerate: 60
 		}],
 		codecOptions: { videoGoogleStartBitrate: 3e3 },
 		appData: { mediaTag: "video" }
@@ -7533,12 +7546,12 @@ async function et(e) {
 			rid: "r1",
 			maxBitrate: 5e5,
 			scaleResolutionDownBy: 2,
-			maxFramerate: 30
+			maxFramerate: 60
 		}, {
 			rid: "r2",
-			maxBitrate: 25e5,
+			maxBitrate: 3e6,
 			scaleResolutionDownBy: 1,
-			maxFramerate: 30
+			maxFramerate: 60
 		}],
 		codecOptions: { videoGoogleStartBitrate: 3e3 },
 		appData: { mediaTag: "video" }
@@ -7592,7 +7605,11 @@ async function at(e, t, n, r, i) {
 		await q.invokeMethodAsync("OnProducerPause", e, t);
 	}), o.on("producerresume", async () => {
 		await q.invokeMethodAsync("OnProducerResume", e, t);
-	}), console.log(o), K.set(o.id, o), console.log(123, o.track), await q.invokeMethodAsync("AddMemberTrack", e, t, n, r, DotNet.createJSObjectReference(o.track)), console.log(124);
+	}), console.log(o), K.set(o.id, o), console.log(123, o.track), o.track.onended = async () => {
+		track.onended = async () => {
+			await q.invokeMethodAsync("OnTrackDisposed", e, "audio", o.track.id);
+		};
+	}, await q.invokeMethodAsync("AddMemberTrack", e, t, n, r, DotNet.createJSObjectReference(o.track)), console.log(124);
 }
 async function Z() {
 	try {

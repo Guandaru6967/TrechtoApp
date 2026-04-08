@@ -43,8 +43,10 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddSignalR(e =>
 {
-          e.ClientTimeoutInterval = TimeSpan.FromSeconds(10);
-          e.KeepAliveInterval = TimeSpan.FromSeconds(5);
+    /*      e.ClientTimeoutInterval = TimeSpan.FromSeconds(10);
+          e.KeepAliveInterval = TimeSpan.FromSeconds(5);*/
+          e.ClientTimeoutInterval = TimeSpan.FromSeconds(60); // default ~30
+          e.KeepAliveInterval = TimeSpan.FromSeconds(15);
           e.EnableDetailedErrors = true;
           // e.MaximumReceiveMessageSize = 102400000;
 })
@@ -79,6 +81,43 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+
+
+app.UseWebSockets();
+app.Use(async (context, next) =>
+{
+          /*
+          context.Response.Headers.Add("Cross-Origin-Opener-Policy", "same-origin");
+          context.Response.Headers.Add("Cross-Origin-Embedder-Policy", "require-corp");
+*/
+          //  AppLog.Log($"Websocket request : {context.WebSockets.IsWebSocketRequest} {context.Request.Path} {JsonSerializer.Serialize(context.WebSockets.WebSocketRequestedProtocols)}");
+          if (context.Request.Path == "/ws")
+          {
+                    if (context.WebSockets.IsWebSocketRequest)
+                    {
+                              var webSocket = await context.WebSockets.AcceptWebSocketAsync();
+                              var handler = context.RequestServices.GetRequiredService<RecordingSessionService>();
+                              await handler.HandleAsync(context, webSocket);
+                    }
+                    else
+                    {
+                              //    AppLog.Log($"Websocket request : {context.WebSockets.IsWebSocketRequest} {context.Request.Path}");
+
+                              /*  var webSocket = await context.WebSockets.AcceptWebSocketAsync();
+                                var handler = context.RequestServices.GetRequiredService<RecordingSessionService>();
+                                await handler.HandleAsync(context, webSocket);*/
+                              context.Response.StatusCode = 400;
+                    }
+          }
+          else
+          {
+                    try
+                    {
+                              await next();
+                    }
+                    catch { }
+          }
+});
 
 app.UseAntiforgery();
 //app.MapFallbackToFile("index.html");

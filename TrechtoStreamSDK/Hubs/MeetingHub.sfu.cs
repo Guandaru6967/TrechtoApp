@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.SignalR;
 using StreamingSDK.Application;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
+using StreamingSDK.Application.Repository.Implementation;
 using StreamingSDK.Application.RequestSchema;
 using StreamingSDK.Application.ResponseSchema;
 using StreamingSDK.Domain.Entities;
+using StreamingSDK.Domain.Interfaces;
 using Supabase.Gotrue;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services;
@@ -189,6 +191,8 @@ namespace TrechtoStreamSDK.Hubs
                               Console.WriteLine("A user joined the meeting");
                               var user = await UserRepository.GetUserbyId(request.UserId);
                               var participant =  ConnectionService.ConnectionCollection.FirstOrDefault(x=>x.UserId==request.UserId);
+                              participant.VideoEnabled = request.MemberSettings.VideoEnabled;
+                              participant.AudioEnabled = request.MemberSettings.AudioEnabled;
                               participant.IsWaitingRoom = false;
                               Console.WriteLine(ConnectionService.MeetingSession.Where(x => x.Id == request.MeetingId).Any() == false);
                               Console.WriteLine(ConnectionService.MeetingSession.Count == 0);
@@ -202,6 +206,7 @@ namespace TrechtoStreamSDK.Hubs
 
                               var participants =  ConnectionService.ConnectionCollection.Where(x=>x.MeetingId==request.MeetingId && x.IsWaitingRoom==false).ToList();
                               var meeting = await MeetingsRepository.GetMeeting(request.MeetingId);
+                             var meetingMessages=await MeetingsRepository.GetMeetingChat(meeting.ChatRoomId);
                               await Clients.Caller.SendAsync(ClientMethods.JoinSuccess, new JoinMeetingResponse
                               {
                                         Meeting = new MeetingEntity
@@ -232,7 +237,20 @@ namespace TrechtoStreamSDK.Hubs
                                                   UserName = x.UserName,
                                                   UserId = x.UserId
                                         }).ToList(),
-                                        ProducerStreams = participants.Select(x => x.ProducerTracks).ToList() 
+                                        ProducerStreams = participants.Select(x => x.ProducerTracks).ToList() ,
+                                        RouterRtpCapabilities = meetingSession.RouterRtpCapabilites,
+                                        ChatMessages= meetingMessages.Select(x=> new ChatMessageEntity 
+                                        {
+                                                  Id = x.Id,
+                                                  ChatRoomId = x.ChatRoomId,
+                                                  Message = x.Message,
+                                                  SenderId = x.SenderId,
+                                                  SenderName = x.SenderName,
+                                                  TimeStamp = x.TimeStamp,
+                                                  IsHtmlMessage=false,
+                                                  
+                                        }).ToList()
+
 
                               });
                               await Clients.GroupExcept(request.MeetingId, new List<string> { Context.ConnectionId}).SendAsync(ClientMethods.ReceiveMemberJoined,new MemberJoinedResponse { Participant=new MeetingParticipantEntity { Id=participant.Id,UserName=participant.UserName,Camera=participant.VideoEnabled,Mic=participant.AudioEnabled,UserId=participant.UserId,Email=participant.Email,JoinTimeStamp=participant.JoinTimeStamp.UtcDateTime,MeetingId=participant.MeetingId} });
@@ -271,6 +289,83 @@ namespace TrechtoStreamSDK.Hubs
 
                     }
 
+                    
+
+                    public async Task MessageHost(MessageHostRequest request)
+                    {
+                              Console.WriteLine($"Received host message {JsonSerializer.Serialize(request)}");
+                              var messageSchema = new ChatRoomMessageSchema()
+                              {
+                                        Id = Guid.NewGuid().ToString(),
+                                        ChatRoomId = request.ChatRoomId,
+                                        Message = request.Message,
+                                        IsHtmlMessage = false,
+                                        SenderName = request.SenderUserName,
+                                        TimeStamp = request.Timestamp,
+                                        SenderId = request.SenderId
+
+                              };
+
+                              var message = new SendMessageResponse
+                              {
+                                        Id = messageSchema.Id,
+                                        ChatRoomId = request.ChatRoomId,
+                                        Message = request.Message,
+                                        SenderId = request.SenderId,
+                                        SenderUserName = request.SenderUserName,
+                                        TimeStamp = request.Timestamp,
+
+                              };
+
+                              await Clients.Group(request.HostId).SendAsync(ClientHubMethods.ReceiveMeetingMessage, message);
+                              await Clients.Caller.SendAsync(ClientHubMethods.ReceiveMeetingMessage, message);
+                              await MeetingsRepository.AddChatMessage(messageSchema);
+
+                    }
+
+                    public async Task ChatRoomSubscribe(ChatSubscrptionRequest request)
+                    {
+
+                              await Groups.AddToGroupAsync(Context.ConnectionId, request.ChatRoomId);
+                              await MeetingsRepository.AddChatRoomMember(new ChatRoomMember { Id = Guid.NewGuid().ToString(), MemberId = request.UserId, ChatRoomId = request.ChatRoomId });
+
+                    }
+                    /// <summary>
+                    ///Invoked by host to create a host group session.
+                    /// </summary>
+                    /// <param name="request"></param>
+                    /// <returns></returns>
+                    public async Task HostSubscribe(HostSubscriptionRequest request)
+                    {
+                              await Groups.AddToGroupAsync(Context.ConnectionId, request.HostId);
+                    }
+
+                    public async Task SendMeetingMessage(SendMessageRequest request)
+                    {
+                              Console.WriteLine(JsonSerializer.Serialize(request));
+                              var messageSchema = new ChatRoomMessageSchema()
+                              {
+                                        Id = Guid.NewGuid().ToString(),
+                                        ChatRoomId = request.ChatRoomId,
+                                        Message = request.Message,
+                                        IsHtmlMessage = false,
+                                        SenderName = request.SenderUserName,
+                                        TimeStamp = request.Timestamp,
+                                        SenderId = request.SenderId
+
+                              };
+                              await Clients.Group(request.ChatRoomId).SendAsync(ClientMethods.ReceiveMessage,  new SendMessageResponse
+                                        {
+                                                  Id = messageSchema.Id,
+                                                  ChatRoomId = request.ChatRoomId,
+                                                  Message = request.Message,
+                                                  SenderId = request.SenderId,
+                                                  SenderUserName = request.SenderUserName,
+                                                  TimeStamp = request.Timestamp,
+                                        });
+                              await MeetingsRepository.AddChatMessage(messageSchema);
+                    }
+                    
                     public async Task GetMeetingConference(GetMeetingRequest request) 
                     {
                               Console.WriteLine(request.UserId);
@@ -343,6 +438,7 @@ namespace TrechtoStreamSDK.Hubs
                                         meeting.StartTime = DateTimeOffset.UtcNow;
                                         await MeetingsRepository.UpdateMeeting(meeting);
                               }
+                              var meetingSettings= await MeetingsRepository.GetMeetingSettings(request.MeetingId);
                               await Clients.Caller.SendAsync(ClientMethods.ReceiveMeeting, new JoinMeetingResponse
                               {
                                         Meeting = new MeetingEntity
@@ -361,6 +457,18 @@ namespace TrechtoStreamSDK.Hubs
                                         },
                                         ParticipantId = participant.Id,
                                         Participants =participants,
+                                        Settings = meetingSettings is not null ? new MeetingSettings()
+                                        {
+                                                  AudioEnabled = meetingSettings.AudioEnabled,
+                                                  HandRaisingEnabled = meetingSettings.HandRaisingEnabled,
+                                                  Id = meetingSettings.Id,
+                                                  JoiningCriteria = meetingSettings.JoiningCriteria,
+                                                  MeetingChatMode = meetingSettings.MeetingChatMode,
+                                                  MeetingId = meetingSettings.MeetingId,
+                                                  RecordEnabled = meetingSettings.RecordEnabled,
+                                                  ScreenEnabled = meetingSettings.ScreenEnabled,
+                                                  VideoEnabled = meetingSettings.VideoEnabled
+                                        }:new MeetingSettings() { }
 
                               });
 

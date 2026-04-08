@@ -69,14 +69,23 @@ export function ShowWaitingRoomStream(stream)
   videoElement.play();
  }
 } 
+window.addEventListener("beforeunload", async function (e) {
 
+ const shouldBlock = await MeetingRoomService.invokeMethodAsync("OnBeforePageUnload");
+
+ if (shouldBlock) {
+  e.preventDefault();
+  e.returnValue = '';
+ }
+});
 export async function StartUserMedia(audio = true, video = true) {
  try {
   var stream = await navigator.mediaDevices.getUserMedia({
-   video: video === false ? false : {
+   video: video === false ? false :
+    {
     width: { ideal: 1920 },   // try Full HD
     height: { ideal: 1080 },
-    frameRate: { exact:30 }
+    frameRate: { ideal:30,max:60 }
    },
    audio: audio
   });
@@ -115,6 +124,9 @@ export async function StartScreenShare() {
 
    track.onended += async () => {
     await MeetingRoomService.invokeMethodAsync("OnScreenVideoTrackEnded");
+
+     await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
+
    };
    await MeetingRoomService.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(track));
   }
@@ -150,7 +162,7 @@ export function ToggleStreamAudio(stream)
 {
  if (stream)
  {
-  for (var track in stream.getAudioTracks())
+  for (var track of stream.getAudioTracks())
   {
    track.enabled = !track.enabled;
   }
@@ -161,7 +173,7 @@ export function ToggleStreamAudio(stream)
 export function ToggleStreamVideo(stream) {
  if (stream)
  {
-  for (var track in stream.getVideoTracks()) {
+  for (var track of stream.getVideoTracks()) {
    track.enabled = !track.enabled;
   }
  }
@@ -240,6 +252,9 @@ export async function OpenMediaStream(audioenabled, videoenabled, audioDeviceId 
   {
    stream.addTrack(track);
    await MeetingRoomService.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(track));
+   track.onended = async () => {
+    await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "audio", track.id);
+   }
    audiostream.removeTrack(track);
   }
 
@@ -257,7 +272,7 @@ export async function OpenMediaStream(audioenabled, videoenabled, audioDeviceId 
     deviceId: videoDeviceId && videoDeviceId != "" ? { exact: videoDeviceId } : undefined,
     width: { ideal: 1920 },   // try Full HD
     height: { ideal: 1080 },
-    frameRate: { exact: 30 }
+    frameRate: { ideal: 30, max: 60 }
    } : false,
    audio: false
   }
@@ -266,6 +281,10 @@ export async function OpenMediaStream(audioenabled, videoenabled, audioDeviceId 
   {
    await MeetingRoomService.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
    stream.addTrack(track);
+   track.onended = async () =>
+   {
+    await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
+   }
    videostream.removeTrack(track);
   }
   await GetUserStreamResolution(videostream);
@@ -292,7 +311,7 @@ export async function OpenUserMediaStream(audioEnabled, videoEnabled, audioDevic
    : false,
   video: videoEnabled
    ? (videoDeviceId
-    ? { deviceId: { exact: videoDeviceId }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60 } }
+    ? { deviceId: { exact: videoDeviceId }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: {  max: 60 } }
     : { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60 } })
    : false
  };
@@ -486,7 +505,7 @@ export async function CreateRecvTransport(transportOptions)
 
 export async function LoadCamera()
 {
- var stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { exact: 30} } });
+ var stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60} } });
  for (var track in  stream.getVideoTracks())
  {
   await MeetingRoomService.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
@@ -571,8 +590,8 @@ export async function ProduceVideo(stream) {
   track,
   encodings: [
    //{ rid: "r0", maxBitrate: 150_000, scaleResolutionDownBy: 4 }, // ~270p
-   { rid: "r1", maxBitrate: 500_000, scaleResolutionDownBy: 2,maxFramerate:30 }, // ~540p
-   { rid: "r2", maxBitrate: 2_500_000, scaleResolutionDownBy: 1, maxFramerate: 30 } // 1080p
+   { rid: "r1", maxBitrate: 500_000, scaleResolutionDownBy: 2,maxFramerate:60 }, // ~540p
+   { rid: "r2", maxBitrate: 2_500_000, scaleResolutionDownBy: 1, maxFramerate: 60 } // 1080p
   ]
 , codecOptions: {
    videoGoogleStartBitrate: 3000
@@ -616,8 +635,8 @@ export async function ProduceVideoTrack(track)
   track,
   encodings: [
    //{ rid: "r0", maxBitrate: 150_000, scaleResolutionDownBy: 4 }, // ~270p
-   { rid: "r1", maxBitrate: 500_000, scaleResolutionDownBy: 2, maxFramerate: 30}, // ~540p
-   { rid: "r2", maxBitrate: 2_500_000, scaleResolutionDownBy: 1, maxFramerate: 30} // 1080p
+   { rid: "r1", maxBitrate: 500_000, scaleResolutionDownBy: 2, maxFramerate: 60}, // ~540p
+   { rid: "r2", maxBitrate: 3_000_000, scaleResolutionDownBy: 1, maxFramerate: 60} // 1080p
   ],
    codecOptions: {
    videoGoogleStartBitrate: 3000
@@ -755,7 +774,13 @@ export async function CreateConsumer(participantid, kind, consumerid, producerid
   temporalLayer: 2
  });*/
  Consumers.set(consumer.id, consumer);
- console.log(123,consumer.track);
+ console.log(123, consumer.track);
+ consumer.track.onended = async () =>
+ {
+  track.onended = async () => {
+   await MeetingRoomService.invokeMethodAsync("OnTrackDisposed", participantid, "audio",consumer.track.id);
+  }
+ };
  await MeetingRoomService.invokeMethodAsync("AddMemberTrack", participantid, kind, consumerid, producerid, DotNet.createJSObjectReference(consumer.track));
  console.log(124);
  /* return {
