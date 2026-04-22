@@ -38,7 +38,10 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule.InvokeVoidAsync("ProduceAudioTrack", track);
                     }
-
+                    public async Task CloseAllTransports() 
+                    {
+                               await JSModule.InvokeVoidAsync("CloseAllTransports");
+                    }
                     public async Task CloseTrack(IJSObjectReference track) 
                     {
                               await JSModule.InvokeVoidAsync("CloseTrack",track);
@@ -74,7 +77,6 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task<string> CreateSendTransportAsync(string options)
                     {
-                         
                               return await JSModule.InvokeAsync<string>("CreateSendTransport", options);
                     }
 
@@ -128,39 +130,51 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task CloseAllConsumers()
                     {
-                              await JSModule.InvokeVoidAsync("CloseAllConsumers");
+                              await JSModule!.InvokeVoidAsync("CloseAllConsumers");
+                    }
+                    public async Task CloseAllProducers() 
+                    {
+                              await JSModule!.InvokeVoidAsync("CloseAllProducers");
                     }
                     public async Task CloseAudioProducers()
                     {
-                              await JSModule.InvokeVoidAsync("CloseAudioProducers");
+                              await JSModule!.InvokeVoidAsync("CloseAudioProducers");
                     }
                     public async Task SwapVideoProducer(IJSObjectReference stream) 
                     {
-                              await JSModule.InvokeVoidAsync("SwapVideoTracks",stream);
+                              await JSModule!.InvokeVoidAsync("SwapVideoTracks",stream);
                     }
                     public async Task ToggleVideoTracks(bool action) 
                     {
-                              await JSModule.InvokeVoidAsync("ToggleVideoTracks", CameraStream is null?ScreenStream:CameraStream,action);
+                              await JSModule!.InvokeVoidAsync("ToggleVideoTracks", CameraStream is null?ScreenStream:CameraStream,action);
+                    }
+                    public async Task ToggleCameraTrack(bool action)
+                    {
+                              await JSModule!.InvokeVoidAsync("ToggleVideoTracks", CameraStream, action);
                     }
                     public async Task PauseAudioProducers() 
                     {
-                              await JSModule.InvokeVoidAsync("PauseAudioProducer");
+                              await JSModule!.InvokeVoidAsync("PauseAudioProducer");
+                    }
+                    public async Task RegisterNetworkEvents() 
+                    {
+                              await JSModule!.InvokeVoidAsync("RegisterNetworkEvents");
                     }
                     public async Task ResumeAudioProducers()
                     {
-                              await JSModule.InvokeVoidAsync("ResumeAudioProducer");
+                              await JSModule!.InvokeVoidAsync("ResumeAudioProducer");
                     }
                     public async Task PauseVideoProducers()
                     {
-                              await JSModule.InvokeVoidAsync("PauseVideoProducer");
+                              await JSModule!.InvokeVoidAsync("PauseVideoProducer");
                     }
                     public async Task ResumeVideoProducers()
                     {
-                              await JSModule.InvokeVoidAsync("ResumeVideoProducer");
+                              await JSModule!.InvokeVoidAsync("ResumeVideoProducer");
                     }
                     public async Task ToggleAudioTracks(bool action) 
                     {
-                              await JSModule.InvokeVoidAsync("ToggleAudioTracks", CameraStream,action);
+                              await JSModule!.InvokeVoidAsync("ToggleAudioTracks", CameraStream,action);
                     }
                     public async Task  GetUserMediaAsync(string audiodevice,string videodevice) 
                     {
@@ -180,15 +194,15 @@ namespace TrechtoStreamSDK.Client.Services
                
                     public async Task  GetUserMediaAsync(bool audio, bool video)
                     {
-                              await JSModule.InvokeVoidAsync("StartUserMedia", audio, video);
+                              await JSModule!.InvokeVoidAsync("StartUserMedia", audio, video);
                     }
                     public async Task SwapVideoProducerTrack(IJSObjectReference track)
                     {
-                              await JSModule.InvokeVoidAsync("SwapVideoTracks", track);
+                              await JSModule!.InvokeVoidAsync("SwapVideoTracks", track);
                     }
                     public async Task<bool> HasVideoProducer() 
                     {
-                              return await JSModule.InvokeAsync<bool>("HasVideoProducer");
+                              return await JSModule!.InvokeAsync<bool>("HasVideoProducer");
                     }
                    public async Task<IJSObjectReference> GetScreenShareMediaAsync() 
                     {

@@ -1124,6 +1124,9 @@
       margin-inline-end: calc(calc(var(--spacing) * 8) * calc(1 - var(--tw-space-x-reverse)));
     }
   }
+  .gap-y-\[10vh\] {
+    row-gap: 10vh;
+  }
   .place-self-center {
     place-self: center;
   }

@@ -13,6 +13,10 @@ namespace TrechtoStreamSDK.Client.Services;
 
 public partial class RecordingService :  IAsyncDisposable
 {
+          public void SetBaseUrl(string url)
+          {
+                    BaseUrl = url;
+          }
           public RecordingService(ILocalStorageService storageService, MeetingRoomService roomService , MeetingViewModel viewModel) 
           {
                     localStorage= storageService;
@@ -21,6 +25,7 @@ public partial class RecordingService :  IAsyncDisposable
 
                     SetupMeetSessionHandlers();
           }
+          
           public void DismissMeetSessionHandlers() 
           {
 
@@ -29,6 +34,7 @@ public partial class RecordingService :  IAsyncDisposable
                     MeetService.OnMemberJoined  -= MeetServiceOnMemberJoined;
                     MeetService.OnDisconnected  -= MeetingServiceOnDisconnected;
           }
+          
           public void SetupMeetSessionHandlers() 
           {
                     MeetService.OnMemberTrackReady += MeetServiceOnMemberTrackReady;
@@ -124,9 +130,7 @@ public partial class RecordingService :  IAsyncDisposable
          
           private DotNetObjectReference<RecordingService>? RecordingServiceJS { get; set; }
 
-
           public MeetingRoomService MeetService { get; set; }
-
 
           public bool IsOnReconnect { get; set; } = false;
 

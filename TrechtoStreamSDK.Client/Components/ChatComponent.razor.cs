@@ -96,7 +96,7 @@ namespace TrechtoStreamSDK.Client.Components
 
                               if (ViewModel.IsChatActive == false)
                               {
-                                        ViewModel.HasNewMeessage = false;
+                                        ViewModel.HasNewMessage = false;
                               }
                               //await JSModule.InvokeVoidAsync("toggleChat");
                               ViewModel.IsChatActive = !ViewModel.IsChatActive;

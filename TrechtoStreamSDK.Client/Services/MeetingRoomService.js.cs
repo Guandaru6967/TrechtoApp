@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.JSInterop;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
+using System.Text.Json;
 using TrechtoStreamSDK.Client.ViewModels;
 
 namespace TrechtoStreamSDK.Client.Services
@@ -52,11 +53,54 @@ namespace TrechtoStreamSDK.Client.Services
                               Height = height;
                     }
                     [JSInvokable]
+                    public async Task OnOnline() 
+                    {
+
+                    }
+                    [JSInvokable]
+                    public async Task OnOffline() 
+                    {
+
+                    }
+
+                    [JSInvokable]
+                    public async Task OnCloseCameraJS() 
+                    {
+                              MeetingVM!.MeetingParticipant.Camera = false;
+                              await InvokeToggleMemberStream();
+                    }
+
+                    [JSInvokable]
+                    public async Task OnScreenVideoTrackEnded() 
+                    {
+                              MeetingVM!.MeetingParticipant.Screen = false;
+                              
+                              await InvokeMemberPresenting(false);
+                    }
+                    [JSInvokable]
+                    public async Task SetVideoState(bool state) 
+                    {
+                              MeetingVM.MeetingParticipant.Camera = state;
+                              Console.WriteLine($"Meeting Camera state {state}");
+                              
+                    }
+                    [JSInvokable]
+                    public async Task SetAudioState(bool state)
+                    {
+                              MeetingVM.MeetingParticipant.Mic = state;
+                    }
+                    [JSInvokable]
                     public async Task AddMemberTrack(string participantid, string kind, string consumerid, string producerid, IJSObjectReference track)
                     {
-                              Console.WriteLine($"Adding member track  {track is null} of type {kind} {track}");
+                              Console.WriteLine($"Adding member track  {track is null} of type {kind} {track}  participantid  : {participantid} participants : {JsonSerializer.Serialize(MeetingVM!.Participants.Select(x=>x.ParticipantId).ToList())} {JsonSerializer.Serialize(MeetingVM!.Participants.Where(x => x.ParticipantId==participantid).ToList())} ");
                               var participant = MeetingVM.Participants.Where(x => x.ParticipantId == participantid).FirstOrDefault();
+                              Console.WriteLine($" Participant : {JsonSerializer.Serialize(participant)}");
                               participant.Connecting = false;
+                              if(participant is  null) 
+                              {
+                                      //  throw new Exception("Participant is null .....");
+                                        return;
+                              }
                               if (participant.ProducerTracks.AudioProducerId == producerid || participant.ProducerTracks.SecondaryAudioProducerId == producerid || participant.ProducerTracks.VideoProducerId == producerid)
                               {
                                         participant.Connected = true;
@@ -121,6 +165,11 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               Console.WriteLine("Loaded CameraStream");
                               CameraStream = stream;
+                    }
+                    [JSInvokable]
+                    public async Task SetVideoProducerAvailability(bool active) 
+                    {
+                              VideoProducerAvailable = active;
                     }
                     [JSInvokable]
                     public async Task SetSenderTransportAvailability(bool active)

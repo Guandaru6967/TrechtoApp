@@ -1,7 +1,15 @@
 ﻿export async function GetAudioDevices() {
  // Must be called after user grants permission at least once
- await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-
+ try {
+  var stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+  for (var track of stream.getVideoTracks())
+  {
+   track.stop();
+  }
+  for (var track of stream.getAudioTracks()) {
+   track.stop();
+  }
+ } catch { }
  const devices = await navigator.mediaDevices.enumerateDevices();
 
  const result = devices
@@ -16,8 +24,15 @@
 }
 export async function GetVideoDevices() {
  // Must be called after user grants permission at least once
- await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-
+ try {
+  var stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+  for (var track of stream.getVideoTracks()) {
+   track.stop();
+  }
+  for (var track of stream.getAudioTracks()) {
+   track.stop();
+  }
+ } catch { }
  const devices = await navigator.mediaDevices.enumerateDevices();
 
  const result = devices

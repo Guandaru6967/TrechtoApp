@@ -53,7 +53,7 @@ namespace TrechtoStreamSDK.Client.Services
         public string CurrentRecordingId { get; set; } = string.Empty;
         public string RecordingFileName { get; set; } = string.Empty;
         public bool IsCurrentlyRecording => !IsRecordingComplete && RecordingSocket?.State == WebSocketState.Open;
-
+               
         public RecordingService(IJSRuntime jsRuntime)
         {
             JsRuntime = jsRuntime;

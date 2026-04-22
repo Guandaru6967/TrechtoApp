@@ -33,13 +33,14 @@ namespace TrechtoStreamSDK.Client.ViewModels
                     public List<ParticipantModel> Participants { get; set; } = new List<ParticipantModel>();
                     public List<MeetingParticipantEntity> JoinedParticipants { get; set; }=new List<MeetingParticipantEntity>();
                     public bool IsChatActive { get; set; } = false;
-                    public bool HasNewMeessage { get; set; } = false;
+                    public bool HasNewMessage { get; set; } = false;
                     public MeetingSettings MeetingSettings { get; set; } = new MeetingSettings();
 
                     public MemberProducerStates UserProducerState{ get; set; } =new MemberProducerStates();
 
                     public bool IsWaitingRoom { get; set; } = true;
                     public bool IsJoining { get; set; } = false;
+                    public bool IsHostWaiting { get; set; } = false;
                     public bool IsLoading { get; set; } = false;
                     public string AudioDeviceId { get; set; } = string.Empty;
                     public string VideoDeviceId { get; set; } = string.Empty;

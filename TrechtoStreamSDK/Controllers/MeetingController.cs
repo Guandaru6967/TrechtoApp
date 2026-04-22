@@ -31,7 +31,7 @@ namespace TrechtoStreamingSDK.Controllers
           /// </summary>
           [ApiController]
           [IgnoreAntiforgeryToken]
-          [Route("api/meetings")]
+          [Route("api/meetings/")]
           [AllowAnonymous]
           public class MeetingController:ControllerBase
           {
@@ -64,9 +64,10 @@ namespace TrechtoStreamingSDK.Controllers
                     /// <param name="request"></param>
                     /// <returns></returns>
                     [HttpPost("meeting-create")]
-                    [Authorize(Roles ="Client,User")]
+                   // [Authorize(Roles ="Client,User")]
                     public async Task<ActionResult> CreateMeeting(MeetingCreateRequest request) 
                     {
+                              Console.WriteLine("Meeting create called .....");
                               var meetingEntity = new MeetingEntity
                               {
                                         Id = Guid.NewGuid().ToString(),
@@ -86,6 +87,7 @@ namespace TrechtoStreamingSDK.Controllers
                                         response.Message = "Error , request body is null";
                                         return Ok(response);
                               }
+
                               var meetingSettings=new MeetingSettings { 
                                         AudioEnabled=request.MeetingSettings.AudioEnabled,
                                         MeetingChatMode=request.MeetingSettings.MeetingChatMode,
@@ -95,10 +97,11 @@ namespace TrechtoStreamingSDK.Controllers
                                         JoiningCriteria=request.MeetingSettings.JoiningCriteria,
                                         RecordEnabled=request.MeetingSettings.RecordEnabled,
                                         ScreenEnabled=request.MeetingSettings.ScreenEnabled,
-                                        VideoEnabled=request.MeetingSettings.VideoEnabled,
-                                        
+                                        VideoEnabled=request.MeetingSettings.VideoEnabled
                               };
+
                               var meetingProfile = await MeetService.CreateMeeting(meetingEntity, meetingSettings, request.HostId);
+
                               var createHost = async() =>
                               {
                                         var participantCodeName = request.HostId == string.Empty ? GenerateParticipantCode() : request.HostId;
@@ -116,6 +119,7 @@ namespace TrechtoStreamingSDK.Controllers
                                         meeting.HostId = user.Id;
                                         await MeetingsRepository.UpdateMeeting(meeting);
                               };
+
                               if (request.HostId != string.Empty)
                               {
                                         var user = await UserRepository.GetUserbyId(request.HostId);
@@ -129,6 +133,7 @@ namespace TrechtoStreamingSDK.Controllers
                               {
                                         await createHost();
                               }
+
                              // var meetingResponse = new { Meeting = meeting, ChatRoom = string.Empty, ChatMessages =string.Empty, Participants =0, MeetingSettings =4};
 
                               response.Data = meetingProfile;
@@ -253,7 +258,6 @@ namespace TrechtoStreamingSDK.Controllers
                     public async Task<ActionResult> GetMeetingRecordings(MeetingRecordingsRequest request)
                     {
                               var response = new StreamSDKResponse { Message = "invalid meetingid or password" };
-
                               if (request is null)
                               {
                                         response.Message = "Error , request body is null";
@@ -265,7 +269,6 @@ namespace TrechtoStreamingSDK.Controllers
                                         var recordings = await MeetingsRepository.GetMeetingRecordingByMeetingId(request.MeetingId);
                                         AppLog.Log(JsonSerializer.Serialize(recordings));
                                         var listing = new List<MeetingRecordingResponse> { };
-
                                         response.Message = "success";
                                         var ordered = recordings.OrderBy(x => x.StartTime).Where(x => x.State == RecordingStatus.COMPLETE|| x.State==RecordingStatus.READY).ToList();
                                         foreach(var recordingapp in ordered)
@@ -433,7 +436,7 @@ namespace TrechtoStreamingSDK.Controllers
                     /// <param name="meetingId"></param>
                     /// <returns></returns>
                     [HttpGet("meeting")]
-                    [Authorize(Roles = "Client,User,Admin")]
+                 //   [Authorize(Roles = "Client,User,Admin")]
                     public async Task<ActionResult> GetMeeting([FromQuery]string meetingId)
                     {
                               var cacheKey = $"meeting:{meetingId}";
@@ -514,7 +517,7 @@ namespace TrechtoStreamingSDK.Controllers
                     /// <param name="request"></param>
                     /// <returns>the meeting else null</returns>
                     [HttpPost("meeting-verify")]
-                    [Authorize]
+                  //  [Authorize]
                     public async Task<IActionResult> MeetingVerify(MeetingVerificationRequest request) 
                     {
                               AppLog.Log("Called Http Post meeting-verify");

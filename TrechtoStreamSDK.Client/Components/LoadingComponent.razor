@@ -1,8 +1,9 @@
-﻿
+﻿@using TrechtoStreamSDK.Client.ViewModels
+
 <div class="flex flex-col min-h-screen">
 
           <div class="text-ThemeColorA text-center mt-8 text-4xl poppins-light">
-                    @Message
+                    @(ViewModel.IsHostWaiting?"Waiting for host to join the meeting.":Message)
           </div>
 
           <dotlottie-player class="w-96 h-84 mx-auto"
@@ -29,5 +30,7 @@
           public string Message { get; set; } = "Joining Meeting";
           [Inject]
           NavigationManager NavManager{ get; set; }
+          [Inject]
+          MeetingViewModel ViewModel{ get; set; }
 
 }

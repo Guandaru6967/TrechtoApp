@@ -1,5 +1,8 @@
 ﻿
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using TrechtoStreamSDK.Client.Components;
+using TrechtoStreamSDK.Client.Pages;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Client.ViewModels;
 
@@ -17,7 +20,7 @@ builder.Services.AddSingleton<MeetingViewModel>();
 //var authService = new AuthService();
 //builder.Services.AddSingleton<IAuthService, AuthService>();
 //builder.Services.AddSingleton<MeetingService, MeetingSessionService>();
-
+builder.RootComponents.RegisterCustomElement<MeetingSessionComponent>("meeting-component");
 //builder.RootComponents.RegisterCustomElement<MeetingComponent>("meeting-component");
 builder.Services.AddLocalStorageServices();
 var host = builder.Build();//.BlazorJSRunAsync();

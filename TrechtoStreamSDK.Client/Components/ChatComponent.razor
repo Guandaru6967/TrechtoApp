@@ -1,5 +1,6 @@
 ﻿@using StreamingSDK.Domain.Entities
 @using StreamingSDK.Domain.Interfaces
+@using System.Text.Json
 @if (ViewModel.IsChatActive)
 {
           <aside class="lg:flex w-80 glass-panel chat-visible rounded-large shadow-glass flex-col z-20 h-full shrink-0">
@@ -21,11 +22,15 @@
                                         List<ChatMessageEntity> messages = new List<ChatMessageEntity>();
                                         if (ViewModel.MeetingSettings.MeetingChatMode == MeetingChatMode.HOSTONLY && ViewModel.Meeting.HostId == ViewModel.MeetingParticipant.Id || ViewModel.MeetingSettings.MeetingChatMode == MeetingChatMode.ALL || ViewModel.MeetingSettings.MeetingChatMode == MeetingChatMode.NONE)
                                         {
+                                     
                                                   messages = MeetingService.ChatMessages;
+                                                  Console.WriteLine(JsonSerializer.Serialize(messages));
                                         }
                                         else
                                         {
+                                                  
                                                   messages = MeetingService.ChatMessages.Where(x => x.SenderId == ViewModel.Meeting.HostId || x.SenderId == ViewModel.MeetingParticipant.Id).ToList();
+                                                  Console.WriteLine(JsonSerializer.Serialize(messages));
                                         }
                                         @foreach (var message in messages)
                                         {

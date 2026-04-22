@@ -65,10 +65,12 @@ namespace TrechtoStreamSDK.Client.Services.Models
                               Console.WriteLine("MediaRecorder started...");
                               await JSModule!.InvokeVoidAsync("start", id, timeSlice);
                     }
+
                     public async Task DownloadWebm(string filename, byte[] data) 
                     {
                               await JSModule!.InvokeVoidAsync("download",filename,data);
                     }
+
                     public async Task  StopAsync()
                     {
                               await EnsureModule();
@@ -94,6 +96,7 @@ namespace TrechtoStreamSDK.Client.Services.Models
                               await EnsureModule();
                               return await JSModule!.InvokeAsync<string?>("getState", id);
                     }
+                    
                     [JSInvokable]
                     public async Task OnStartJS()
                     {
@@ -101,6 +104,7 @@ namespace TrechtoStreamSDK.Client.Services.Models
                               State = RecorderState.Recording;
                               IsRecording = true;
                     }
+                    
                     [JSInvokable]
                     public async Task OnStopJS()
                     { 
@@ -108,6 +112,7 @@ namespace TrechtoStreamSDK.Client.Services.Models
                               IsRecording = false;
                               State = RecorderState.Inactive;
                     }
+                    
                     [JSInvokable]
                     public async Task OnResumeJS()
                     {
@@ -115,6 +120,7 @@ namespace TrechtoStreamSDK.Client.Services.Models
                               IsRecording = true;
                               State = RecorderState.Recording;
                     }
+                    
                     [JSInvokable]
                     public async Task OnPauseJS()
                     {
@@ -122,6 +128,7 @@ namespace TrechtoStreamSDK.Client.Services.Models
                               IsRecording = false;
                               State = RecorderState.Paused;
                     }
+                    
                     [JSInvokable]
                     public async Task OnErrorJS(string error)
                     {

@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.ResponseCompression;
+using Scalar.AspNetCore;
 using StreamingSDK.Application;
 using StreamingSDK.Application.Repository.Schema;
+using StreamingSDK.Application.Service;
 using StreamingSDK.Domain.IRepository;
+using StreamingSDK.Domain.IService;
 using TrechtoStreamingSDK.Services;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Client.ViewModels;
@@ -24,33 +27,30 @@ var clientRepository = new ThirdPartyRepository(supabase);
 
 builder.Services.AddSingleton<MeetingRoomService>();
 builder.Services.AddSingleton<MeetingViewModel>();
-
+builder.Services.AddSingleton<IMeetingService, MeetingService>();
 builder.Services.AddSingleton<IMeetingsRepository>(meetingRepository);
 builder.Services.AddSingleton<IUserRepository>(userRepository);
 builder.Services.AddSingleton<IThirdPartyRepository>(clientRepository);
 
 builder.Services.AddSingleton<IHubConnectionService, HubConnectionService>();
-
+//builder.Services.AddSingleton<TrechtoStreamSDK.Client.Services.RecordingService>();
 
 builder.Services.AddSingleton<RecordingSessionService>();
 builder.Services.AddSingleton<RecordingSingleton>();
+
 builder.Services.AddHostedService<RecordingBackgroundService>();
 // Add services to the container.
-builder.Services.AddRazorComponents()
-          .AddInteractiveWebAssemblyComponents()
-
-    .AddInteractiveServerComponents();
-
+builder.Services.AddRazorComponents().AddInteractiveWebAssemblyComponents().AddInteractiveServerComponents();
+builder.Services.AddLogging();
 builder.Services.AddSignalR(e =>
 {
     /*      e.ClientTimeoutInterval = TimeSpan.FromSeconds(10);
           e.KeepAliveInterval = TimeSpan.FromSeconds(5);*/
-          e.ClientTimeoutInterval = TimeSpan.FromSeconds(60); // default ~30
+          e.ClientTimeoutInterval = TimeSpan.FromSeconds(45); // default ~30
           e.KeepAliveInterval = TimeSpan.FromSeconds(15);
           e.EnableDetailedErrors = true;
           // e.MaximumReceiveMessageSize = 102400000;
-})
-.AddMessagePackProtocol();
+}).AddMessagePackProtocol();
 
 builder.Services.AddCors(options =>
 {
@@ -70,8 +70,19 @@ builder.Services.AddResponseCompression(opts =>
 });*/
 
 builder.Services.AddMemoryCache();
-var app = builder.Build();
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+          options.JsonSerializerOptions.PropertyNamingPolicy = null;
+});
 
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddEndpointsApiExplorer();
+
+//var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -79,9 +90,13 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
-
+app.MapControllers();
+app.UseWebAssemblyDebugging();
+app.MapSwagger("/openapi/{documentName}.json");
+app.MapScalarApiReference("documentation", options => options.WithTitle("Trechto StreamSDK API Documentation"));
 
 app.UseWebSockets();
 app.Use(async (context, next) =>
@@ -89,8 +104,10 @@ app.Use(async (context, next) =>
           /*
           context.Response.Headers.Add("Cross-Origin-Opener-Policy", "same-origin");
           context.Response.Headers.Add("Cross-Origin-Embedder-Policy", "require-corp");
-*/
+          */
+          
           //  AppLog.Log($"Websocket request : {context.WebSockets.IsWebSocketRequest} {context.Request.Path} {JsonSerializer.Serialize(context.WebSockets.WebSocketRequestedProtocols)}");
+          
           if (context.Request.Path == "/ws")
           {
                     if (context.WebSockets.IsWebSocketRequest)
@@ -111,23 +128,17 @@ app.Use(async (context, next) =>
           }
           else
           {
-                    try
-                    {
-                              await next();
-                    }
-                    catch { }
+                   await next();
+                  /*  }
+                    catch { }*/
           }
 });
+app.UseCors(options => options.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("Access-Token").WithExposedHeaders("X-Pagination"));
 
 app.UseAntiforgery();
-//app.MapFallbackToFile("index.html");
 app.UseStaticFiles();
 app.MapStaticAssets();
-app.MapRazorComponents<App>()
-         .AddInteractiveWebAssemblyRenderMode()
-    .AddInteractiveServerRenderMode()
-               .AddAdditionalAssemblies(typeof(TrechtoStreamSDK.Client.Pages.MeetingSession).Assembly);
-
+app.MapRazorComponents<App>().AddInteractiveWebAssemblyRenderMode().AddInteractiveServerRenderMode().AddAdditionalAssemblies(typeof(TrechtoStreamSDK.Client.Pages.MeetingSessionComponent).Assembly);
 app.MapHub<MeetingHub>(HubRoutes.MeetingManager);
 
 app.Run();

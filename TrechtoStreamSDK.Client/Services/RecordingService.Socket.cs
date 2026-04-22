@@ -17,60 +17,68 @@ namespace TrechtoStreamSDK.Client.Services
                               var buffer = new byte[1024 * 4];
                               WebSocketReceiveResult result;
                               using var ms = new MemoryStream();
-                              do
+                              try
                               {
-                                        result = await recordingSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                                        // Console.WriteLine($"Receive from socket {result.Count} {result.MessageType} {result.EndOfMessage}");
-                                        ms.Write(buffer, 0, result.Count);
-                              }
-                              while (result.EndOfMessage == false);
-                              if (result.MessageType == WebSocketMessageType.Close)
-                              {
-                                        if (IS_RECORDING_COMEPLETE == false)
+                                        do
                                         {
-                                                  Console.WriteLine($" Reconnecting  websocket since recording not comeplete , IsMeetingDisconnected: {IsMeetingDisconnected}");
-
-                                                  //await recordingSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
-                                                  if (IsMeetingDisconnected == false)
+                                                  result = await recordingSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                                                  // Console.WriteLine($"Receive from socket {result.Count} {result.MessageType} {result.EndOfMessage}");
+                                                  ms.Write(buffer, 0, result.Count);
+                                        }
+                                        while (result.EndOfMessage == false);
+                                        if (result.MessageType == WebSocketMessageType.Close)
+                                        {
+                                                  if (IS_RECORDING_COMEPLETE == false)
                                                   {
-                                                            await ConnectWebSocket();
+                                                            Console.WriteLine($" Reconnecting  websocket since recording not comeplete , IsMeetingDisconnected: {IsMeetingDisconnected}");
+
+                                                            //await recordingSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
+                                                            if (IsMeetingDisconnected == false)
+                                                            {
+                                                                      await ConnectWebSocket();
+                                                            }
+                                                            else
+                                                            {
+                                                                      if (socketTimer is not null)
+                                                                      {
+                                                                                Console.WriteLine("Socket timer is not null");
+                                                                                socketTimer.Stop();
+                                                                                socketTimer.Dispose();
+                                                                      }
+                                                            }
                                                   }
                                                   else
                                                   {
-                                                            if (socketTimer is not null)
+                                                            Console.WriteLine($"Stopping timer since record comeplete {HAS_COMPLETED}");
+                                                            //  await recordingSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
+                                                            if (HAS_COMPLETED)
                                                             {
-                                                                      Console.WriteLine("Socket timer is not null");
-                                                                      socketTimer.Stop();
-                                                                      socketTimer.Dispose();
-                                                            }
-                                                  }
-                                        }
-                                        else
-                                        {
-                                                  Console.WriteLine($"Stopping timer since record comeplete {HAS_COMPLETED}");
-                                                  //  await recordingSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
-                                                  if (HAS_COMPLETED)
-                                                  {
-                                                            if (socketTimer is not null)
-                                                            {
-                                                                      if (socketTimer.Enabled)
+                                                                      if (socketTimer is not null)
                                                                       {
-                                                                                socketTimer.Stop();
-                                                                      }
-                                                                      //socketTimer.Dispose();
-                                                                      socketTimer.Close();
-                                                                      socketTimer.Dispose();
-                                                                      recordingSocket.Dispose();
+                                                                                if (socketTimer.Enabled)
+                                                                                {
+                                                                                          socketTimer.Stop();
+                                                                                }
+                                                                                //socketTimer.Dispose();
+                                                                                socketTimer.Close();
+                                                                                socketTimer.Dispose();
+                                                                                recordingSocket.Dispose();
 
+                                                                      }
                                                             }
                                                   }
-                                        }
-                                        // Console.WriteLine("Stopping websocket  since recevied close message !");
-                                        // socketTimer?.Stop();
-                                        return null;
+                                                  // Console.WriteLine("Stopping websocket  since recevied close message !");
+                                                  // socketTimer?.Stop();
+                                                  return null;
 
+                                        }
+                                        return JsonSerializer.Deserialize<RecordSessionPacket>(Encoding.UTF8.GetString(ms.ToArray()))!;
                               }
-                              return JsonSerializer.Deserialize<RecordSessionPacket>(Encoding.UTF8.GetString(ms.ToArray()))!;
+                              catch 
+                              {
+                                        return null;
+                              }
+                     
                     }
 
                     public async Task ConnectWebSocket()

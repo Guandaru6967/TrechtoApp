@@ -5,7 +5,7 @@ using TrechtoStreamSDK.Client.ViewModels;
 
 namespace TrechtoStreamSDK.Client.Pages
 {
-          public partial class MeetingSession
+          public partial class MeetingSessionComponent
           {
                     [Inject]
                     IJSRuntime JS { get; set; }
@@ -22,12 +22,39 @@ namespace TrechtoStreamSDK.Client.Pages
                     [Parameter]
                     public string UserName { get; set; } = string.Empty;
 
+                    [Parameter]
+                    public string BaseUrl { get; set; } = string.Empty;
+                    [Parameter]
+                    public string FallBackUrl { get; set; } = string.Empty;
+
                     [SupplyParameterFromQuery]
                     public bool Roj { get; set; } = true;
+                    [Inject]
+                    RecordingService? RecordService { get; set; }
 
                     protected override async Task OnParametersSetAsync()
                     {
                               await base.OnParametersSetAsync();
+#if DEBUG
+                              BaseUrl = "https://xg5qrd2t-5181.uks1.devtunnels.ms/";// "http://localhost:5181/";
+                              RecordService!.SetBaseUrl(BaseUrl);
+#elif RELEASE
+                              BaseUrl = "https://trechtostreamapp-csc5cvfnfqeseqhw.southindia-01.azurewebsites.net/";
+                              RecordService.SetBaseUrl(BaseUrl);
+                              //BaseUrl = "https://82a6-105-163-2-133.ngrok-free.app/";
+#endif
+                              if (BaseUrl != string.Empty)
+                              {
+                                        MeetingService.BaseUrl = BaseUrl;
+                                        RecordService.BaseUrl= BaseUrl;
+
+                              }
+                          /*    if (Sm) 
+                              {
+                                        ViewModel.IsStudentMode = true;
+                                        ViewModel.Meeting.IsHostFirstProtocol = true;
+                              }*/
+                              MeetingService.FallBackUrl = FallBackUrl;
                               ViewModel.Meeting.Id = MeetingId;
                               
                     }
@@ -81,7 +108,13 @@ namespace TrechtoStreamSDK.Client.Pages
                                         ViewModel.IsJoining = true;
                                         ViewModel.IsWaitingRoom = false;
                                         await MeetingService.JoinMeeting(string.Empty, UserId);
+#if RELEASE
                                         ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
+                                        
+#endif
+#if DEBUG
+                                        ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
+#endif
                                         StateHasChanged();
                                         
                               }

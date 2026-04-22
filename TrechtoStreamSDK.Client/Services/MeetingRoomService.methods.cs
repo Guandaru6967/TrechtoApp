@@ -8,57 +8,80 @@ namespace TrechtoStreamSDK.Client.Services
           {
                     public async Task InvokeGetParticipantProducers() 
                     {
-                              await connection.InvokeAsync("GetParticipantProducers", new MembersStreamProducersRequest { MeetingId = MeetingVM.Meeting.Id });
+                              await connection!.InvokeAsync("GetParticipantProducers", new MembersStreamProducersRequest { MeetingId = MeetingVM!.Meeting.Id });
                     }
-                    public async Task InvokeMemberPresenting(bool action) 
+                    public async Task InvokeMemberPresenting(bool action)
                     {
-                              await connection.InvokeAsync("MemberScreenPresent",new MemberScreenPresentRequest { Action=action,ParticipantId=MeetingVM.MeetingParticipant.Id,MeetingId=MeetingVM.Meeting.Id});
+                              if (connection!.State == HubConnectionState.Connected)
+                              {
+                                        await connection!.InvokeAsync("MemberScreenPresent", new MemberScreenPresentRequest { Action = action, ParticipantId = MeetingVM!.MeetingParticipant.Id, MeetingId = MeetingVM!.Meeting.Id });
+                              }
                     }
-                    public async Task InvokeToggleMemberStream() 
+                    public async Task InvokeToggleMemberStream()
                     {
                               OnMemberStreamToggle?.Invoke(this, new EventArgs());
-                              await connection.InvokeAsync("ToggleMemberTrack", new MemberStreamToggleRequest() 
+                              if (connection!.State == HubConnectionState.Connected)
                               {
-                                        Audio=MeetingVM.MeetingParticipant.Mic,
-                                        Video=MeetingVM.MeetingParticipant.Camera,
-                                        MeetingId=MeetingVM.Meeting.Id,
-                                        ParticipantId=MeetingVM.MeetingParticipant.Id
-                              });
+                                        await connection!.InvokeAsync("ToggleMemberTrack", new MemberStreamToggleRequest()
+                                        {
+                                                  Audio = MeetingVM!.MeetingParticipant.Mic,
+                                                  Video = MeetingVM!.MeetingParticipant.Camera,
+                                                  MeetingId = MeetingVM!.Meeting.Id,
+                                                  ParticipantId = MeetingVM!.MeetingParticipant.Id
+                                        });
+                              }
                     }
-                    public async Task InvokeCreateRecvTransport() 
+                    public async Task InvokeCreateRecvTransport()
                     {
-                              await connection.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest  { IsReceiver=true,MeetingId=MeetingVM.Meeting.Id,ParticipantId=MeetingVM.MeetingParticipant.Id});
+                              if (connection!.State == HubConnectionState.Connected)
+                              {
+                                        await connection!.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest { IsReceiver = true, MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
+                              }
                     }
                     public async Task InvokeCreateSendTransport()
                     {
-                              await connection.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest { IsReceiver = false, MeetingId = MeetingVM.Meeting.Id, ParticipantId = MeetingVM.MeetingParticipant.Id });
+                              await connection!.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest { IsReceiver = false, MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
                     }
                     public async Task InvokeGetRouterRtpCapabilites() 
                     {
-                              await connection.InvokeAsync("GetMeetingRouterRtpCapabilities", new RouterRtpCapabilitiesRequest {MeetingId=MeetingVM.Meeting.Id });
+                              await connection!.InvokeAsync("GetMeetingRouterRtpCapabilities", new RouterRtpCapabilitiesRequest {MeetingId=MeetingVM!.Meeting.Id });
                     }
                     [JSInvokable]
                     public async Task SendClientProducerRtpParams(string rtpParameters,string kind) 
                     {
-                              await connection.InvokeAsync("CreateClientProducerRtpParams", new ServerCreateProducerRequest
-                              { MeetingId = MeetingVM.Meeting.Id ,
-                                        ParticipantId=MeetingVM.MeetingParticipant.Id,
+                              await connection!.InvokeAsync("CreateClientProducerRtpParams", new ServerCreateProducerRequest
+                              { MeetingId = MeetingVM!.Meeting.Id ,
+                                        ParticipantId=MeetingVM!.MeetingParticipant.Id,
                                         Kind=kind,
                                         RtpParameters= rtpParameters,});
                     }
-
+                    public async Task InvokeLeaveMeeting() 
+                    {
+                              if (connection!.State == HubConnectionState.Connected)
+                              {
+                                        await connection!.InvokeAsync("LeaveConferenceMeeting", new MeetingLeaveRequest
+                                        {
+                                                  UserId = MeetingVM!.MeetingParticipant.UserId,
+                                                  ParticipantId = MeetingVM!.MeetingParticipant.Id,
+                                                  MeetingId = MeetingVM!.Meeting.Id,
+                                        });
+                              }
+                    }
                     public async Task InvokeCreateConsumer(string participantid,string rtpCapabilities,string producerid,string kind) 
                     {
-                            await   connection.InvokeAsync("CreateClientConsumerRtpParams",new ServerCreateConsumerRequest 
+                            await   connection!.InvokeAsync("CreateClientConsumerRtpParams",new ServerCreateConsumerRequest 
                               {
-                                        MeetingId=MeetingVM.Meeting.Id,
-                                        ParticipantId=MeetingVM.MeetingParticipant.Id,
+                                        MeetingId=MeetingVM!.Meeting.Id,
+                                        ParticipantId=MeetingVM!.MeetingParticipant.Id,
                                         Kind=kind,
                                         ProducerId=producerid,
                                         RtpCabapilities=rtpCapabilities,
                                         MemberId= participantid
                             } );
                     }
-
+                    public async Task InvokeHostWaitingLobby() 
+                    {
+                              await connection!.InvokeAsync("OnHostWaitingLobby", new ParticipantWaitingRoomRequest { MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
+                    }
           }
 }

@@ -245,15 +245,22 @@ namespace TrechtoStreamSDK.Client.Services
                               RequestingMemberStream = true;
                               RequestedMemebrStreamId = peerid;
                               if (RecorderStreamMerger is null) { return; }
-                              var peerstream = ParticipantStreams.Where(x => x.Key == peerid).FirstOrDefault();
-                              var memberpresenting = ParticipantStreams.Where(x => x.Key == MemberPresenting).FirstOrDefault();
-                              if (memberpresenting.Value.Item2 is not null)
+                              KeyValuePair<string,Tuple<IJSObjectReference?, IJSObjectReference?>>? peerstream = ParticipantStreams.Where(x => x.Key == peerid).FirstOrDefault();
+                              if(peerstream is null) 
                               {
-                                        await RecorderStreamMerger.RemoveStreamAsync(memberpresenting.Value.Item2);
+                                        return;
                               }
-                              if (peerstream.Value.Item2 is not null)
+                              KeyValuePair<string, Tuple<IJSObjectReference?, IJSObjectReference?>>? memberpresenting = ParticipantStreams.Where(x => x.Key == MemberPresenting).FirstOrDefault();
+                              if (memberpresenting is not null)
                               {
-                                        await RecorderStreamMerger.AddStreamAsync(peerstream.Value.Item2);
+                                        if (memberpresenting.Value.Value.Item2 is not null)
+                                        {
+                                                  await RecorderStreamMerger.RemoveStreamAsync(memberpresenting.Value.Value.Item2);
+                                        }
+                              }
+                              if (peerstream.Value.Value.Item2 is not null)
+                              {
+                                        await RecorderStreamMerger.AddStreamAsync(peerstream.Value.Value.Item2);
                                         MemberPresenting = peerid;
                                         RequestingMemberStream = false;
                                         RequestedMemebrStreamId = string.Empty;
