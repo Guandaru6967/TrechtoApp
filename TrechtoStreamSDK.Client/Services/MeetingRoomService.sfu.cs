@@ -38,6 +38,10 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule.InvokeVoidAsync("ProduceAudioTrack", track);
                     }
+                    public async Task CloseDevice() 
+                    {
+                              await JSModule.InvokeVoidAsync("CloseDevice");
+                    }
                     public async Task CloseAllTransports() 
                     {
                                await JSModule.InvokeVoidAsync("CloseAllTransports");
@@ -204,7 +208,12 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               return await JSModule!.InvokeAsync<bool>("HasVideoProducer");
                     }
-                   public async Task<IJSObjectReference> GetScreenShareMediaAsync() 
+                    
+                               public async Task<bool> HasAudioProducer()
+                    {
+                              return await JSModule!.InvokeAsync<bool>("HasAudioProducer");
+                    }
+                    public async Task<IJSObjectReference> GetScreenShareMediaAsync() 
                     {
                               return await JSModule.InvokeAsync<IJSObjectReference>("StartScreenShare");
                     }

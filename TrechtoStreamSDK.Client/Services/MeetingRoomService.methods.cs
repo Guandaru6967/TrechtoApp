@@ -31,6 +31,10 @@ namespace TrechtoStreamSDK.Client.Services
                                         });
                               }
                     }
+                    public async Task InvokeRestoreMeetingSession() 
+                    {
+                              await connection.InvokeAsync("RestoreUserMeetingSession",new SessionRestoreRequest { MeetingId=MeetingVM!.Meeting.Id,ParticipantId=MeetingVM!.MeetingParticipant.Id});
+                    }
                     public async Task InvokeCreateRecvTransport()
                     {
                               if (connection!.State == HubConnectionState.Connected)

@@ -89,14 +89,16 @@ namespace TrechtoStreamSDK.Client.Services
                               }
                               if (recordingSocket.State == WebSocketState.None || recordingSocket.State == WebSocketState.Closed || recordingSocket.State == WebSocketState.Aborted)
                               {
+                                        recordingSocket = new ClientWebSocket();
                                         var websocketurl = BaseUrl.Contains("https") ? BaseUrl.Replace("http", "ws") : BaseUrl.Replace("http", "ws");
                                         Console.WriteLine($"Websocket Url  : {websocketurl}");
                                         try
                                         {
                                                   await recordingSocket.ConnectAsync(new Uri($"{websocketurl}ws?userId={UserId}&recordingId={recordSession.RecordingId}"), CancellationToken.None);//streamsdk-f2geddb7ghh4fabh.canadaeast-01.azurewebsites.net
                                         }
-                                        catch
+                                        catch (Exception e)
                                         {
+                                                  Console.WriteLine($"Error connecting websocket {e.Message}");
                                         }
                                         Console.WriteLine($"Connected to websocket {recordingSocket.State}");
                               }

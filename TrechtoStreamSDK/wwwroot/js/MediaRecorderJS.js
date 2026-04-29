@@ -88,9 +88,11 @@ export function stop(id) {
 export function pause(id) {
  const r = recorders.get(id);
  if (!r) return;
-
+ console.log("recorder", r.recorder.state);
  if (r.recorder.state === "recording") {
+  console.log("pausing recorder");
   r.recorder.pause();
+  console.log("recorder", r.recorder.state);
  }
 }
 

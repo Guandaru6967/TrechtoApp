@@ -180,6 +180,9 @@ export function SwapVideoProducerTrack(track) {
 export function HasVideoProducer() {
  return Producers.has("video");
 }
+export function HasAudioProducer() {
+ return Producers.has("audio");
+}
 
 export function ToggleAudioTracks(stream, action) {
  if (stream) {
@@ -365,7 +368,9 @@ export function AttachAudioTrack(track) {
 }
 
 export function CloseTrack(track) {
- track.stop();
+ if (track) {
+  track.stop();
+ }
 }
 
 export function AttachUserStream(stream, participantid) {
@@ -424,9 +429,10 @@ export function StopConsumerObject(consumer, videoElement, audioElement) {
 export async function StopProducerObject(producer) {
  if (!producer) return;
  const track = producer.track;
+ 
  producer.close();
  //if (track) track.stop();
- await PageReference?.invokeMethodAsync("NotifyServerProducerStopped", producer.id);
+// await MeetingRoomService?.invokeMethodAsync("NotifyServerProducerStopped", producer.id);
 }
 
 export function LoadMeetingRoom(meetingRoomInstance) { MeetingRoom = meetingRoomInstance; }
@@ -439,6 +445,7 @@ export async function CreateDevice() {
  Device = new mediasoupClient.Device();   // uses the global variable
  console.log("Device : ", Device);
 }
+
 
 export function CloseAllTransports()
 {
@@ -726,6 +733,12 @@ export async function ProduceAudioTrack(track) {
  else {
 
   Producers.get("audio").set(producer.id, producer);
+  for (var [id,pr] of Producers.get("audio").entries())
+  {
+   console.log("audio producer :", pr,"track to be swapped:",track);
+   pr.replaceTrack(track);
+	  
+  }
  }
  console.log("returning audio producer id");
 

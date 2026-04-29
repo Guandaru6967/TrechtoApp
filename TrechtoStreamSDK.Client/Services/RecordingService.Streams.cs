@@ -186,6 +186,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         await  RecorderStreamMerger.AddStreamAsync(audiostream);
                               }
                     }
+                    
                     private async Task ClearStreams()
                     {
                               foreach (var userid in ParticipantStreams.Select(x => x.Key).ToList())
@@ -235,6 +236,7 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public bool RequestingMemberStream { get; set; } = false;
                     public string RequestedMemebrStreamId { get; set; } = string.Empty;
+
                     public async Task PresentPeerStream(string peerid)
                     {
             
@@ -245,12 +247,20 @@ namespace TrechtoStreamSDK.Client.Services
                               RequestingMemberStream = true;
                               RequestedMemebrStreamId = peerid;
                               if (RecorderStreamMerger is null) { return; }
+                              //JsonSerializer.Serialize($"ParticipantStreams : {JsonSerializer.Serialize(ParticipantStreams)}");
                               KeyValuePair<string,Tuple<IJSObjectReference?, IJSObjectReference?>>? peerstream = ParticipantStreams.Where(x => x.Key == peerid).FirstOrDefault();
-                              if(peerstream is null) 
+                      
+                              if(peerstream is null  || peerstream.HasValue ==false) 
                               {
                                         return;
                               }
                               KeyValuePair<string, Tuple<IJSObjectReference?, IJSObjectReference?>>? memberpresenting = ParticipantStreams.Where(x => x.Key == MemberPresenting).FirstOrDefault();
+                             // Console.WriteLine(JsonSerializer.Serialize(peerstream));
+                              if(ParticipantStreams.Where(x => x.Key == peerid).Any() == false) 
+                              {
+                                        
+                                        return;
+                              }
                               if (memberpresenting is not null)
                               {
                                         if (memberpresenting.Value.Value.Item2 is not null)

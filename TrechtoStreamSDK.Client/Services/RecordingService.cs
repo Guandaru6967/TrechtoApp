@@ -2,6 +2,7 @@
 using StreamingSDK.Application;
 using StreamingSDK.Application.RequestSchema;
 using StreamingSDK.Application.ResponseSchema;
+using StreamingSDK.Application.Service;
 using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -33,26 +34,50 @@ public partial class RecordingService :  IAsyncDisposable
                     MeetService.OnMemberLeft  -= MeetServiceOnMemberLeft;
                     MeetService.OnMemberJoined  -= MeetServiceOnMemberJoined;
                     MeetService.OnDisconnected  -= MeetingServiceOnDisconnected;
+                    MeetService.OnReconnecting -= MeetingServiceOnReconnecting;
+                    MeetService.OnReconnected += MeetServiceOnReconnected;
           }
           
           public void SetupMeetSessionHandlers() 
           {
                     MeetService.OnMemberTrackReady += MeetServiceOnMemberTrackReady;
+                  //  MeetService.OnMemberPresenting += MeetServiceOnMemberPresenting;
                     MeetService.OnMemberLeft += MeetServiceOnMemberLeft;
                     MeetService.OnMemberJoined += MeetServiceOnMemberJoined;
                     MeetService.OnDisconnected += MeetingServiceOnDisconnected;
                     MeetService.OnReconnected += MeetServiceOnReconnected;
+                    MeetService.OnReconnecting += MeetingServiceOnReconnecting;
+          }
+
+          private async void MeetServiceOnMemberPresenting(object? sender, ParticipantPresentingArgs e)
+          {
+                    if (MemberPresenting != e.ParticipantId)
+                    {
+                              await PresentPeerStream(e.ParticipantId);
+                              MemberPresenting = e.ParticipantId;
+                    }
+                 
           }
 
           private async void MeetServiceOnReconnected(object? sender, EventArgs e)
           {
-                    if (BlazorJS is null || IsCurrentlyRecording == false)
+                    Console.WriteLine();
+                    if (BlazorJS is null || IS_STREAM_STARTED  == false)
                     {
                               return;
                     }
                     await SetConnected();
           }
-
+          private async void MeetingServiceOnReconnecting(object? sender, EventArgs e)
+          {
+                    Console.WriteLine($"IS_STREAM_STARTED when @(MeetingServiceOnReconnecting) {IS_STREAM_STARTED}");
+                    if (BlazorJS is null || IS_STREAM_STARTED == false)
+                    {
+                              return;
+                    }
+                    recordingSocket = new ClientWebSocket();
+                    await SetDisconnected();
+          }
           private async void MeetingServiceOnDisconnected(object? sender, EventArgs e)
           {
                     if (BlazorJS is null || IsCurrentlyRecording == false)
@@ -78,23 +103,27 @@ public partial class RecordingService :  IAsyncDisposable
 
           private async void MeetServiceOnMemberTrackReady(object? sender, ParticipantTrackReadyArgs e)
           {
-                    Console.WriteLine($"BlazorJS {BlazorJS is null} at recording");
-                    if (BlazorJS is null || ViewModel.MeetingSettings.CloudRecordOnJoin==false && IsCurrentlyRecording==false) 
+                   // Console.WriteLine($"BlazorJS {BlazorJS is null} at recording");
+                    if (BlazorJS is null || IS_STREAM_STARTED==false) 
                     {
+                              Console.WriteLine("Not recording");
                               return;
                     }
                     if (e.Kind == "audio")
                     {
+                              Console.WriteLine($"[REC] Setting audio track for participant {e.ParticipantId}");
                               await SetMemberAudioTrack(e.ParticipantId, e.Track);
                     }
                     else if (e.Kind == "video")
                     {
                               if (e.ParticipantId == ViewModel.MeetingParticipant.Id)
                               {
+                                        Console.WriteLine($"[REC] Setting video track for participant {e.ParticipantId}");
                                         await SetMemberVideoTrack(e.ParticipantId, e.Track);
                               }
                               else if (MemberPresenting != string.Empty)
                               {
+                                        Console.WriteLine($"[REC] Setting video track for participant {e.ParticipantId}");
                                         await SetMemberVideoTrack(e.ParticipantId, e.Track);
                               }
                     }
@@ -102,6 +131,7 @@ public partial class RecordingService :  IAsyncDisposable
                     {
                               if (e.ParticipantId == RequestedMemebrStreamId)
                               {
+                                        Console.WriteLine($"Presenting peer video {e.ParticipantId}");
                                         await PresentPeerStream(e.ParticipantId);
                               }
                     }
@@ -264,6 +294,8 @@ public partial class RecordingService :  IAsyncDisposable
                                         await MediaRecorderService.PauseAsync();
                               }
                     }
+                    state = await MediaRecorderService.GetStateAsync();
+                    Console.WriteLine($"Recording State {state} {state == "recording"}.");
                     /*
                     return;
                     if (socketTimer is not null)
@@ -280,15 +312,22 @@ public partial class RecordingService :  IAsyncDisposable
           {
                     //BufferManager.ClearAll();
                     var state = await MediaRecorderService.GetStateAsync();
-                    Console.WriteLine($"Connected recording session since meeting reconnected {state}  {state == "paused"}.");
+                    //Console.WriteLine($"Connected recording session since meeting reconnected {state}  {state == "paused"}.");
                     if (state == "paused")
                     {
                               await MediaRecorderService.ResumeAsync();
                     }
+                    await ConnectWebSocket();
+                    //await StartRecordingToSocket();
                     IsMeetingDisconnected = false;
                     RecordingTimeinSeconds = 0;
                     RecordDataTimeInterval = 0;
-
+                   /* var videoTrack = MeetService.ScreenVideoTrack is not null ? MeetService.ScreenVideoTrack : MeetService.CameraVideoTrack;
+                    var audioTrack = MeetService.MicAudioTrack;
+                    if (videoTrack is not null || audioTrack is not null)
+                    {
+                              await AddUserStreams(ViewModel.MeetingParticipant.Id, audioTrack, videoTrack);
+                    }*/
 
 
           }
@@ -514,10 +553,10 @@ public partial class RecordingService :  IAsyncDisposable
                     {
                               if (IsMeetingDisconnected)
                               {
-                                        Console.WriteLine("Stoppping timer since meeting on disconnect.");
-                                        socketTimer.Stop();
+                                        //Console.WriteLine("Stoppping timer since meeting on disconnect.");
+                                        //socketTimer.Stop();
                               }
-                              if (IS_ONREC_TRIGGERED == false)
+                           /*   if (IS_ONREC_TRIGGERED == false)
                               {
                                         if (await IS_RECORDING())
                                         {
@@ -525,7 +564,7 @@ public partial class RecordingService :  IAsyncDisposable
                                                   OnRecording.Invoke(this, new EventArgs { });
                                                   IS_ONREC_TRIGGERED = true;
                                         }
-                              }
+                              }*/
                               await Task.Run(async () =>
                               {
                                         if (IS_RECORDING_COMEPLETE == false && IsMeetingDisconnected == false)
@@ -534,7 +573,7 @@ public partial class RecordingService :  IAsyncDisposable
 
                                                   if (data.Length > 0)
                                                   {
-                                                            Console.WriteLine("[REC] Sending recording data to server..");
+                                                            Console.WriteLine($"[REC] Sending recording data to server {data.Length} ..");
                                                             await UploadStreamSession(meetingid, data);
                                                   }
                                         }
@@ -566,7 +605,7 @@ public partial class RecordingService :  IAsyncDisposable
                                         else
                                         {
                                                   recordSocketConnectionAttempt++;
-                                                  if (recordSocketConnectionAttempt < 5)
+                                                  if (recordSocketConnectionAttempt < 20)
                                                   {
                                                             Console.WriteLine("[REC] Attemting to reconnect recording socket......");
                                                             await ConnectWebSocket();
@@ -592,15 +631,10 @@ public partial class RecordingService :  IAsyncDisposable
                               });
                     };
                     socketTimer.Start();
-                    
                     RecordStartTime = DateTimeOffset.UtcNow;
-
                     //await StartRecorder();
-                    
                     await StartRecordingToSocket();
                     await StartStreamSession();
-
-
           }
 
           
@@ -723,6 +757,7 @@ public partial class RecordingService :  IAsyncDisposable
 
           async ValueTask IAsyncDisposable.DisposeAsync()
           {
+                    DismissMeetSessionHandlers();
                     if (MediaRecorderService is not null)
                     {
 
@@ -737,7 +772,9 @@ public partial class RecordingService :  IAsyncDisposable
                               await stream.Value.Item1.DisposeAsync();
                               await stream.Value.Item2.DisposeAsync();
                     }
+                   
                     ParticipantStreams.Clear();
+    
           }
 }
 

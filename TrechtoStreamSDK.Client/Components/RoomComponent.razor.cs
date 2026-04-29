@@ -3,6 +3,7 @@ using Microsoft.JSInterop;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
 using StreamingSDK.Domain.Entities;
 using System.Buffers.Text;
+
 using System.Threading.Tasks;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Client.Services.EventArguments;
@@ -48,6 +49,7 @@ namespace TrechtoStreamSDK.Client.Components
 
                     public async Task ToggleAudio()
                     {
+                              
                               //await 
                               if (ViewModel.MeetingParticipant.Mic) 
                               {
@@ -59,7 +61,21 @@ namespace TrechtoStreamSDK.Client.Components
                               }
                               ViewModel.MeetingParticipant.Mic =!ViewModel.MeetingParticipant.Mic;
                               var participant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == ViewModel.MeetingParticipant.Id);
-
+                              if(MeetingService.MicAudioTrack is null && MeetingService.CameraStream is null) 
+                              {
+                                        await MeetingService.OpenMic();
+                                        if(await MeetingService.HasAudioProducer())
+                                        {
+                                                  if (MeetingService.MicAudioTrack is not null)
+                                                  {
+                                                            await MeetingService.ProduceAudioTrack(MeetingService.MicAudioTrack);
+                                                  }
+                                        }
+                                        else 
+                                        {
+                                                  await MeetingService.ProduceAudioTrack(MeetingService.MicAudioTrack);
+                                        }
+                              }
                               if (participant is not null)
                               {
                                         participant.IsAudioEnabled = ViewModel.MeetingParticipant.Mic;
@@ -130,7 +146,7 @@ namespace TrechtoStreamSDK.Client.Components
                     public async Task StopCloudRecording() 
                     {
                               await RecordService.StopCloudRecording();
-                              
+                             
                     }
 
                     public async Task ToggleRecordingModal() 
@@ -262,10 +278,10 @@ namespace TrechtoStreamSDK.Client.Components
                               StateHasChanged();
                     }
 
-                    private void MeetingServiceOnReconnected(object? sender, EventArgs e)
+                    private async void MeetingServiceOnReconnected(object? sender, EventArgs e)
                     {
                              MeetingConnectionState=ConnectionState.Connected;
-                              StateHasChanged();
+                              await InvokeAsync(StateHasChanged);
                     }
 
                     private async void MeetingServiceOnDisconnect(object sender, EventArgs e)
@@ -296,11 +312,11 @@ namespace TrechtoStreamSDK.Client.Components
                                         participant!.Screen = true;
                                         await ToggleView(participantid);
                                         MemberPresenting = participantid;
-                                        try
+                                     /*   try
                                         {
                                                   await RecordService!.PresentPeerStream(participantid);
                                         }
-                                        catch { }
+                                        catch { }*/
                                         return;
                               }
                               if (participantid != SelectedParticipant!.ParticipantId)
@@ -346,6 +362,7 @@ namespace TrechtoStreamSDK.Client.Components
                                                   await MeetingService.InvokeToggleMemberStream();
                                         }*/
                                         ViewModel.MeetingParticipant.Screen = true;
+                                        ViewModel.MeetingParticipant.Camera = false;
                                         await MeetingService.SwapTracks("screen");
                                         await MeetingService.ResumeVideoProducers();
 
@@ -361,7 +378,12 @@ namespace TrechtoStreamSDK.Client.Components
 
                                       if(MeetingService.CameraVideoTrack is not null) 
                                             {
-                                                     // await MeetingService.SwapTracks("camera");
+                                                  if (ViewModel.MeetingParticipant.Camera) 
+                                                  {
+                                                       //     await MeetingService.SwapTracks("camera");
+
+                                                  }
+                                                     //
                                             }
                               }
                     }
@@ -405,6 +427,12 @@ namespace TrechtoStreamSDK.Client.Components
 
                     private void OnMemberLeft(object? sender, EventArgs e)
                     {
+                              if (ViewModel.JoinedParticipants.Where(x => x.Id == MemberPresenting).Any() == false && IsGridMode==false) 
+                              {
+
+                                        SelectedParticipant = ViewModel.Participants.FirstOrDefault();
+                                        
+                              }
                               StateHasChanged();
                     }
 
@@ -767,7 +795,7 @@ namespace TrechtoStreamSDK.Client.Components
                               
                               if (firstRender)
                               {
-                                        Console.WriteLine();
+                                        Console.WriteLine($"Checking if should start cloud recording on join... {ViewModel.MeetingSettings.CloudRecordOnJoin} ");
                                         if (ViewModel.MeetingSettings.CloudRecordOnJoin)
                                         {
                                                   if (ViewModel.MeetingParticipant.Id == ViewModel.Meeting.HostId)

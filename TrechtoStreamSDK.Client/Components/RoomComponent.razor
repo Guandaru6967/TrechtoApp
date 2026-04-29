@@ -142,8 +142,26 @@
                          }
                               else
                               {
-                                        var participant = ViewModel.JoinedParticipants.Where(x => x.Id == SelectedParticipant.ParticipantId).FirstOrDefault();
-                                        var IsUser = SelectedParticipant.ParticipantId == ViewModel.MeetingParticipant.Id;
+                                        if(SelectedParticipant is null )
+                                        {
+                                                  SelectedParticipant = ViewModel.Participants.FirstOrDefault();
+                                               
+                                        }
+                                        else if(ViewModel.JoinedParticipants.Any(x => x.Id == SelectedParticipant!.ParticipantId)==false)
+                                        {
+                                                  SelectedParticipant = ViewModel.Participants.FirstOrDefault();
+                                        }
+                                        if(SelectedParticipant is null && ViewModel.Participants.Count==0)
+                                        {
+                                                  SelectedParticipant = new ParticipantModel { ParticipantId = ViewModel.MeetingParticipant.Id, IsAudioEnabled = false, IsVideoEnabled = false };
+                                                  //IsGridMode = true;
+                                                  //StateHasChanged();
+                                        }
+                                        Console.WriteLine(JsonSerializer.Serialize(SelectedParticipant));
+                                        Console.WriteLine(JsonSerializer.Serialize(ViewModel));
+                                        Console.WriteLine(JsonSerializer.Serialize(ViewModel.JoinedParticipants));
+                                        var participant = ViewModel.JoinedParticipants!.Where(x => x.Id == SelectedParticipant!.ParticipantId).FirstOrDefault();
+                                        var IsUser = SelectedParticipant!.ParticipantId == ViewModel.MeetingParticipant.Id;
                                         var userClassName = (IsUser ? "user-video" : participant?.UserId);
                                         var nameTag = IsUser ? "YOU" : participant?.UserName;
 

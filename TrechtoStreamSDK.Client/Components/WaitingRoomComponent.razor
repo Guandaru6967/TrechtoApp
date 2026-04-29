@@ -209,18 +209,15 @@
           MeetingViewModel ViewModel{ get; set; }
           [Inject]
           MeetingRoomService MeetSession{ get; set; }
-
-
           [Parameter]
           public EventCallback JoinMeetingFunction{ get; set; }
           [Inject]
           NavigationManager NavManager{ get; set; }
           public async Task  JoinMeeting()
           {
-                    await JoinMeetingFunction.InvokeAsync();
+                    await JoinMeetingFunction!.InvokeAsync();
                     ViewModel.IsWaitingRoom = false;
           }
-
           public void ToggleAlert()
           {
 
@@ -248,7 +245,6 @@
                     MeetSession.LoadJS(JS);
                     await MeetSession.InitJSAsync(await JS.InvokeAsync<IJSObjectReference>("import", "./Pages/MeetingSessionComponent.razor.js"));
                     await MeetSession.LoadServiceJSRef();
-
                     JSModule = await JS.InvokeAsync<IJSObjectReference>("import" ,"./Components/WaitingRoomComponent.razor.js");
 
           }

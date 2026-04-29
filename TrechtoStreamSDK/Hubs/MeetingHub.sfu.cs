@@ -28,7 +28,7 @@ namespace TrechtoStreamSDK.Hubs
                                         await Clients.GroupExcept(connection.MeetingId, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveParticipantLeft, new MemberLeftResponse { Reason = MeetingLeaveReason.DISCONNECT, ParticipantId=connection.ParticipantId  });
                                         await Clients.Group("server").SendAsync("CleanParticipant",new { ParticipantId = connection.ParticipantId, MeetingId = connection.MeetingId });
                                         ConnectionService.ConnectionCollection.Remove(connection);
-                                        RecordSessionComplete(connection.ParticipantId);
+                                     
                               }
                     }
 
@@ -384,6 +384,8 @@ namespace TrechtoStreamSDK.Hubs
                     public async Task ToggleMemberTrack(MemberStreamToggleRequest request)
                     {
                               var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId);
+                              participant.AudioEnabled = request.Audio;
+                              participant.VideoEnabled = request.Video;
                               await Clients.GroupExcept(request.MeetingId,new List<string> { }).SendAsync(ClientMethods.ReceiveMemberTrackToggle,new MemberStreamToggleResponse 
                               {
                                         Audio= request.Audio,
@@ -471,7 +473,7 @@ namespace TrechtoStreamSDK.Hubs
                     public async Task GetMeetingConference(GetMeetingRequest request) 
                     {
                               Console.WriteLine(request.UserId);
-                            
+                              RecordSessionComplete(request.UserId);
                               var user = await UserRepository.GetUserbyId(request.UserId);
                               var name =request.UserId.Length<4? Guid.NewGuid().ToString().Substring(0,4) : request.UserId.Substring(0, Math.Min(4, request.UserId.Length - 1));
                               request.UserName = request.UserName == string.Empty ? name : request.UserName;

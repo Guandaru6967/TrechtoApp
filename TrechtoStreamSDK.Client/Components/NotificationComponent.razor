@@ -66,23 +66,31 @@
 
           </div>
 }
+
 @code {
           [Parameter]
           public string MemberPrompt { get; set; } = string.Empty;
+
           [Parameter]
           public bool IsAlert { get; set; } = false;
+
           [Parameter]
           public string Title { get; set; } = string.Empty;
+
           [Parameter]
           public string Message { get; set; } = string.Empty;
+
           [Parameter]
           public Action ParentStateChange { get; set; }
 
           public bool IsVisible { get; set; } = false;
+
           [Inject]
           MeetingRoomService MeetingService { get; set; }
+
           [Inject]
           RecordingService RecordService { get; set; }
+
           public void Clear()
           {
                     IsAlert = false;
@@ -90,6 +98,7 @@
                     Message = string.Empty;
                     MemberPrompt = string.Empty;
           }
+
           protected override async Task OnInitializedAsync()
           {
                     await base.OnInitializedAsync();
@@ -131,7 +140,9 @@
                               Message = "has left the meeting.";
                     };
           }
+          
           System.Timers.Timer aTimer;
+          
           public void Show()
           {
                     IsVisible = true;
@@ -146,18 +157,17 @@
                     aTimer.AutoReset = false; // Run only once
                     aTimer.Enabled = true;
           }
+
           private void OnTimedEvent(Object source, ElapsedEventArgs e)
           {
                     Hide();
           }
+
           public void Hide()
           {
-
                     IsVisible = false;
                     Clear();
                     StateHasChanged();
-
-
           }
 
 }
