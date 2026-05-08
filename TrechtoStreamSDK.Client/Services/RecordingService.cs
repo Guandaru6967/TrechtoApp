@@ -455,7 +455,7 @@ public partial class RecordingService :  IAsyncDisposable
                               Console.WriteLine("Data available event from media recorder.");
                               await PushChunk(e);
                     };
-                    await MediaRecorderService.StartAsync(1500);
+                    await MediaRecorderService.StartAsync(2500);
                     Console.WriteLine(555);
                     IsInitialized = true;
           }

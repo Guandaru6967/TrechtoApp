@@ -1,4 +1,4 @@
-using Microsoft.JSInterop;
+/*using Microsoft.JSInterop;
 using StreamingSDK.Application;
 using StreamingSDK.Application.RequestSchema;
 using StreamingSDK.Application.ResponseSchema;
@@ -62,7 +62,7 @@ namespace TrechtoStreamSDK.Client.Services
 
         // The rest of the methods/properties are preserved in the project but commented out below
 
-        /*
+        *//*
         public async Task InitializeAsync(string baseUrl)
         {
             BaseUrl = baseUrl;
@@ -361,7 +361,7 @@ namespace TrechtoStreamSDK.Client.Services
         {
             await Module!.InvokeVoidAsync("clearSession");
         }
-        */
+        *//*
 
         public async ValueTask DisposeAsync()
         {
@@ -378,3 +378,4 @@ namespace TrechtoStreamSDK.Client.Services
         }
     }
 }
+*/

@@ -333,8 +333,11 @@ namespace TrechtoStreamSDK.Client.Components
                     {
                               if (e.ToggleAction)
                               {
-
-                                        await OnPresent(e.ParticipantId);
+                                        try
+                                        {
+                                                  await OnPresent(e.ParticipantId);
+                                        }
+                                        catch { }
                               }
                               else 
                               {

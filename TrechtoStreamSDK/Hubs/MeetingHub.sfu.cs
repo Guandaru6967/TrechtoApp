@@ -28,7 +28,17 @@ namespace TrechtoStreamSDK.Hubs
                                         await Clients.GroupExcept(connection.MeetingId, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveParticipantLeft, new MemberLeftResponse { Reason = MeetingLeaveReason.DISCONNECT, ParticipantId=connection.ParticipantId  });
                                         await Clients.Group("server").SendAsync("CleanParticipant",new { ParticipantId = connection.ParticipantId, MeetingId = connection.MeetingId });
                                         ConnectionService.ConnectionCollection.Remove(connection);
-                                     
+                                        if (ConnectionService.ConnectionCollection.Where(x => x.MeetingId == connection.MeetingId).Count() == 0)
+                                        {
+                                                  var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == connection.MeetingId);
+                                                  if (meetingSession is not null)
+                                                  {
+                                                            ConnectionService.MeetingSession.Remove(meetingSession);
+                                                            await Clients.Group("server").SendAsync("ClearMeeting", new { MeetingId = connection.MeetingId });
+
+                                                  }
+                                        }
+
                               }
                     }
 
@@ -206,7 +216,7 @@ namespace TrechtoStreamSDK.Hubs
                     public async Task SetClientProducerAvailable(ParticipantProducerResultRequest request)
                     {
                               Console.WriteLine($"Producer available : {JsonSerializer.Serialize(request)}");
-                              var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId);//, meetingid: request.MeetingId,true);
+                              var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);//, meetingid: request.MeetingId,true);
                               if (request.IsAudio)
                               {
                                         if (participant?.ProducerTracks.AudioProducerId == string.Empty)
@@ -238,7 +248,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task SetClientConsumerParams(ParticipantConsumerResultRequest request)
                     {
-                              var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId);
+                              var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);
                               Console.WriteLine($"Client consumer params return : {JsonSerializer.Serialize(request)}  {JsonSerializer.Serialize(participant)}");
                               if (participant is not null)
                               {
@@ -266,7 +276,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task GetParticipantProducers(MembersStreamProducersRequest request) 
                     {
-                              var participants = ConnectionService.ConnectionCollection.Where(x => x.ProducerTracks.IsProducing).ToList();
+                              var participants = ConnectionService.ConnectionCollection.Where(x => x.ProducerTracks.IsProducing && x.MeetingId==request.MeetingId).ToList();
                               await  Clients.Caller.SendAsync(ClientMethods.ReceiveMeetingProducers, new MembersStreamProducersResponse 
                             {
                                       ParticipantProducers=participants.Select(x=>new ParticipantProducerResponse 
@@ -275,6 +285,7 @@ namespace TrechtoStreamSDK.Hubs
                                                 AudioProduceId=x.ProducerTracks.AudioProducerId,
                                                 SecondaryAudioProduceId = x.ProducerTracks.SecondaryAudioProducerId,
                                                 VideoProduceId = x.ProducerTracks.VideoProducerId,
+                                                
                                       }).ToList()
                             });
                     }
@@ -384,14 +395,17 @@ namespace TrechtoStreamSDK.Hubs
                     public async Task ToggleMemberTrack(MemberStreamToggleRequest request)
                     {
                               var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId);
-                              participant.AudioEnabled = request.Audio;
-                              participant.VideoEnabled = request.Video;
-                              await Clients.GroupExcept(request.MeetingId,new List<string> { }).SendAsync(ClientMethods.ReceiveMemberTrackToggle,new MemberStreamToggleResponse 
+                              if (participant is not null)
                               {
-                                        Audio= request.Audio,
-                                        Video=request.Video,
-                                        ParticipantId=request.ParticipantId
-                              });
+                                        participant.AudioEnabled = request.Audio;
+                                        participant.VideoEnabled = request.Video;
+                                        await Clients.GroupExcept(request.MeetingId, new List<string> { }).SendAsync(ClientMethods.ReceiveMemberTrackToggle, new MemberStreamToggleResponse
+                                        {
+                                                  Audio = request.Audio,
+                                                  Video = request.Video,
+                                                  ParticipantId = request.ParticipantId
+                                        });
+                              }
 
                     }
 
@@ -626,6 +640,16 @@ namespace TrechtoStreamSDK.Hubs
                               ConnectionService.ConnectionCollection.Remove(participantSession);
                               
                               RecordSessionComplete(participantSession.UserId);
+                              if (ConnectionService.ConnectionCollection.Where(x => x.MeetingId == request.MeetingId).Count()==0) 
+                              {
+                                        var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == request.MeetingId);
+                                        if (meetingSession is not null)
+                                        {
+                                                  ConnectionService.MeetingSession.Remove(meetingSession);
+                                                  await Clients.Group("server").SendAsync("ClearMeeting", new  { MeetingId = request.MeetingId});
+
+                                        }
+                              }
                     }
           }
           

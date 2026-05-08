@@ -81,8 +81,14 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task SetVideoState(bool state) 
                     {
                               MeetingVM.MeetingParticipant.Camera = state;
+                              await InvokeToggleMemberStream();
                               Console.WriteLine($"Meeting Camera state {state}");
                               
+                    }
+                    [JSInvokable]
+                    public async Task SetFailedScreenShareState() 
+                    {
+                              await InvokeMemberPresenting(false);
                     }
                     [JSInvokable]
                     public async Task SetAudioState(bool state)

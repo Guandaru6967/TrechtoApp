@@ -4,7 +4,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 
-namespace TrechtoStreamSDK.Client.Services
+/*namespace TrechtoStreamSDK.Client.Services
 {
           public partial class RecordingService
           {
@@ -64,3 +64,4 @@ namespace TrechtoStreamSDK.Client.Services
                     }
           }
 }
+*/

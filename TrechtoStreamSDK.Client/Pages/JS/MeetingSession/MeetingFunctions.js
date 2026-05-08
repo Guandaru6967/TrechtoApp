@@ -169,6 +169,7 @@ export async function StartScreenShare() {
  }
  catch (err) {
   await MeetingRoomService.invokeMethodAsync("OnDeviceError", parseMediaError(err), "screen");
+  await MeetingRoomService.invokeMethodAsync("SetFailedScreenShareState");
  }
 
 }
@@ -663,7 +664,7 @@ export async function ProduceVideo(stream) {
 }
 
 export async function ProduceVideoTrack(track) {
- if (!SendTransport) throw new Error("SendTransport not created");
+ if (!SendTransport) return await MeetingRoomService.invokeMethodAsync("");
  console.log(track);
 
  console.log(11);
