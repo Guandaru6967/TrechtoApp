@@ -4,12 +4,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup>
+  <!--ItemGroup>
     <Content Include="Pages\MeetingSessionComponent.razor.js">
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-  </ItemGroup>
+  </ItemGroup-->
 
   <!--ItemGroup>
     <BlazorWebAssemblyLazyLoad Include="System.Private.Xml.wasm" />

@@ -1,0 +1,36 @@
+﻿@using TrechtoStreamSDK.Client.ViewModels
+
+<div class="flex flex-col min-h-screen">
+
+          <div class="text-ThemeColorA text-center mt-8 text-4xl poppins-light">
+                    @(ViewModel.IsHostWaiting?"Waiting for host to join the meeting.":Message)
+          </div>
+
+          <dotlottie-player class="w-96 h-84 mx-auto"
+                            src="@(NavManager.BaseUri + "assets/animations/loading.json")"
+                            autoplay
+                            speed="2"
+                            loop>
+          </dotlottie-player>
+
+          <div class="mt-auto text-center">
+                    <div class="text-lg mt-2 text-ThemeColorA poppins-light">
+                              Trechto
+                    </div>
+
+                    <div class="text-sm mt-2 poppins-light text-ThemeColorB">
+                              Online Meetings Simplified.
+                    </div>
+          </div>
+
+</div>
+@code {
+
+          [Parameter]
+          public string Message { get; set; } = "Joining Meeting";
+          [Inject]
+          NavigationManager NavManager{ get; set; }
+          [Inject]
+          MeetingViewModel ViewModel{ get; set; }
+
+}

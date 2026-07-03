@@ -110,10 +110,10 @@ namespace TrechtoStreamSDK.Client.Pages
                                         AppLog.Log();
                                         //Remove for exported component and Ensure its there for Azure hosted
 
-/*#if RELEASE
+#if RELEASE
                                         ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
 
-#endif*/
+#endif
 
 #if DEBUG
                                         ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;

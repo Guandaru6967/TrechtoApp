@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="Pages\MeetingSessionComponent.razor.js">
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!--ItemGroup>
+    <BlazorWebAssemblyLazyLoad Include="System.Private.Xml.wasm" />
+
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Gotrue.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Postgrest.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Realtime.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Storage.wasm" />
+
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.IdentityModel.Tokens.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.IdentityModel.JsonWebTokens.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.IdentityModel.Tokens.Jwt.wasm" />
+
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CSharp.wasm" />
+  </ItemGroup-->
+
+  <ItemGroup>
+    <PackageReference Include="Blazor.LocalStorage.WebAssembly" Version="9.0.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.CustomElements" Version="10.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.4" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.16.0" />
+    <PackageReference Include="Sentry.AspNetCore.Blazor.WebAssembly" Version="6.2.0" />
+    <PackageReference Include="System.Text.Json" Version="10.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\StreamSDK\StreamingSDK.Application\StreamingSDK.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="package.json" CopyToPublishDirectory="Never" />
+    <None Update="package-lock.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+</Project>

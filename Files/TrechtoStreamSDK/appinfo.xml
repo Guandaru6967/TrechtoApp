@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<TestMeeting>
+{
+  "IsHostFirstProtocol": true,
+  "MeetingPassCode": "",
+  "HostId": "501",
+  "HostUserName": "AdminTester",
+  "Title": "Meeting test for recording ",
+  "Description": "Meeting test",
+  "MeetingSettings": {
+    "AudioEnabled": true,
+    "ScreenEnabled": true,
+    "HandRaisingEnabled": true,
+    "VideoEnabled": true,
+    "RecordEnabled": true,
+    "JoiningCriteria": 0,
+    "MeetingChatMode": 0
+  },
+  "EndTime": "2026-06-08T15:30:00Z",
+  "StartTime": "2026-06-08T14:30:00Z",
+  "Duration": 120,
+  "MeetingChatMode": 0
+}
+</TestMeeting>
