@@ -14,7 +14,7 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
           o.Debug = true;
 });*/
 builder.Services.AddSingleton<MeetingRoomService>();
-builder.Services.AddSingleton<RecordingService>();
+builder.Services.AddSingleton<MeetingRecordingSessionService>();
 builder.Services.AddSingleton<MeetingViewModel>();
 //builder.Services.AddSingleton<IMeetingSession, MeetingSession>();
 //var authService = new AuthService();

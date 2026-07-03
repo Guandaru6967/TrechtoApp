@@ -22,7 +22,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         do
                                         {
                                                   result = await recordingSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-                                                  // Console.WriteLine($"Receive from socket {result.Count} {result.MessageType} {result.EndOfMessage}");
+                                                  // AppLog.Log($"Receive from socket {result.Count} {result.MessageType} {result.EndOfMessage}");
                                                   ms.Write(buffer, 0, result.Count);
                                         }
                                         while (result.EndOfMessage == false);
@@ -30,7 +30,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         {
                                                   if (IS_RECORDING_COMEPLETE == false)
                                                   {
-                                                            Console.WriteLine($" Reconnecting  websocket since recording not comeplete , IsMeetingDisconnected: {IsMeetingDisconnected}");
+                                                            AppLog.Log($" Reconnecting  websocket since recording not comeplete , IsMeetingDisconnected: {IsMeetingDisconnected}");
 
                                                             //await recordingSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
                                                             if (IsMeetingDisconnected == false)
@@ -41,7 +41,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                             {
                                                                       if (socketTimer is not null)
                                                                       {
-                                                                                Console.WriteLine("Socket timer is not null");
+                                                                                AppLog.Log("Socket timer is not null");
                                                                                 socketTimer.Stop();
                                                                                 socketTimer.Dispose();
                                                                       }
@@ -49,7 +49,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                   }
                                                   else
                                                   {
-                                                            Console.WriteLine($"Stopping timer since record comeplete {HAS_COMPLETED}");
+                                                            AppLog.Log($"Stopping timer since record comeplete {HAS_COMPLETED}");
                                                             //  await recordingSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
                                                             if (HAS_COMPLETED)
                                                             {
@@ -67,7 +67,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                                       }
                                                             }
                                                   }
-                                                  // Console.WriteLine("Stopping websocket  since recevied close message !");
+                                                  // AppLog.Log("Stopping websocket  since recevied close message !");
                                                   // socketTimer?.Stop();
                                                   return null;
 
@@ -91,16 +91,16 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         recordingSocket = new ClientWebSocket();
                                         var websocketurl = BaseUrl.Contains("https") ? BaseUrl.Replace("http", "ws") : BaseUrl.Replace("http", "ws");
-                                        Console.WriteLine($"Websocket Url  : {websocketurl}");
+                                        AppLog.Log($"Websocket Url  : {websocketurl}");
                                         try
                                         {
                                                   await recordingSocket.ConnectAsync(new Uri($"{websocketurl}ws?userId={UserId}&recordingId={recordSession.RecordingId}"), CancellationToken.None);//streamsdk-f2geddb7ghh4fabh.canadaeast-01.azurewebsites.net
                                         }
                                         catch (Exception e)
                                         {
-                                                  Console.WriteLine($"Error connecting websocket {e.Message}");
+                                                  AppLog.Log($"Error connecting websocket {e.Message}");
                                         }
-                                        Console.WriteLine($"Connected to websocket {recordingSocket.State}");
+                                        AppLog.Log($"Connected to websocket {recordingSocket.State}");
                               }
 
                     }
@@ -108,12 +108,12 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task StartRecordingToSocket()
                     {
 
-                              Console.WriteLine($"Websocket state 1 : {recordingSocket.State}");
+                              AppLog.Log($"Websocket state 1 : {recordingSocket.State}");
                               await ConnectWebSocket();
                               // await MediaStreamRecorder.Play();
                               //var socketdata = JsonSerializer.Serialize(new RecordSessionPacket { Data = JsonSerializer.Serialize(recordSession), RecordingData = new byte[0], RecordingId = recordSession.RecordingId, UserId = UserId, Message = "StartRecording" });
                               //if(recordingSocket.State==WebSocketState.Open)
-                              Console.WriteLine($"Websocket state 2 : {recordingSocket.State} Userid:{UserId} MeetingId : {recordSession.MeetingId} ParticipantId : {ParticipantId}");
+                              AppLog.Log($"Websocket state 2 : {recordingSocket.State} Userid:{UserId} MeetingId : {recordSession.MeetingId} ParticipantId : {ParticipantId}");
                               // var message = new RecordSessionPacket{ Data=JsonSerializer.Serialize(new MeetingRecordingStartRequest() { MeetingId = recordSession.MeetingId, UserId = UserId,ParticipantId=ParticipantId }),Message= "StartRecording" };
                               /*
                                  if (RecordConnectionHasConnected == false)
@@ -129,11 +129,11 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task CompleteToSocket()
                     {
                               //     await DownloadWebM(RecordingId+"file", BufferManager.GetAllRemaining());
-                              var socketdata = JsonSerializer.Serialize(new { Data = Uploadurl, RecordingId = recordSession.RecordingId, UserId = UserId, Message = "CompleteRecording" });
+                              var socketdata = JsonSerializer.Serialize(new { Data = Uploadurl,MeetingId=ViewModel.Meeting.Id, RecordingId = recordSession.RecordingId, UserId = UserId, Message = "CompleteRecording" });
                               var trycount = 0;
 
                               IS_RECORDING_COMEPLETE = true;
-                              Console.WriteLine($"Websocket  state at comeplete : {recordingSocket.State}");
+                              AppLog.Log($"Websocket  state at comeplete : {recordingSocket.State}");
 
                               if (recordingSocket.State == WebSocketState.CloseReceived)
                               {
@@ -142,7 +142,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         await ConnectWebSocket();
 
                               }
-                              Console.WriteLine("Sending complete");
+                              AppLog.Log("Sending complete");
                               /* await recordingSocket.SendAsync(
                                          Encoding.UTF8.GetBytes(socketdata),
                                          WebSocketMessageType.Text,
@@ -159,7 +159,7 @@ namespace TrechtoStreamSDK.Client.Services
 
 
 
-                              Console.WriteLine("Executing complete  ....");
+                              AppLog.Log("Executing complete  ....");
                               //  await recordingSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
                               localStorage.Clear();
                     }
@@ -191,7 +191,7 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               recordSession.IsStarted = true;
                               await StartRecordingToSocket();
-                              var message = new RecordSessionPacket { Data = JsonSerializer.Serialize(new MeetingRecordingStartRequest() { MeetingId = recordSession.MeetingId, ParticipantId = ParticipantId, RecordingId = recordSession.RecordingId, UserId = UserId }), Message = "StartRecordingStream" };
+                              var message = new RecordSessionPacket { MeetingId = ViewModel.Meeting.Id, Data = JsonSerializer.Serialize(new MeetingRecordingStartRequest() { MeetingId = recordSession.MeetingId, ParticipantId = ParticipantId, RecordingId = recordSession.RecordingId, UserId = UserId }), Message = "StartRecordingStream" };
                               await recordingSocket.SendAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message)), WebSocketMessageType.Text, true, CancellationToken.None);
 
                     }
@@ -201,7 +201,7 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         return;
                               }
-                              var message = new RecordSessionPacket { Data = JsonSerializer.Serialize(new MeetingRecordingStartRequest() { MeetingId = recordSession.MeetingId, ParticipantId = ParticipantId, RecordingId = recordSession.RecordingId, UserId = UserId }), Message = "StartRecordingStream" };
+                              var message = new RecordSessionPacket { MeetingId = ViewModel.Meeting.Id, Data = JsonSerializer.Serialize(new MeetingRecordingStartRequest() { MeetingId = recordSession.MeetingId, ParticipantId = ParticipantId, RecordingId = recordSession.RecordingId, UserId = UserId }), Message = "StartRecordingStream" };
                               await recordingSocket.SendAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message)), WebSocketMessageType.Text, true, CancellationToken.None);
                               IS_STREAM_STARTED = true;
                     }
@@ -214,7 +214,7 @@ namespace TrechtoStreamSDK.Client.Services
 
                               var message = new RecordSessionPacket { Data = recordSession.MeetingId, RecordingId = recordSession.RecordingId, UserId = UserId, Message = "CompleteRecordingStream" };
                               await recordingSocket.SendAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message)), WebSocketMessageType.Text, true, CancellationToken.None);
-                              Console.WriteLine("[REC] SENT COMEPLETE STREAM.");
+                              AppLog.Log("[REC] SENT COMEPLETE STREAM.");
 
                               if (recordingSocket.State == WebSocketState.Open)
                               {

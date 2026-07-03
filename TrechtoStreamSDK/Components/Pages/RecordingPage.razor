@@ -1,0 +1,363 @@
+﻿@page "/recordings/{meetingid}"
+@using StreamingSDK.Domain.Entities
+@using StreamingSDK.Domain.IRepository
+@using StreamingSDK.Domain.Interfaces
+@using System.Text.Json
+@using System.Text
+@using TrechtoStreamSDK.Client.Services
+@using TrechtoStreamingSDK.Services.VideoStorage
+@rendermode @(new InteractiveServerRenderMode())
+<div class="min-h-screen w-full bg-background flex flex-col relative font-sans">
+          <!-- Header Section -->
+          <header class="border-b border-border bg-card px-6 py-4">
+                    <div class="max-w-7xl mx-auto flex items-center justify-between">
+                              <div class="flex items-center gap-3">
+                                        <div class="p-2 bg-ThemeColorA/10 rounded-lg">
+                                                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-video-icon lucide-video text-2xl text-ThemeColorB"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /><rect x="2" y="6" width="14" height="12" rx="2" /></svg>
+                                        </div>
+                                        <h1 class="text-xl font-heading font-bold text-foreground tracking-tight">@(Meeting is null?string.Empty:Meeting.Title) Recordings</h1>
+                              </div>
+                    </div>
+          </header>
+
+          <!-- Main Content Area -->
+          <main class="flex-1 p-6 max-w-7xl mx-auto w-full">
+                    <!-- Search and Filter Bar -->
+                    @*    <div class="mb-8 flex flex-col md:flex-row gap-4 items-center justify-between">
+                              <div class="relative w-full md:w-96">
+                                        <iconify-icon icon="lucide:search" class="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"></iconify-icon>
+                                        <input type="text" placeholder="Search recordings..." class="w-full pl-10 pr-4 py-2 bg-card border border-border rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all" />
+                              </div>
+                              <div class="flex items-center gap-2 text-sm text-muted-foreground">
+                                        <span>Sort by:</span>
+                                        <select class="bg-transparent font-medium text-foreground outline-none cursor-pointer">
+                                                  <option>Recent First</option>
+                                                  <option>Oldest First</option>
+                                                  <option>Name A-Z</option>
+                                        </select>
+                              </div>
+                    </div>
+ *@
+                    <!-- Grid View -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 font-poppins">
+                              <!-- Recording Card 1 -->
+                              @foreach (var recording in MeetingRecordings)
+                              {
+                                        <div onclick="@(()=>OpenRecordingModal(recording))" class="group bg-card border border-border rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer">
+                                                  <div class="relative aspect-video bg-muted overflow-hidden">
+                                                            <img src="@($"https://image.mux.com/{recording.PlaybackId}/thumbnail.jpg?time=5")" alt="Recording thumbnail" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                                            <div class="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
+                                                                      <div class="w-12 h-12 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white border border-white/30">
+                                                                                <iconify-icon icon="lucide:play" class="text-2xl fill-current"></iconify-icon>
+                                                                      </div>
+                                                            </div>
+                                                            <div class="absolute bottom-2 right-2 px-2 py-1 bg-black/60 backdrop-blur-sm rounded text-[10px] font-bold text-white uppercase tracking-wider">
+                                                                      12:45
+                                                            </div>
+                                                  </div>
+                                                  <div class="p-4">
+                                                            <h3 class="font-semibold text-foreground mb-1 line-clamp-1">@(MeetingRecordings.IndexOf(recording))</h3>
+                                                            <div class="flex items-center justify-between text-xs text-muted-foreground">
+                                                                      <span class="flex items-center gap-1">
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-calendar-icon lucide-calendar"><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></svg>
+                                                                                @recording.StartTime - @recording.EndTime
+                                                                      </span>
+                                                                      <span class="flex items-center gap-1">
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-dot-icon lucide-dot"><circle cx="12.1" cy="12.1" r="1" /></svg>
+                                                                                @recording.AssetId
+                                                                      </span>
+                                                            </div>
+                                                  </div>
+                                        </div>
+                              }
+
+                    </div>
+          </main>
+</div>
+@if (ShowRecording)
+{
+                  <!-- INFO MODAL (Hidden by default) -->
+          <div id="info-modal" class="fixed inset-0 z-50 ">
+                    <!-- Backdrop -->
+                    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onclick="@CloseRecordingModal"></div>
+                    <!-- Modal Content -->
+                    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
+                              <div class="flex justify-between items-start mb-6">
+                                        <div>
+                                                  <div>
+                                                            <h2 class="font-heading font-bold text-lg text-foreground leading-tight">@Meeting.Title</h2>
+                                                            <p class="text-xs text-muted-foreground">@Recording.StartTime - @Recording.EndTime</p>
+                                                  </div>
+                                        </div>
+                                        <button onclick="@CloseRecordingModal" class="p-1 hover:bg-neutral-100 rounded-full text-neutral-400 transition-colors">
+                                                  <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                                        </button>
+                              </div>
+                              <!-- Player Area -->
+                              <div class="relative bg-black aspect-video group">
+                                        <mux-player stream-type="on-demand"
+                                                    thumbnail-time="5"
+                                                    id="mux-player"
+                                                    playback-id="@Recording.PlaybackId"
+                                                    controls
+                                                    width="640"
+                                                    height="360">
+                                        </mux-player>
+                              </div>
+
+                              <!-- Modal Footer / Details -->
+                              <div class="p-6 bg-card grid grid-cols-3 gap-8">
+                                        <div class="col-span-2">
+                                                  <h3 class="font-semibold text-foreground mb-2">Description</h3>
+                                                  <p class="text-sm text-muted-foreground leading-relaxed">
+                                                            This is a meeting recording entailing : @Meeting.Description
+                                                  </p>
+                                        </div>
+                                        @*    <div class="flex flex-col gap-4">
+                                                            <div>
+                                                                      <h3 class="font-semibold text-foreground text-sm mb-2">Visibility</h3>
+                                                                      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+                                                                                <iconify-icon icon="lucide:lock" class="text-primary"></iconify-icon>
+                                                                                Private to you
+                                                                      </div>
+                                                            </div>
+                                                            <div>
+                                                                      <h3 class="font-semibold text-foreground text-sm mb-2">Tags</h3>
+                                                                      <div class="flex flex-wrap gap-2">
+                                                                                <span class="px-2 py-1 bg-muted rounded text-[10px] font-bold text-muted-foreground uppercase tracking-wider">#webinar</span>
+                                                                                <span class="px-2 py-1 bg-muted rounded text-[10px] font-bold text-muted-foreground uppercase tracking-wider">#meeting</span>
+                                                                      </div>
+                                                            </div>
+                                                  </div> *@
+                              </div>
+                              </div>
+                              </div>
+
+          <!--div data-dialog-backdrop="modal" data-dialog-backdrop-close="true" class="pointer-events-none fixed inset-0 z-[999] grid h-screen w-screen place-items-center bg-black bg-opacity-60 opacity-0 backdrop-blur-sm transition-opacity duration-300">
+                    <div data-dialog="modal" class="relative m-4 p-4 w-3/5 min-w-[40%] max-w-[40%] rounded-lg bg-white shadow-sm">
+                        
+                              <div class="bg-card w-full max-w-5xl rounded-2xl shadow-2xl overflow-hidden border border-white/10 animate-in fade-in zoom-in duration-300">
+
+                     
+                                        <div class="px-6 py-4 border-b border-border flex items-center justify-between bg-card">
+                                                  <div class="flex items-center gap-4">
+                                                            <div class="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+                                                                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play-icon lucide-play text-xl text-ThemeColorA"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>
+                                                            </div>
+                                                            <div>
+                                                                      <h2 class="font-heading font-bold text-lg text-foreground leading-tight">@Meeting.Title</h2>
+                                                                      <p class="text-xs text-muted-foreground">@Recording.StartTime - @Recording.EndTime</p>
+                                                            </div>
+                                                  </div>
+                                                  <div class="flex items-center gap-2">
+
+                                                            <div class="w-px h-6 bg-border mx-1"></div>
+                                                            <button class="p-2 hover:bg-muted rounded-full text-muted-foreground hover:text-foreground transition-colors">
+
+                                                                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-icon lucide-x text-2xl"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                                                            </button>
+                                                  </div>
+                                        </div>
+
+                                        <div class="relative bg-black aspect-video group">
+                                                  <mux-player stream-type="on-demand"
+                                                              thumbnail-time="5"
+                                                              id="mux-player"
+                                                              playback-id="@Recording.PlaybackId"
+                                                              controls
+                                                              width="640"
+                                                              height="360">
+                                                  </mux-player>
+                                        </div>
+
+                                        <div class="p-6 bg-card grid grid-cols-3 gap-8">
+                                                  <div class="col-span-2">
+                                                            <h3 class="font-semibold text-foreground mb-2">Description</h3>
+                                                            <p class="text-sm text-muted-foreground leading-relaxed">
+                                                                      This is a meeting recording entailing : @Meeting.Description
+                                                            </p>
+                                                  </div>
+                                                  @*    <div class="flex flex-col gap-4">
+                                                            <div>
+                                                                      <h3 class="font-semibold text-foreground text-sm mb-2">Visibility</h3>
+                                                                      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+                                                                                <iconify-icon icon="lucide:lock" class="text-primary"></iconify-icon>
+                                                                                Private to you
+                                                                      </div>
+                                                            </div>
+                                                            <div>
+                                                                      <h3 class="font-semibold text-foreground text-sm mb-2">Tags</h3>
+                                                                      <div class="flex flex-wrap gap-2">
+                                                                                <span class="px-2 py-1 bg-muted rounded text-[10px] font-bold text-muted-foreground uppercase tracking-wider">#webinar</span>
+                                                                                <span class="px-2 py-1 bg-muted rounded text-[10px] font-bold text-muted-foreground uppercase tracking-wider">#meeting</span>
+                                                                      </div>
+                                                            </div>
+                                                  </div> *@
+                                        </div>
+                              </div>
+                    </div>
+          </div-->
+}
+
+@code {
+          private bool ShowRecording { get; set; } = false;
+          private MeetingRecordingEntity Recording { get; set; } = null;
+          public void OpenRecordingModal(MeetingRecordingEntity recording)
+          {
+                    Recording = recording;
+                    ShowRecording = true;
+                    Console.WriteLine("Clicked modal");
+                    StateHasChanged();
+
+          }
+          public void CloseRecordingModal()
+          {
+                    ShowRecording = false;
+                    StateHasChanged();
+          }
+          public List<MeetingRecordingEntity> MeetingRecordings { get; set; } = new List<MeetingRecordingEntity> { };
+          [Parameter]
+          public string MeetingId { get; set; } = string.Empty;
+          [Inject]
+          IMeetingsRepository MeetingRepository { get; set; }
+          [Inject]
+          public IConfiguration Configuration { get; set; }
+
+          IMeeting Meeting { get; set; }
+          protected override async Task OnParametersSetAsync()
+          {
+                    await base.OnParametersSetAsync();
+                    if (MeetingId is not null && MeetingId != string.Empty)
+                    {
+                              Meeting = await MeetingRepository.GetMeeting(MeetingId);
+                              await LoadRecordings();
+                    }
+          }
+          private async Task<MuxUploadResponse> GetRecordingUpload(string uploadId)
+          {
+                    string muxTokenId = Configuration.GetValue<string>("MUX:MUX_TOKEN_ID");
+                    string muxTokenSecret = Configuration.GetValue<string>("MUX:MUX_TOKEN_SECRET");
+                    string url = $"https://api.mux.com/video/v1/uploads/{uploadId}";
+                    using var httpClient = new HttpClient();
+                    // Add Basic Auth header
+                    var authHeader = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{muxTokenId}:{muxTokenSecret}"));
+                    httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", authHeader);
+
+                    // Send GET request
+                    HttpResponseMessage response = await httpClient.GetAsync(url);
+
+                    // Read and display response
+                    string responseContent = await response.Content.ReadAsStringAsync();
+                    AppLog.Log(responseContent);
+                    return JsonSerializer.Deserialize<MuxUploadResponse>(responseContent);
+          }
+          private async Task<MuxAsset> GetRecordingAssetFromUploadId(string uploadid)
+          {
+                    var muxUpload = await GetRecordingUpload(uploadid);
+                    AppLog.Log($"Recording Upload! {JsonSerializer.Serialize(muxUpload)}");
+                    if (muxUpload.Data is null)
+                    {
+                              return new MuxAsset();
+                    }
+                    var assetId = muxUpload.Data.AssetId;
+
+                    var asset = await GetRecordingAsset(assetId);
+                    return asset;
+          }
+
+          private async Task<MuxAsset> GetRecordingAsset(string assetid)
+          {
+                    string muxTokenId = Configuration.GetValue<string>("MUX:MUX_TOKEN_ID");
+                    string muxTokenSecret = Configuration.GetValue<string>("MUX:MUX_TOKEN_SECRET");
+                    string url = $"https://api.mux.com/video/v1/assets/{assetid}";
+
+                    using var httpClient = new HttpClient();
+                    var authHeader = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{muxTokenId}:{muxTokenSecret}"));
+                    httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", authHeader);
+
+                    HttpResponseMessage response = await httpClient.GetAsync(url);
+                    string responseContent = await response.Content.ReadAsStringAsync();
+                    AppLog.Log($"Data is :{responseContent}: to serialize to  {JsonSerializer.Serialize(new MuxAssetResponse { })} of MuxAssetResponse");
+                    try
+                    {
+                              var assetResponse = JsonSerializer.Deserialize<MuxAssetResponse>(responseContent);
+                              AppLog.Log($"Asset received! {JsonSerializer.Serialize(assetResponse.Data)}");
+                              return assetResponse.Data;
+                    }
+                    catch
+                    {
+
+                              var assetResponse = JsonSerializer.Deserialize<MuxAssetListResponse>(responseContent);
+                              AppLog.Log($"Asset received! {JsonSerializer.Serialize(assetResponse.Data)}");
+                              return assetResponse.Data.LastOrDefault();
+                    }
+
+
+          }
+
+          private async Task<IMeetingRecording> ConfirmRecordingAsset(IMeetingRecording recording)
+          {
+                    MuxAsset asset = null;
+                    if (recording.AssetId == string.Empty || recording.AssetId is null)
+                    {
+                              asset = await GetRecordingAssetFromUploadId(recording.UploadId);
+                              if (asset is not null)
+                              {
+                                        recording.AssetId = asset.Id;
+                                        recording.State = RecordingStatus.READY;
+                                        recording.PlaybackId = asset.PlaybackIds.Count > 0 ? asset.PlaybackIds.Select(x => x.Id).First() : "";
+                                        await MeetingRepository.UpdateMeetingRecording(recording);
+                              }
+                              return recording;
+                    }
+
+                    return recording;
+          }
+          private async Task LoadRecordings()
+          {
+                    if (MeetingId is null)
+                    {
+                              return;
+                    }
+                    IMeetingRecording recording = null;
+                    if (MeetingId != string.Empty)
+                    {
+                              var recordings = await MeetingRepository.GetMeetingRecordingByMeetingId(MeetingId);
+                              AppLog.Log(JsonSerializer.Serialize(recordings));
+                              var ordered = recordings.OrderBy(x => x.StartTime).Where(x => x.State == RecordingStatus.COMPLETE || x.State == RecordingStatus.READY).ToList();
+                              foreach (var recordingapp in ordered)
+                              {
+                                        recording = await ConfirmRecordingAsset(recordingapp);
+                                        recording = recordingapp;
+                                        JsonSerializer.Serialize("Affirmed meeting created...");
+                                        var meetingRecording = new MeetingRecordingEntity
+                                        {
+                                                  Id = recording.Id,
+                                                  AudioUrl = recording.AudioUrl,
+                                                  Duration = recording.Duration,
+                                                  EndTime = recording.EndTime,
+                                                  MeetingId = recording.MeetingId,
+                                                  PassCode = recording.PassCode,
+                                                  RecordingParticipantId = recording.RecordingParticipantId,
+                                                  StartTime = recording.StartTime,
+                                                  Title = recording.Title,
+                                                  VideoUrl = recording.VideoUrl,
+                                                  AssetId = recording.AssetId,
+                                                  PlaybackId = recording.PlaybackId,
+                                                  UploadId = recording.UploadId,
+                                                  State = recording.State
+                                        };
+
+                                        MeetingRecordings.Add(meetingRecording);
+
+                              }
+                    }
+          }
+          protected override async Task OnAfterRenderAsync(bool firstRender)
+          {
+
+                    await base.OnAfterRenderAsync(firstRender);
+          }
+
+
+}

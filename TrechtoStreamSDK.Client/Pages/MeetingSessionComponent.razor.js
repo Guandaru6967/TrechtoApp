@@ -7173,8 +7173,8 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return r.FakeHandler;
 		}
 	}), e.testFakeParameters = me();
-})), B = /* @__PURE__ */ c(z()), V = null, H = null, U = null, W = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Map(), K = null;
-J();
+})), B = /* @__PURE__ */ c(z()), V = null, H = null, U = null, W = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Map(), K = null, q = null;
+Y();
 var he = [{
 	urls: "turn:relay17.expressturn.com:3478?transport=tcp",
 	username: "...",
@@ -7185,7 +7185,7 @@ var he = [{
 	credential: "..."
 }];
 console.log(B);
-function q() {
+function J() {
 	let e = Notification.permission;
 	(e === "default" || e === "granted") && new Notification("Internet disconected!", { body: "You have been disconnected from the internet." });
 }
@@ -7193,16 +7193,16 @@ var ge = () => {
 	window.addEventListener("offline", async () => {
 		K && await K.invokeMethodAsync("OnOffline");
 	}), window.addEventListener("online", async () => {
-		K && (await K.invokeMethodAsync("OnOnline"), q());
+		K && (await K.invokeMethodAsync("OnOnline"), J());
 	});
 };
-function J() {
+function Y() {
 	Notification.requestPermission().then().catch((e) => console.error(" error requesting notification permission: ", e));
 }
 function _e(e) {}
 function ve(e) {}
 function ye() {}
-function Y(e) {
+function X(e) {
 	if (typeof e == "string") return e;
 	let t = e.name, n = e.message || "";
 	switch (t) {
@@ -7245,9 +7245,9 @@ async function xe(e = !0, t = !0) {
 		for (var r of n.getVideoTracks()) r.onended += async () => {
 			await K.invokeMethodAsync("OnScreenVideoTrackEnded");
 		};
-		await Z(n), await K.invokeMethodAsync("LoadUserStream", n);
+		await $(n), await K.invokeMethodAsync("LoadUserStream", n);
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", Y(e), "camera | mic");
+		await K.invokeMethodAsync("OnDeviceError", X(e), "camera | mic");
 	}
 }
 async function Se() {
@@ -7265,9 +7265,9 @@ async function Se() {
 		for (var t of e.getVideoTracks()) t.onended += async () => {
 			await K.invokeMethodAsync("OnScreenVideoTrackEnded"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", t.id);
 		}, await K.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(t));
-		await Z(e), await K.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
+		await $(e), await K.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", Y(e), "screen");
+		await K.invokeMethodAsync("OnDeviceError", X(e), "screen"), await K.invokeMethodAsync("SetFailedScreenShareState");
 	}
 }
 function Ce(e) {}
@@ -7338,7 +7338,7 @@ async function Ne(e, t, n = null, r = null) {
 		}, t.removeTrack(o);
 		await K.invokeMethodAsync("SetAudioState", !0);
 	} catch (e) {
-		console.log(e, Y(e)), await K.invokeMethodAsync("OnDeviceError", Y(e), "microphone"), await K.invokeMethodAsync("SetAudioState", !1);
+		console.log(e, X(e)), await K.invokeMethodAsync("OnDeviceError", X(e), "microphone"), await K.invokeMethodAsync("SetAudioState", !1);
 	}
 	try {
 		var s = {
@@ -7357,9 +7357,9 @@ async function Ne(e, t, n = null, r = null) {
 		for (var o of e.getVideoTracks()) await K.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
 			await K.invokeMethodAsync("OnCloseCameraJS"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
 		}, e.removeTrack(o);
-		await Z(i), await K.invokeMethodAsync("SetVideoState", !0);
+		await $(i), await K.invokeMethodAsync("SetVideoState", !0);
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", Y(e), "camera"), await K.invokeMethodAsync("SetVideoState", !1);
+		await K.invokeMethodAsync("OnDeviceError", X(e), "camera"), await K.invokeMethodAsync("SetVideoState", !1);
 	}
 	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(K)), i;
 }
@@ -7388,7 +7388,7 @@ async function Pe(e, t, n = null, r = null) {
 	try {
 		return await navigator.mediaDevices.getUserMedia(i);
 	} catch (e) {
-		console.error("Media error", e), await K.invokeMethodAsync("OnDeviceError", Y(e), "camera");
+		console.error("Media error", e), await K.invokeMethodAsync("OnDeviceError", X(e), "camera");
 	}
 }
 async function Fe(e, t) {
@@ -7426,7 +7426,7 @@ function Ve(e, t) {
 function He(e, t, n) {
 	e && (t && (t.srcObject = null), n && (n.srcObject = null), e.close());
 }
-async function X(e) {
+async function Z(e) {
 	e && (e.track, e.close());
 }
 function Ue(e) {}
@@ -7447,10 +7447,40 @@ async function qe(e) {
 function Je() {
 	return V ? JSON.stringify(V.rtpCapabilities) : null;
 }
+async function Q() {
+	q && (H = V.createSendTransport(q), H.on("connectionstatechange", async (e) => {
+		switch (console.log("Send transport state : ", e), e) {
+			case "disconnected":
+				await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
+				break;
+			case "connecting": break;
+			case "connected": break;
+			case "failed":
+				H.close(), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
+				break;
+			case "closed":
+				await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
+				break;
+		}
+	}), H.on("connect", async ({ dtlsParameters: e }, t, n) => {
+		console.log("send transport on connect event invoked");
+		try {
+			await K.invokeMethodAsync("ForwardDTLSParams", !1, JSON.stringify(e)), t();
+		} catch (e) {
+			console.log("error: ", e), n(e);
+		}
+	}), H.on("produce", async ({ kind: e, rtpParameters: t }, n, r) => {
+		try {
+			console.log("SendTransport on 'produce'  event triggered ", e, t), n({ id: await K.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(t), e) });
+		} catch (e) {
+			r(e);
+		}
+	}), await K.invokeMethodAsync("SetSenderTransportAvailability", !0));
+}
 async function Ye(e) {
 	if (!V) throw Error("Device not loaded");
 	let t = JSON.parse(e);
-	return t.iceServers = he, console.log(t, V.loaded), H = V.createSendTransport(t), console.log(H), H.on("connectionstatechange", async (e) => {
+	return t.iceServers = he, console.log(t, V.loaded), q = t, H = V.createSendTransport(t), console.log(H), H.on("connectionstatechange", async (e) => {
 		switch (console.log("Send transport state : ", e), e) {
 			case "disconnected":
 				await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
@@ -7521,16 +7551,17 @@ async function Qe() {
 }
 async function $e() {
 	var e = await navigator.mediaDevices.getDisplayMedia();
-	return await Z(e), e;
+	return await $(e), e;
 }
 async function et(e) {
 	if (!H) throw Error("SendTransport not created");
 	if (console.log("aa", e.getAudioTracks()), e.getAudioTracks().length < 1) return;
 	var t = e.getAudioTracks()[0];
+	H.closed && Q();
 	let n = await H.produce({ track: t });
 	console.log("producing audio....."), W.has("audio") ? W.get("audio").set(n.id, n) : W.set("audio", new Map([[n.id, n]]));
 }
-async function Z(e) {
+async function $(e) {
 	var t = e.getVideoTracks()[0];
 	if (!t) return;
 	let n = t.getSettings();
@@ -7546,7 +7577,7 @@ async function nt(e) {
 		return;
 	}
 	var t = e.getVideoTracks()[0];
-	console.log(11);
+	console.log(11), console.log("closed ?", H.closed), H.closed && Q();
 	let n = await H.produce({
 		track: t,
 		encodings: [
@@ -7581,8 +7612,8 @@ async function nt(e) {
 	}), W.has("video") ? W.get("video").set(n.id, n) : W.set("video", new Map([[n.id, n]])), await K.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
 }
 async function rt(e) {
-	if (!H) throw Error("SendTransport not created");
-	console.log(e), console.log(11);
+	if (!H) return await K.invokeMethodAsync("");
+	console.log(e), console.log(11), H.closed && Q();
 	let t = await H.produce({
 		track: e,
 		encodings: [{
@@ -7644,21 +7675,21 @@ function ct() {
 		for (let [t, n] of e.entries()) console.log(" pausing audio producers..."), n.pause();
 	}
 }
-async function Q() {
+async function lt() {
 	if (W) {
 		for (let [e, t] of W.entries()) for (let [e, n] of t.entries()) try {
-			await X(n);
+			await Z(n);
 		} catch (t) {
 			console.warn("Error closing producer", e, t);
 		}
 		W.clear(), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
 	}
 }
-async function lt(e) {
+async function ut(e) {
 	var t = null;
 	W.has("video") && W.get("video").has(e) && (t = W.get("video").get(e)), W.has("audio") && W.get("audio").has(e) && (t = W.get("audio").get(e)), t && (t.close(), W.delete(e)), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
 }
-function ut(e) {
+function dt(e) {
 	if (W.has("audio")) {
 		var t = W.get("audio");
 		if (t.size > 0) {
@@ -7667,7 +7698,7 @@ function ut(e) {
 		}
 	}
 }
-function dt(e) {
+function ft(e) {
 	if (W.has("video")) {
 		var t = W.get("video");
 		if (t.size > 0) {
@@ -7676,7 +7707,7 @@ function dt(e) {
 		}
 	}
 }
-async function ft(e, t, n, r, i) {
+async function pt(e, t, n, r, i) {
 	if (console.log("creating client consumer"), !U) throw Error("RecvTransport not created");
 	console.log("creating consumer..");
 	let a = JSON.parse(i);
@@ -7685,7 +7716,11 @@ async function ft(e, t, n, r, i) {
 		id: n,
 		producerId: r,
 		kind: t,
-		rtpParameters: a
+		rtpParameters: a,
+		preferredLayers: {
+			spatialLayer: 0,
+			temporalLayer: 0
+		}
 	});
 	console.log(122), o.on("producerpause", async () => {
 		await K.invokeMethodAsync("OnProducerPause", e, t);
@@ -7697,17 +7732,17 @@ async function ft(e, t, n, r, i) {
 		};
 	}, await K.invokeMethodAsync("AddMemberTrack", e, t, n, r, DotNet.createJSObjectReference(o.track)), console.log(124);
 }
-function pt() {
+function mt() {
 	location.reload();
 }
-async function $() {
+async function ht() {
 	try {
 		H &&= (await H.close(), null), U &&= (await U.close(), null);
 	} catch (e) {
 		console.warn("Error closing transports", e);
 	}
 }
-function mt() {
+function gt() {
 	if (G) {
 		for (let [e, t] of G.entries()) try {
 			t.close();
@@ -7717,24 +7752,24 @@ function mt() {
 		G.clear();
 	}
 }
-async function ht() {
-	await Q(), mt(), await $();
+async function _t() {
+	await lt(), gt(), await ht();
 }
-async function gt(e) {
+async function vt(e) {
 	await K.invokeMethodAsync("ResumeConsumer", { consumerId: e });
 }
-function _t(e) {
+function yt(e) {
 	let t = G.get(e);
 	t && (t.close(), G.delete(e));
 }
-function vt() {
+function bt() {
 	return H?.id || null;
 }
-function yt() {
+function xt() {
 	return U?.id || null;
 }
-function bt() {
+function St() {
 	return V !== null && V.loaded;
 }
 //#endregion
-export { Le as AttachAudioTrack, Ve as AttachMemberAudioTrack, Be as AttachMemberVideoTrack, ze as AttachUserStream, Ie as AttachVideoTrack, mt as CloseAllConsumers, Q as CloseAllProducers, Ke as CloseAllTransports, je as CloseAudioProducers, _t as CloseConsumer, lt as CloseProducer, Re as CloseTrack, $ as CloseTransports, Ae as CloseVideoProducers, Fe as CombineStreams, ft as CreateConsumer, Ge as CreateDevice, Xe as CreateRecvTransport, Ye as CreateSendTransport, bt as GetDeviceLoaded, yt as GetRecvTransportId, Je as GetRtpCapabilities, vt as GetSendTransportId, Z as GetUserStreamResolution, Te as HasAudioProducer, we as HasVideoProducer, _e as InitializePageReference, ht as LeaveMeetingCleanup, Ze as LoadCamera, qe as LoadDeviceRtpCapabilities, Ue as LoadMeetingRoom, We as LoadMeetingRoomService, Qe as LoadMic, q as NotifyDisconnected, Ne as OpenMediaStream, $e as OpenScreen, Pe as OpenUserMediaStream, ct as PauseAudioProducer, at as PauseVideoProducer, et as ProduceAudio, it as ProduceAudioTrack, nt as ProduceVideo, rt as ProduceVideoTrack, ve as RecordingUploadFunction, tt as RedirectToUrl, ge as RegisterNetworkEvents, pt as ReloadPage, J as RequestNotificationPermission, st as ResumeAudioProducer, gt as ResumeConsumer, ot as ResumeVideoProducer, be as ShowWaitingRoomStream, ye as StartRecording, Se as StartScreenShare, xe as StartUserMedia, He as StopConsumerObject, X as StopProducerObject, Ce as SwapVideoProducerTrack, Me as SwapVideoTracks, ut as ToggleAudioProducer, Ee as ToggleAudioTracks, De as ToggleStreamAudio, Oe as ToggleStreamVideo, dt as ToggleVideoProducer, ke as ToggleVideoTracks };
+export { Le as AttachAudioTrack, Ve as AttachMemberAudioTrack, Be as AttachMemberVideoTrack, ze as AttachUserStream, Ie as AttachVideoTrack, gt as CloseAllConsumers, lt as CloseAllProducers, Ke as CloseAllTransports, je as CloseAudioProducers, yt as CloseConsumer, ut as CloseProducer, Re as CloseTrack, ht as CloseTransports, Ae as CloseVideoProducers, Fe as CombineStreams, pt as CreateConsumer, Ge as CreateDevice, Xe as CreateRecvTransport, Ye as CreateSendTransport, St as GetDeviceLoaded, xt as GetRecvTransportId, Je as GetRtpCapabilities, bt as GetSendTransportId, $ as GetUserStreamResolution, Te as HasAudioProducer, we as HasVideoProducer, _e as InitializePageReference, _t as LeaveMeetingCleanup, Ze as LoadCamera, qe as LoadDeviceRtpCapabilities, Ue as LoadMeetingRoom, We as LoadMeetingRoomService, Qe as LoadMic, J as NotifyDisconnected, Ne as OpenMediaStream, $e as OpenScreen, Pe as OpenUserMediaStream, ct as PauseAudioProducer, at as PauseVideoProducer, et as ProduceAudio, it as ProduceAudioTrack, nt as ProduceVideo, rt as ProduceVideoTrack, ve as RecordingUploadFunction, tt as RedirectToUrl, ge as RegisterNetworkEvents, mt as ReloadPage, Y as RequestNotificationPermission, st as ResumeAudioProducer, vt as ResumeConsumer, ot as ResumeVideoProducer, be as ShowWaitingRoomStream, ye as StartRecording, Se as StartScreenShare, xe as StartUserMedia, He as StopConsumerObject, Z as StopProducerObject, Ce as SwapVideoProducerTrack, Me as SwapVideoTracks, dt as ToggleAudioProducer, Ee as ToggleAudioTracks, De as ToggleStreamAudio, Oe as ToggleStreamVideo, ft as ToggleVideoProducer, ke as ToggleVideoTracks };

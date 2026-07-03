@@ -1,4 +1,7 @@
-﻿function drawVideoPreserveAspect(ctx, video, x, y, targetWidth, targetHeight) {
+﻿/*
+VideoStreamMerger.js
+*/
+function drawVideoPreserveAspect(ctx, video, x, y, targetWidth, targetHeight) {
  console.log(1);
  if (!video)return;
  if (!video.videoWidth || !video.videoHeight) return;
@@ -81,13 +84,13 @@ export const videoMergerInterop = {
  addStreamAR: (merger, stream) => {
   console.log("adding stream : with merger size  ", merger.width,"x", merger.height ,merger,stream);
   merger.addStream(
-   stream, {
+   stream, /*{
 	  
     draw: (ctx, video, done) => {
      drawVideoPreserveAspect(ctx, video, 0, 0,1280, 720);
      done();
   }
- })
+ }*/)
 },
 
  setOutputSize: (merger, width, height) => { console.log(merger); merger?.setOutputSize(width, height); },

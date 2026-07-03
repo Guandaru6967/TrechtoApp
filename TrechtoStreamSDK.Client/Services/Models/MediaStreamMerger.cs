@@ -21,7 +21,7 @@ namespace TrechtoStreamSDK.Client.Services.Models
                     public async Task SetOutputSizeAsync(int width,int height) 
                     {
                               Console.WriteLine(Merger is null);
-                              await MergerModule.InvokeAsync<IJSObjectReference>("videoMergerInterop.setOutputSize", Merger,width, height);
+                              await MergerModule!.InvokeAsync<IJSObjectReference>("videoMergerInterop.setOutputSize", Merger,width, height);
 
 		}
 

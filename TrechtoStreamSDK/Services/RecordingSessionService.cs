@@ -10,7 +10,8 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services.VideoStorage;
-using TrechtoStreamSDK.Utilis;
+using TrechtoStreamSDK.Client.Services;
+using TrechtoStreamSDK.Models;
 
 namespace TrechtoStreamingSDK.Services
 {
@@ -215,7 +216,7 @@ namespace TrechtoStreamingSDK.Services
                               if (RecordingSession.Any(x => x.MeetingId == meetingid && x.IsOnComplete == true) == false)
                               {
 
-                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, UserId = userid };
+                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, UserId = userid ,MeetingId=meetingid};
                                         RecordingSession.Add(session);
                                         Console.WriteLine($"Created  recording session : {JsonSerializer.Serialize(session)}");
                               }
@@ -597,20 +598,24 @@ namespace TrechtoStreamingSDK.Services
                               }
                               else if (packetmessage.Message == "CompleteRecordingStream")
                               {
-                                        var session = RecordService.RecordingSession.FirstOrDefault(x => x.UserId == packetmessage.UserId);
+                                        var session = RecordService.RecordingSession.FirstOrDefault(x => x.UserId == packetmessage.UserId && x.MeetingId==packetmessage.MeetingId);
+                                        Console.WriteLine($"Completing stream for user id {packetmessage.UserId} {packetmessage.MeetingId}........");
                                         if (session is not null)
                                         {
-                                                  Console.WriteLine("Completing stream........");
+                                                  
                                                   session.IsOnComplete = true;
+                                                  Console.WriteLine($"Completed stream for user id {packetmessage.UserId} {packetmessage.MeetingId}........");
                                         }
-                                        //    Console.WriteLine($"RecordService  data : {ReceviedData}");
+                                
 
                               }
                               else if (packetmessage.Message == "RecordingStream")
                               {
+                                        
                                         var session = RecordService.RecordingSession.Where(x => x.MeetingId == packetmessage.RecordingId && x.IsOnComplete == false).FirstOrDefault();
                                         if (session is not null)
                                         {
+                          
                                                   //var data = Convert.FromBase64String(packetmessage.Data);
                                                   //session.TestData.AddRange(data);
                                                   ReceviedData += packetmessage.RecordingData.LongLength;
@@ -669,9 +674,19 @@ namespace TrechtoStreamingSDK.Services
                                         else if (result.MessageType == WebSocketMessageType.Binary)
                                         {
                                                   var messagedata = ms.ToArray();
+                                                  var MeetingId= context.Request.Query["meetingId"];
+                                                  var session = RecordService.RecordingSession.Where(x => x.MeetingId == MeetingId && x.IsOnComplete == false).FirstOrDefault();
+                                                  if (session is not null)
+                                                  {
+                                                            //var data = Convert.FromBase64String(packetmessage.Data);
+                                                            //session.TestData.AddRange(data);
+                                                            AppLog.Log($"Appending recording  data for meeting  : {MeetingId}");
+                                                            ReceviedData += messagedata.LongLength;
 
-                                                  RecordService.PushBlob(messagedata, recordingid);
-                                                  //Console.WriteLine($"Received {messagedata.Length} bytes  of recording");
+                                                            session.MediaBuffer.PushChunk(messagedata);
+                                                  }
+                                                  //RecordService.PushBlob(messagedata, recordingid);
+                                                  Console.WriteLine($"Received {messagedata.Length} bytes  of recording {MeetingId}");
                                         }
                                         else
                                         {
@@ -679,9 +694,9 @@ namespace TrechtoStreamingSDK.Services
                                                   var message = Encoding.UTF8.GetString(ms.ToArray());
                                                   //string message = Encoding.UTF8.GetString(ms.ToArray(), 0, result.Count);
 
-                                                  //Console.WriteLine($"Received: {message.message}");
+                                                  Console.WriteLine($"Received: {message}");
                                                   RecordSessionPacket data = new RecordSessionPacket { };
-                                                  // Console.WriteLine(message);
+                                                  //Console.WriteLine(message);
                                                   try
                                                   {
                                                             data = JsonSerializer.Deserialize<RecordSessionPacket>(message);
@@ -689,7 +704,7 @@ namespace TrechtoStreamingSDK.Services
                                                   catch (Exception e)
                                                   {
                                                             Console.WriteLine(message);
-                                                            Console.WriteLine($"Error received:  {e.Message}");
+                                                            Console.WriteLine($"Error received:  {e.Message} {e.InnerException?.Message} {e.StackTrace}");
                                                             continue;
                                                   }
 

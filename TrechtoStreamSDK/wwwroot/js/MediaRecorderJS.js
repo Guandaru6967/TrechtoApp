@@ -72,8 +72,10 @@ export function start(id, timeslice) {
  if (!rec) return;
 
  rec.chunks = [];
- rec.recorder.start(timeslice || undefined);
-
+ timeslice = timeslice || undefined;
+ 
+ rec.recorder.start(timeslice);
+ console.log("rec timer: ",timeslice);
  
 }
 

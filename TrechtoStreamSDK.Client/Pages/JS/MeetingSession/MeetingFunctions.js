@@ -9,7 +9,7 @@ let Producers = new Map();
 let Consumers = new Map();
 let MeetingRoom = null;
 let MeetingRoomService = null;
-
+let sendTransportParams = null;
 RequestNotificationPermission();
 // (Optional TURN servers)
 const turnServers = [
@@ -474,14 +474,61 @@ export async function LoadDeviceRtpCapabilities(routerRtpCapabilities) {
 export function GetRtpCapabilities() {
  return Device ? JSON.stringify(Device.rtpCapabilities) : null;
 }
+async function ReCreateSendTransport()
+{
+ if (sendTransportParams)
+ {
+  SendTransport = Device.createSendTransport(sendTransportParams);
+  SendTransport.on("connectionstatechange", async (state) => {
+   console.log("Send transport state : ", state);
+   switch (state) {
+    case "disconnected":
+     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+     break;
+    case "connecting":
+     break;
+    case "connected":
+     break;
+    case "failed":
+     SendTransport.close();
+     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+     break;
+    case "closed":
+     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+     break
+   }
+  });
+  SendTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
+   console.log("send transport on connect event invoked");
+   try {
+    await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+    callback();
+   } catch (err) {
+    console.log("error: ", err);
+    errback(err);
+   }
+  });
+  SendTransport.on("produce", async ({ kind, rtpParameters }, callback, errback) => {
+   try {
+    console.log("SendTransport on 'produce'  event triggered ", kind, rtpParameters);
+    const producerId = await MeetingRoomService.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind);
+    callback({ id: producerId });
+   } catch (err) { errback(err); }
+  });
 
+
+  await MeetingRoomService.invokeMethodAsync("SetSenderTransportAvailability", true);
+ }
+}
 export async function CreateSendTransport(transportOptions) {
 
  if (!Device) throw new Error("Device not loaded");
  const params = JSON.parse(transportOptions);
  params.iceServers = turnServers;
  console.log(params, Device.loaded);
+ sendTransportParams = params;
  SendTransport = Device.createSendTransport(params);
+
  console.log(SendTransport)
  SendTransport.on("connectionstatechange", async (state) => {
   console.log("Send transport state : ", state);
@@ -586,7 +633,10 @@ export async function ProduceAudio(stream) {
   return;
  }
  var track = stream.getAudioTracks()[0];
-
+ if (SendTransport.closed)
+ {
+  ReCreateSendTransport();
+ }
  const producer = await SendTransport.produce({ track });
  console.log("producing audio.....");
  if (!Producers.has("audio")) {
@@ -628,7 +678,8 @@ export async function ProduceVideo(stream) {
   { rid: "r2", maxBitrate: 1_500_000, scaleResolutionDownBy: 4, maxFramerate: 60 }, // 1080p,
       { rid: "r3", maxBitrate: 6_000_000, scaleResolutionDownBy: 1, maxFramerate: 60 } // 1080p
  ]
-
+ console.log("closed ?", SendTransport.closed)
+ if (SendTransport.closed) { ReCreateSendTransport(); }
  const producer = await SendTransport.produce({
   track,
   encodings: [
@@ -674,7 +725,10 @@ export async function ProduceVideoTrack(track) {
   { maxBitrate: 900_000, scaleResolutionDownBy: 1 }  // 720p
   ,
  ]
-
+ if (SendTransport.closed)
+ {
+  ReCreateSendTransport();
+ }
  const producer = await SendTransport.produce({
   track,
   encodings: [
@@ -871,7 +925,11 @@ export async function CreateConsumer(participantid, kind, consumerid, producerid
   id: consumerid,
   producerId: producerid,
   kind: kind,
-  rtpParameters: params
+  rtpParameters: params,
+  preferredLayers: {
+   spatialLayer: 0,
+   temporalLayer: 0
+  }
  });
  console.log(122);
  consumer.on("producerpause", async () => {

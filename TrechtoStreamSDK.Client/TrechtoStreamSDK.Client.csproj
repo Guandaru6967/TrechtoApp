@@ -10,6 +10,22 @@
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
+
+  <!--ItemGroup>
+    <BlazorWebAssemblyLazyLoad Include="System.Private.Xml.wasm" />
+
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Gotrue.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Postgrest.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Realtime.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Supabase.Storage.wasm" />
+
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.IdentityModel.Tokens.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.IdentityModel.JsonWebTokens.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.IdentityModel.Tokens.Jwt.wasm" />
+
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CSharp.wasm" />
+  </ItemGroup-->
+
   <ItemGroup>
     <PackageReference Include="Blazor.LocalStorage.WebAssembly" Version="9.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.4" />

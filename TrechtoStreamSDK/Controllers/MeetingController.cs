@@ -21,8 +21,7 @@ using System.Text;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services;
 using TrechtoStreamingSDK.Services.VideoStorage;
-using TrechtoStreamSDK.Utilis;
-
+using TrechtoStreamSDK.Client.Services;
 namespace TrechtoStreamingSDK.Controllers
 {
           /// <summary>

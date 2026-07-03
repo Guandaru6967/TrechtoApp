@@ -47,7 +47,7 @@ namespace TrechtoStreamSDK.Client.Components
                                                   SenderUserName = ViewModel.MeetingParticipant.UserName,
                                                   Timestamp = DateTimeOffset.UtcNow
                                         };
-                                        Console.WriteLine($"Sending chat message! \n {JsonSerializer.Serialize(request)}");
+                                        AppLog.Log($"Sending chat message! \n {JsonSerializer.Serialize(request)}");
 
                                         await MeetingService.SendMessageRequest(request);
 
@@ -68,7 +68,7 @@ namespace TrechtoStreamSDK.Client.Components
                                                             Timestamp = DateTimeOffset.UtcNow
                                                   };
                                                   await MeetingService.SendMessageRequest(request);
-                                                  Console.WriteLine($"Sending chat message to  all users by host ! \n {JsonSerializer.Serialize(request)}");
+                                                  AppLog.Log($"Sending chat message to  all users by host ! \n {JsonSerializer.Serialize(request)}");
                                         }
                                         else
                                         {
@@ -83,7 +83,7 @@ namespace TrechtoStreamSDK.Client.Components
                                                             Timestamp = DateTimeOffset.UtcNow
                                                   };
                                                   await MeetingService.SendMessageToHost(request);
-                                                  Console.WriteLine($"Sending chat message to host ! \n {JsonSerializer.Serialize(request)}");
+                                                  AppLog.Log($"Sending chat message to host ! \n {JsonSerializer.Serialize(request)}");
                                         }
                               }
                               TextMessage = string.Empty;
@@ -91,7 +91,7 @@ namespace TrechtoStreamSDK.Client.Components
                     }
                     public async Task ToggleChat()
                     {
-                              Console.WriteLine($"ChatActive : {ViewModel.IsChatActive}");
+                              AppLog.Log($"ChatActive : {ViewModel.IsChatActive}");
                                   
 
                               if (ViewModel.IsChatActive == false)

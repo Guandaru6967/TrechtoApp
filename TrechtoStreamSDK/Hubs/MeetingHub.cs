@@ -10,7 +10,7 @@ using StreamingSDK.Domain.IRepository;
 using StreamingSDK.Domain.IService;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services;
-using TrechtoStreamSDK.Utilis;
+using TrechtoStreamSDK.Client.Services;
 
 namespace TrechtoStreamSDK.Hubs
 {
@@ -66,7 +66,7 @@ namespace TrechtoStreamSDK.Hubs
                                         var recordSession = RecordSingleton.RecordingSession.Where(x => x.UserId == userid).FirstOrDefault();
                                         if (recordSession is not null)
                                         {
-                                                  Console.WriteLine($"Setting recording session by user {recordSession.UserId} of meeting id {recordSession.MeetingId} to COMPLETE.");
+                                                  AppLog.Log($"Setting recording session by user {recordSession.UserId} of meeting id {recordSession.MeetingId} to COMPLETE.");
                                                   recordSession.IsOnComplete = true;
                                         }
                               }

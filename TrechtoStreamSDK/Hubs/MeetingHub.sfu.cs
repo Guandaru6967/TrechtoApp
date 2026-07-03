@@ -11,6 +11,7 @@ using StreamingSDK.Domain.Interfaces;
 using Supabase.Gotrue;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services;
+using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Models;
 
 namespace TrechtoStreamSDK.Hubs
@@ -19,12 +20,12 @@ namespace TrechtoStreamSDK.Hubs
           {
                     public async override Task OnDisconnectedAsync(Exception? exception) 
                     {
-                              Console.WriteLine($"User context.id : {Context.ConnectionId}");
+                              AppLog.Log($"User context.id : {Context.ConnectionId}");
                               var connection= ConnectionService.ConnectionCollection.Where(x => x.ConnectionId == Context.ConnectionId).FirstOrDefault();
                            
                               if(connection is not null) 
                               {
-                                        Console.WriteLine($"User disconnected : {connection.UserId } {connection.ConnectionId}");
+                                        AppLog.Log($"User disconnected : {connection.UserId } {connection.ConnectionId}");
                                         await Clients.GroupExcept(connection.MeetingId, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveParticipantLeft, new MemberLeftResponse { Reason = MeetingLeaveReason.DISCONNECT, ParticipantId=connection.ParticipantId  });
                                         await Clients.Group("server").SendAsync("CleanParticipant",new { ParticipantId = connection.ParticipantId, MeetingId = connection.MeetingId });
                                         ConnectionService.ConnectionCollection.Remove(connection);
@@ -48,7 +49,7 @@ namespace TrechtoStreamSDK.Hubs
                        
                               var id = request.ParticipantId;
                           
-                              Console.WriteLine(id);
+                              AppLog.Log(id);
                               /*   if (ConnectionService.ConnectionCollection.Where(x => x.ConnectionId == Context.ConnectionId).Any()) 
                               {
                               }*/
@@ -117,7 +118,7 @@ namespace TrechtoStreamSDK.Hubs
                               
                               if (participantSession is not null)
                               {
-                                        Console.WriteLine("clearing participant");
+                                        AppLog.Log("clearing participant");
                                         await Clients.Group("server").SendAsync("CleanParticipant", new { ParticipantId = participantSession!.ParticipantId, MeetingId = participantSession!.MeetingId });
                               }
                               await Groups.AddToGroupAsync(Context.ConnectionId, request.MeetingId);
@@ -125,13 +126,15 @@ namespace TrechtoStreamSDK.Hubs
                     }
                     public async Task ConnectMediaServer()
                     {
-                              Console.WriteLine("Sfu connected");
+                              AppLog.Log("Sfu connected");
                               await Groups.AddToGroupAsync(Context.ConnectionId, "server");
+                              
+                              ConnectionService.MeetingSession.Clear();
                     }
 
                     public async Task LoadRouterRtpCapabilities(RouterRtpCapabilitiesRequest request) 
                     {
-                              Console.WriteLine($"Received router Rtp capabilities :  {request.RtpCapabilities} Meeting Id :{request.MeetingId}");
+                              AppLog.Log($"Received router Rtp capabilities :  {request.RtpCapabilities} Meeting Id :{request.MeetingId}");
                               var meetingsession = ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == request.MeetingId);
                              if(meetingsession is not null) 
                               {
@@ -148,7 +151,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     private async Task CreateMeetingRouter() 
                     {
-                              Console.WriteLine($"Creating meeting router  ...");
+                              AppLog.Log($"Creating meeting router  ...");
                               await Clients.Group("server").SendAsync("CreateMeetingRouter");
                     }
 
@@ -164,7 +167,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task CreateParticipantTransport(ParticipantTransportRequest request) 
                     {
-                              Console.WriteLine("Creating participant transport");
+                              AppLog.Log("Creating participant transport");
                               await Clients.Group("server").SendAsync("CreateParticipantTransport", request);
                     }
 
@@ -176,7 +179,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task CreateClientConsumerRtpParams(ServerCreateConsumerRequest request)
                     {
-                              Console.WriteLine($"Client consumer params: {JsonSerializer.Serialize(request)}"); 
+                              AppLog.Log($"Client consumer params: {JsonSerializer.Serialize(request)}"); 
                               await Clients.Group("server").SendAsync("CreateClientConsumerRtpParams", request);
                     }
 
@@ -197,12 +200,12 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task ReceiveClientTransportParamaters(ClientSenderTransportRequest request) 
                     {
-                              Console.WriteLine("Received Client transport params from sfu server ");
+                              AppLog.Log("Received Client transport params from sfu server ");
                               var participantSession = ConnectionService.GetSession(participantid:request.Params.ParticipantId, meetingid: request.Params.MeetingId,true);
-                              Console.WriteLine("Participant session is null {}");
+                              AppLog.Log("Participant session is null {}");
                               if (participantSession is not null)
                               {
-                                        Console.WriteLine($"Received transport params for receiver : {JsonSerializer.Serialize(request)} {participantSession.Id} {participantSession.ConnectionId}");
+                                        AppLog.Log($"Received transport params for receiver : {JsonSerializer.Serialize(request)} {participantSession.Id} {participantSession.ConnectionId}");
                                         await Clients.Client(participantSession.ConnectionId).SendAsync(ClientMethods.TransportParameters,
                                                   new ClientTransportParamsResponse
                                                   {
@@ -215,7 +218,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task SetClientProducerAvailable(ParticipantProducerResultRequest request)
                     {
-                              Console.WriteLine($"Producer available : {JsonSerializer.Serialize(request)}");
+                              AppLog.Log($"Producer available : {JsonSerializer.Serialize(request)}");
                               var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);//, meetingid: request.MeetingId,true);
                               if (request.IsAudio)
                               {
@@ -249,7 +252,7 @@ namespace TrechtoStreamSDK.Hubs
                     public async Task SetClientConsumerParams(ParticipantConsumerResultRequest request)
                     {
                               var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);
-                              Console.WriteLine($"Client consumer params return : {JsonSerializer.Serialize(request)}  {JsonSerializer.Serialize(participant)}");
+                              AppLog.Log($"Client consumer params return : {JsonSerializer.Serialize(request)}  {JsonSerializer.Serialize(participant)}");
                               if (participant is not null)
                               {
                                         await Clients.Client(participant.ConnectionId).SendAsync(ClientMethods.ReceiveConsumerParameters, new ClientConsumerRtpResponse 
@@ -292,14 +295,14 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task JoinConferenceMeeting(JoinMeetingRequest request)
                     {
-                              // Console.WriteLine(JsonSerializer.Serialize(request));
+                              // AppLog.Log(JsonSerializer.Serialize(request));
                               var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x=>x.Id==request.MeetingId);
                               if(meetingSession is null) 
                               {
                                         meetingSession = new MeetingSession { Id = request.MeetingId, IsFetchingRtp = false };
                                         ConnectionService.MeetingSession.Add(meetingSession);
                               }
-                              Console.WriteLine("A user joined the meeting");
+                              AppLog.Log("A user joined the meeting");
                               var user = await UserRepository.GetUserbyId(request.UserId);
                               var participant =  ConnectionService.ConnectionCollection.FirstOrDefault(x=>x.UserId==request.UserId);
                               if(participant is null) 
@@ -309,11 +312,11 @@ namespace TrechtoStreamSDK.Hubs
                               participant.VideoEnabled = request.MemberSettings.VideoEnabled;
                               participant.AudioEnabled = request.MemberSettings.AudioEnabled;
                               participant.IsWaitingRoom = false;
-                              Console.WriteLine(ConnectionService.MeetingSession.Where(x => x.Id == request.MeetingId).Any() == false);
-                              Console.WriteLine(ConnectionService.MeetingSession.Count == 0);
+                              AppLog.Log(ConnectionService.MeetingSession.Where(x => x.Id == request.MeetingId).Any() == false);
+                              AppLog.Log(ConnectionService.MeetingSession.Count == 0);
                               if (ConnectionService.MeetingSession.Where(x => x.Id==request.MeetingId && (x.IsFetchingRtp==false&& x.RouterRtpCapabilites==string.Empty)).Any())
                               {
-                                        Console.WriteLine($"Creating meeting router for meeting  : {request.MeetingId}");
+                                        AppLog.Log($"Creating meeting router for meeting  : {request.MeetingId}");
                                         //ConnectionService.MeetingSession.Add(meetingSession);
                                         meetingSession.IsFetchingRtp = true;
                                         await Clients.Group("server").SendAsync("CreateMeetingRouter", request.MeetingId);
@@ -411,7 +414,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task MessageHost(MessageHostRequest request)
                     {
-                              Console.WriteLine($"Received host message {JsonSerializer.Serialize(request)}");
+                              AppLog.Log($"Received host message {JsonSerializer.Serialize(request)}");
                               var messageSchema = new ChatRoomMessageSchema()
                               {
                                         Id = Guid.NewGuid().ToString(),
@@ -460,7 +463,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task SendMeetingMessage(SendMessageRequest request)
                     {
-                              Console.WriteLine(JsonSerializer.Serialize(request));
+                              AppLog.Log(JsonSerializer.Serialize(request));
                               var messageSchema = new ChatRoomMessageSchema()
                               {
                                         Id = Guid.NewGuid().ToString(),
@@ -486,7 +489,7 @@ namespace TrechtoStreamSDK.Hubs
                     
                     public async Task GetMeetingConference(GetMeetingRequest request) 
                     {
-                              Console.WriteLine(request.UserId);
+                              AppLog.Log(request.UserId);
                               RecordSessionComplete(request.UserId);
                               var user = await UserRepository.GetUserbyId(request.UserId);
                               var name =request.UserId.Length<4? Guid.NewGuid().ToString().Substring(0,4) : request.UserId.Substring(0, Math.Min(4, request.UserId.Length - 1));
@@ -496,7 +499,7 @@ namespace TrechtoStreamSDK.Hubs
                               {
                                         id = user.Id;
                               }
-                              Console.WriteLine(id);
+                              AppLog.Log(id);
                               /*   if (ConnectionService.ConnectionCollection.Where(x => x.ConnectionId == Context.ConnectionId).Any()) 
                               {
                               }*/
@@ -558,7 +561,7 @@ namespace TrechtoStreamSDK.Hubs
                                         await MeetingsRepository.UpdateMeeting(meeting);
                               }
                               var meetingSettings= await MeetingsRepository.GetMeetingSettings(request.MeetingId);
-                              //Console.WriteLine(JsonSerializer.Serialize(meetingSettings));
+                              //AppLog.Log(JsonSerializer.Serialize(meetingSettings));
                               await Clients.Caller.SendAsync(ClientMethods.ReceiveMeeting, new JoinMeetingResponse
                               {
                                         Meeting = new MeetingEntity
@@ -619,7 +622,7 @@ namespace TrechtoStreamSDK.Hubs
                               // Optionally, remove any consumer/transport info stored in session
                               await Clients.Group("server").SendAsync("CleanParticipant", new BaseServerRequestParams { MeetingId =request.MeetingId, ParticipantId = request.ParticipantId });
 
-                              Console.WriteLine($"Cleaned up transports for participant {request.ParticipantId} in meeting {request.MeetingId}");
+                              AppLog.Log($"Cleaned up transports for participant {request.ParticipantId} in meeting {request.MeetingId}");
 
                               // Notify the client that cleanup is done
                             /*  await Clients.Client(participant.ConnectionId).SendAsync(ClientMethods.LeaveSuccess, new

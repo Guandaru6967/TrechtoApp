@@ -40,7 +40,7 @@ namespace TrechtoStreamSDK.Client.Components
                     public string Username { get; set; } = string.Empty;
 
                     [Inject]
-                    public RecordingService? RecordService { get; set; }
+                    public MeetingRecordingSessionService? RecordService { get; set; }
 
                     [Inject]
                     IJSRuntime? JS { get; set; }
@@ -95,14 +95,14 @@ namespace TrechtoStreamSDK.Client.Components
                     {
                               if (await MeetingService.HasVideoProducer())
                               {
-                                        if (ViewModel.MeetingParticipant.Camera)
+                                      /*  if (ViewModel.MeetingParticipant.Camera)
                                         {
                                                   await MeetingService.PauseVideoProducers();
                                         }
                                         else
                                         {
                                                   await MeetingService.ResumeVideoProducers();
-                                        }
+                                        }*/
                               }
                               else
                               {
@@ -111,26 +111,28 @@ namespace TrechtoStreamSDK.Client.Components
                                         }
                               }
 
-                          
-                             var participant= ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == ViewModel.MeetingParticipant.Id);
-                             
+
+                              var participant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == ViewModel.MeetingParticipant.Id);
+
                               ViewModel.MeetingParticipant.Camera = !ViewModel.MeetingParticipant.Camera;
 
-                              var member=ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == ViewModel.MeetingParticipant.Id);
-                              if(member is not null) 
+                              var member = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == ViewModel.MeetingParticipant.Id);
+                              if (member is not null)
                               {
                                         member.Camera = ViewModel.MeetingParticipant.Camera;
-                                    
+
                               }
-                              if (participant is not null) 
+                              if (participant is not null)
                               {
                                         participant.IsVideoEnabled = ViewModel.MeetingParticipant.Camera;
                               }
-                              if (MeetingService.CameraVideoTrack is not null)
+                              if (MeetingService.CameraVideoTrack is null)
                               {
-                                        await MeetingService.ToggleCameraTrack(ViewModel.MeetingParticipant.Camera);
+                                        await MeetingService.OpenCamera();
                               }
-                              await MeetingService.InvokeToggleMemberStream();
+                                        await MeetingService.ToggleCameraTrack(ViewModel.MeetingParticipant.Camera);
+                              
+                                        await MeetingService.InvokeToggleMemberStream();
                               StateHasChanged();
                     }
 
@@ -143,9 +145,10 @@ namespace TrechtoStreamSDK.Client.Components
                               
                               await CloudRecord();
                     }
+
                     public async Task StopCloudRecording() 
                     {
-                              await RecordService.StopCloudRecording();
+                              await RecordService.StopRecordingSession();
                              
                     }
 
@@ -289,7 +292,7 @@ namespace TrechtoStreamSDK.Client.Components
                           
                               MeetingConnectionState = ConnectionState.Disconnected;
                               StateHasChanged();
-                              Console.WriteLine("Disconenctd from meeting...");
+                              AppLog.Log("Disconenctd from meeting...");
                     }
 
                     private async void OnRecordRTCConnected(object sender, EventArgs e)
@@ -305,7 +308,7 @@ namespace TrechtoStreamSDK.Client.Components
                     
                     private async Task OnPresent(string participantid) 
                     {
-                              Console.WriteLine($"Presenting user of id {participantid}");
+                              AppLog.Log($"Presenting user of id {participantid}");
                               if(SelectedParticipant is null) 
                               {
                                         var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == participantid);
@@ -321,11 +324,13 @@ namespace TrechtoStreamSDK.Client.Components
                               }
                               if (participantid != SelectedParticipant!.ParticipantId)
                               {
-                                        var participant=ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == participantid);
+                                        var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == participantid);
                                         participant!.Screen = true;
                                         await ToggleView(participantid);
                                         MemberPresenting = participantid;
-                                        await RecordService!.PresentPeerStream(participantid);
+                                      
+                                                  await RecordService!.PresentPeerStream(participantid);
+                                        
                               }
                     }
 
@@ -396,7 +401,7 @@ namespace TrechtoStreamSDK.Client.Components
                               await MeetingService.LeaveMeeting();
                               if (RecordService!.IsCurrentlyRecording)
                               {
-                                        await RecordService.StopCloudRecording();
+                                        await RecordService.StopRecordingSession();
                               }
                     }
                     
@@ -788,6 +793,7 @@ namespace TrechtoStreamSDK.Client.Components
                               if (firstRender)
                               {
                                         JSModule = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/RoomComponent.razor.js");
+                 
                                         await SetupRecordingStream();
                               }
                               //await JS.InvokeVoidAsync("lucide.createIcons");
@@ -798,7 +804,7 @@ namespace TrechtoStreamSDK.Client.Components
                               
                               if (firstRender)
                               {
-                                        Console.WriteLine($"Checking if should start cloud recording on join... {ViewModel.MeetingSettings.CloudRecordOnJoin} ");
+                                        AppLog.Log($"Checking if should start cloud recording on join... {ViewModel.MeetingSettings.CloudRecordOnJoin} ");
                                         if (ViewModel.MeetingSettings.CloudRecordOnJoin)
                                         {
                                                   if (ViewModel.MeetingParticipant.Id == ViewModel.Meeting.HostId)
@@ -816,7 +822,7 @@ namespace TrechtoStreamSDK.Client.Components
                              
                               if (RecordService is not null && MeetingService.CameraStream is not null )
                               {
-                                        await RecordService.SetRecordingParameters(JS, DotNetObjectReference.Create(RecordService),2000);
+                                        await RecordService.SetRecordingParameters(JS, ViewModel.MeetingParticipant.Id, DotNetObjectReference.Create(RecordService),2000);
                               }
 
                     }
@@ -827,10 +833,10 @@ namespace TrechtoStreamSDK.Client.Components
                               {
                                       //  RecordService.BaseUrl = baseurl;
 
-                                        Console.WriteLine("Fetching recording");
+                                        AppLog.Log("Fetching recording");
 
-                                        Console.WriteLine($"Invkoing JS StartCloudRecording {RecordService.IS_STREAM_STARTED}");
-                                        if (RecordService.IS_STREAM_STARTED==true) 
+                                        AppLog.Log($"Invkoing JS StartCloudRecording {RecordService.IsCurrentlyRecording}");
+                                        if (RecordService.IsCurrentlyRecording==true) 
                                         {
                                                   return;
                                         }
@@ -839,14 +845,15 @@ namespace TrechtoStreamSDK.Client.Components
 
                                                   var videoTrack= MeetingService.ScreenVideoTrack is not null ? MeetingService.ScreenVideoTrack : MeetingService.CameraVideoTrack;
                                                   var audioTrack= MeetingService.MicAudioTrack;
-                                                  await RecordService.AddUserStreams(ViewModel.MeetingParticipant.Id,audioTrack, videoTrack);
-                                                  await RecordService.StartRecorder();
-                                                  await RecordService.StartStreamUpload(ViewModel.Meeting.Id, ViewModel.MeetingParticipant.Id);//.Where(x => x.UserId == UserAuthService.Id).Select(x => x.Id).FirstOrDefault());
+                                                 
+                                                  await RecordService.StartRecordingSession();
+                                                  await RecordService.AddUserStreams(ViewModel.MeetingParticipant.Id, audioTrack, videoTrack);
+                                                  //await RecordService.SetP(ViewModel.Meeting.Id, ViewModel.MeetingParticipant.Id);//.Where(x => x.UserId == UserAuthService.Id).Select(x => x.Id).FirstOrDefault());
                                                   //// (ViewModel.FileName);
                                         }
                                         //await    RecordService.StartUpload(MeetSession.Meeting.Id,uploadUrl);
                               }
-                              Console.WriteLine($"Recording is null {RecordService is null} CloudRecordOnJoin: {ViewModel.MeetingSettings.CloudRecordOnJoin} {RecordService.IS_STREAM_STARTED}");
+                              AppLog.Log($"Recording is null {RecordService is null} CloudRecordOnJoin: {ViewModel.MeetingSettings.CloudRecordOnJoin} {RecordService.IsCurrentlyRecording}");
                     }
 
                     public async Task StopRecording()
@@ -864,7 +871,7 @@ namespace TrechtoStreamSDK.Client.Components
                                         // await RecordService.StopRecorder();
                                         ViewModel.IsRecording = false;
 
-                                        await RecordService.CompleteStreamSession();
+                                        await RecordService.StopRecordingSession();
                                         await ShowNotifyPopup("Meeting recording stopped and saved");
                               }
 

@@ -215,40 +215,40 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task<IJSObjectReference> GetScreenShareMediaAsync() 
                     {
-                              return await JSModule.InvokeAsync<IJSObjectReference>("StartScreenShare");
+                              return await JSModule!.InvokeAsync<IJSObjectReference>("StartScreenShare");
                     }
                     //, bool video,IJSObjectReference usermedia,bool addusermedia=true)=> await JSModule.InvokeAsync<IJSObjectReference>("StartScreenShare", audio, video,usermedia,addusermedia);
 
                     public async Task  ProduceAudioAsync(IJSObjectReference stream)
                     {
-                               await JSModule.InvokeVoidAsync("ProduceAudio", stream);
+                               await JSModule!.InvokeVoidAsync("ProduceAudio", stream);
                     }
                     public async Task ToggleVideoProducer(bool action) 
                     {
-                              await JSModule.InvokeVoidAsync("ToggleVideoProducer", action);
+                              await JSModule!.InvokeVoidAsync("ToggleVideoProducer", action);
                     }
                     public async Task ToggleAudioProducer(bool action)
                     {
-                              await JSModule.InvokeVoidAsync("ToggleAudioProducer", action);
+                              await JSModule!.InvokeVoidAsync("ToggleAudioProducer", action);
                     }
                     public async Task<IJSObjectReference> OpenMic() 
                     {
-                              return await JSModule.InvokeAsync<IJSObjectReference>("LoadMic");
+                              return await JSModule!.InvokeAsync<IJSObjectReference>("LoadMic");
                     }
                     public async Task  OpenCamera() 
                     {
-                               await JSModule.InvokeAsync<IJSObjectReference>("LoadCamera");
+                               await JSModule!.InvokeAsync<IJSObjectReference>("LoadCamera");
                     }
 
                     public async Task ProduceVideoAsync(IJSObjectReference stream)
                     {
-                             await JSModule.InvokeVoidAsync("ProduceVideo", stream);
+                             await JSModule!.InvokeVoidAsync("ProduceVideo", stream);
                     }
 
                     public async Task CreateConsumerAsync(string participantid, string kind, string consumerid, string producerid, string options)
                     {
                               Console.WriteLine("CreatingConsumerAsync .....");
-                               await JSModule.InvokeVoidAsync("CreateConsumer", participantid, kind, consumerid, producerid, options);
+                               await JSModule!.InvokeVoidAsync("CreateConsumer", participantid, kind, consumerid, producerid, options);
                               Console.WriteLine("Executed Create consumer");
                     }
                               

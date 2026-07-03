@@ -46,7 +46,7 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task<IJSObjectReference> CreateStream(IJSObjectReference? audioTrack, IJSObjectReference? videoTrack)
                     {
-                              Console.WriteLine($"Tracks : {audioTrack} ,{videoTrack}");
+                              AppLog.Log($"Tracks : {audioTrack} ,{videoTrack}");
                               return await BlazorJS.InvokeAsync<IJSObjectReference>("createMediaStream", audioTrack, videoTrack);
                     }
 
@@ -177,9 +177,9 @@ namespace TrechtoStreamSDK.Client.Services
                              
                               var videostream = await CreateStream(null, videoTrack);
 
-                              //Console.WriteLine($"AddPeerStream () {peerid}  stream  {JsonSerializer.Serialize(stream)} ");
+                              //AppLog.Log($"AddPeerStream () {peerid}  stream  {JsonSerializer.Serialize(stream)} ");
                               //var peerstream = new PeerRecordStream(peerid, new MediaStream(stream.GetAudioTracks()), new MediaStream(stream.GetVideoTracks()));
-                              Console.WriteLine($"Peer {peerid} ,Audio stream : {audiostream} , Video stream :{videostream}");
+                              AppLog.Log($"Peer {peerid} ,Audio stream : {audiostream} , Video stream :{videostream}");
                               ParticipantStreams.Add(peerid, new Tuple<IJSObjectReference?, IJSObjectReference?>(audiostream,videoTrack is not null?videostream:null));
                               if (this.RecorderStreamMerger is not null)
                               {
@@ -239,42 +239,51 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task PresentPeerStream(string peerid)
                     {
-            
-                              if (MediaRecorderService.IsRecording==false ) 
+                              try
                               {
-                                        return;
-                              }
-                              RequestingMemberStream = true;
-                              RequestedMemebrStreamId = peerid;
-                              if (RecorderStreamMerger is null) { return; }
-                              //JsonSerializer.Serialize($"ParticipantStreams : {JsonSerializer.Serialize(ParticipantStreams)}");
-                              KeyValuePair<string,Tuple<IJSObjectReference?, IJSObjectReference?>>? peerstream = ParticipantStreams.Where(x => x.Key == peerid).FirstOrDefault();
-                      
-                              if(peerstream is null  || peerstream.HasValue ==false) 
-                              {
-                                        return;
-                              }
-                              KeyValuePair<string, Tuple<IJSObjectReference?, IJSObjectReference?>>? memberpresenting = ParticipantStreams.Where(x => x.Key == MemberPresenting).FirstOrDefault();
-                             // Console.WriteLine(JsonSerializer.Serialize(peerstream));
-                              if(ParticipantStreams.Where(x => x.Key == peerid).Any() == false) 
-                              {
-                                        
-                                        return;
-                              }
-                              if (memberpresenting is not null)
-                              {
-                                        if (memberpresenting.Value.Value.Item2 is not null)
+                                        if (IS_STREAM_STARTED == false)
                                         {
-                                                  await RecorderStreamMerger.RemoveStreamAsync(memberpresenting.Value.Value.Item2);
+                                                  return;
+                                        }
+                                        if (MediaRecorderService!.IsRecording == false)
+                                        {
+                                                  return;
+                                        }
+                                        RequestingMemberStream = true;
+                                        RequestedMemebrStreamId = peerid;
+
+                                        if (RecorderStreamMerger is null) { return; }
+                                        //JsonSerializer.Serialize($"ParticipantStreams : {JsonSerializer.Serialize(ParticipantStreams)}");
+                                        KeyValuePair<string, Tuple<IJSObjectReference?, IJSObjectReference?>>? peerstream = ParticipantStreams.Where(x => x.Key == peerid).FirstOrDefault();
+
+                                        if (peerstream is null || peerstream.HasValue == false)
+                                        {
+                                                  return;
+                                        }
+                                        KeyValuePair<string, Tuple<IJSObjectReference?, IJSObjectReference?>>? memberpresenting = ParticipantStreams.Where(x => x.Key == MemberPresenting).FirstOrDefault();
+                                        // AppLog.Log(JsonSerializer.Serialize(peerstream));
+                                        if (ParticipantStreams.Where(x => x.Key == peerid).Any() == false)
+                                        {
+
+                                                  return;
+                                        }
+                                        if (memberpresenting is not null)
+                                        {
+
+                                                  if (memberpresenting.Value.Value.Item2 is not null)
+                                                  {
+                                                            await RecorderStreamMerger.RemoveStreamAsync(memberpresenting.Value.Value.Item2);
+                                                  }
+                                        }
+                                        if (peerstream.Value.Value.Item2 is not null)
+                                        {
+                                                  await RecorderStreamMerger.AddStreamAsync(peerstream.Value.Value.Item2);
+                                                  MemberPresenting = peerid;
+                                                  RequestingMemberStream = false;
+                                                  RequestedMemebrStreamId = string.Empty;
                                         }
                               }
-                              if (peerstream.Value.Value.Item2 is not null)
-                              {
-                                        await RecorderStreamMerger.AddStreamAsync(peerstream.Value.Value.Item2);
-                                        MemberPresenting = peerid;
-                                        RequestingMemberStream = false;
-                                        RequestedMemebrStreamId = string.Empty;
-                              }
+                              catch { }
                     }
 
                     public async Task PresentPeerStream(string peerid, int width, int height)
@@ -289,7 +298,7 @@ namespace TrechtoStreamSDK.Client.Services
                               }
                               if (peerstream.Value is not null)
                               {
-                                        Console.WriteLine($"Setting width and height {width}x{height}");
+                                        AppLog.Log($"Setting Video stream merger for peer {peerid} to width and height {width}x{height}");
                                         if (width != 0 && height != 0)
                                         {
                                                   await this.RecorderStreamMerger.SetOutputSizeAsync(width, height);
