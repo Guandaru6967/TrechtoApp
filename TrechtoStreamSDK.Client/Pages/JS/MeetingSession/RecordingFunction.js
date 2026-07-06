@@ -1,0 +1,499 @@
+﻿//import * as VideoStreamMerger from './video-merger.bundle';
+//var VideoStreamMerger = (() => { var t = { 618: function (t) { t.exports = function () { "use strict"; var t = { d: function (e, i) { for (var s in i) t.o(i, s) && !t.o(e, s) && Object.defineProperty(e, s, { enumerable: !0, get: i[s] }) }, o: function (t, e) { return Object.prototype.hasOwnProperty.call(t, e) }, r: function (t) { "undefined" != typeof Symbol && Symbol.toStringTag && Object.defineProperty(t, Symbol.toStringTag, { value: "Module" }), Object.defineProperty(t, "__esModule", { value: !0 }) } }, e = {}; t.r(e), t.d(e, { VideoStreamMerger: function () { return i } }); class i { constructor(t) { this.width = 720, this.height = 405, this.fps = 25, this._streams = [], this._frameCount = 0, this.clearRect = !0, this.started = !1, this.result = null, this.supported = null, this._canvas = null, this._ctx = null, this._videoSyncDelayNode = null, this._audioDestination = null, this._audioCtx = null; const e = window.AudioContext || window.webkitAudioContext, i = !(!window.AudioContext || !(new e).createMediaStreamDestination), s = !!document.createElement("canvas").captureStream; if (!(this.supported = i && s)) return; this.setOptions(t); const a = this._audioCtx = new e, o = this._audioDestination = null == a ? void 0 : a.createMediaStreamDestination(); this._videoSyncDelayNode = a.createDelay(5), this._videoSyncDelayNode.connect(o), this._setupConstantNode(), this.started = !1, this.result = null, this._backgroundAudioHack() } setOptions(t) { t = t || {}, this._audioCtx = t.audioContext || new AudioContext, this.width = t.width || this.width, this.height = t.height || this.width, this.fps = t.fps || this.fps, this.clearRect = void 0 === t.clearRect || t.clearRect } setOutputSize(t, e) { this.width = t, this.height = e, this._canvas && (this._canvas.setAttribute("width", this.width.toString()), this._canvas.setAttribute("height", this.height.toString())) } getAudioContext() { return this._audioCtx } getAudioDestination() { return this._audioDestination } getCanvasContext() { return this._ctx } _backgroundAudioHack() { if (this._audioCtx) { const t = this._createConstantSource(), e = this._audioCtx.createGain(); e && t && (e.gain.value = .001, t.connect(e), e.connect(this._audioCtx.destination), t.start()) } } _setupConstantNode() { if (this._audioCtx && this._videoSyncDelayNode) { const t = this._createConstantSource(); if (t) { t.start(); const e = this._audioCtx.createGain(); e.gain.value = 0, t.connect(e), e.connect(this._videoSyncDelayNode) } } } _createConstantSource() { if (this._audioCtx) { if (this._audioCtx.createConstantSource) return this._audioCtx.createConstantSource(); const t = this._audioCtx.createBufferSource(), e = this._audioCtx.createBuffer(1, 1, this._audioCtx.sampleRate); return e.getChannelData(0)[0] = 10, t.buffer = e, t.loop = !0, t } } updateIndex(t, e) { "string" == typeof t && (t = { id: t }), e = null == e ? 0 : e; for (let i = 0; i < this._streams.length; i++)t.id === this._streams[i].id && (this._streams[i].index = e); this._sortStreams() } _sortStreams() { this._streams = this._streams.sort(((t, e) => t.index - e.index)) } addMediaElement(t, e, i) { if ((i = i || {}).x = i.x || 0, i.y = i.y || 0, i.width = i.width || this.width, i.height = i.height || this.height, i.mute = i.mute || i.muted || !1, i.oldDraw = i.draw, i.oldAudioEffect = i.audioEffect, e instanceof HTMLVideoElement || e instanceof HTMLImageElement ? i.draw = (t, s, a) => { if (i.oldDraw) i.oldDraw(t, e, a); else { const s = null == i.width ? this.width : i.width, o = null == i.height ? this.height : i.height; t.drawImage(e, i.x, i.y, s, o), a() } } : i.draw = null, this._audioCtx && !i.mute) { const t = e._mediaElementSource || this._audioCtx.createMediaElementSource(e); e._mediaElementSource = t, t.connect(this._audioCtx.destination); const s = this._audioCtx.createGain(); t.connect(s), (e instanceof HTMLVideoElement || e instanceof HTMLAudioElement) && e.muted ? (e.muted = !1, e.volume = .001, s.gain.value = 1e3) : s.gain.value = 1, i.audioEffect = (t, e) => { i.oldAudioEffect ? i.oldAudioEffect(s, e) : s.connect(e) }, i.oldAudioEffect = null } this.addStream(t, i) } addStream(t, e) { if ("string" == typeof t) return this._addData(t, e); e = e || {}; const i = { isData: !1 }; i.x = e.x || 0, i.y = e.y || 0, i.width = e.width, i.height = e.height, i.draw = e.draw || null, i.mute = e.mute || e.muted || !1, i.audioEffect = e.audioEffect || null, i.index = null == e.index ? 0 : e.index, i.hasVideo = t.getVideoTracks().length > 0, i.hasAudio = t.getAudioTracks().length > 0; let s = null; for (let e = 0; e < this._streams.length; e++)this._streams[e].id === t.id && (s = this._streams[e].element); s || (s = document.createElement("video"), s.autoplay = !0, s.muted = !0, s.playsInline = !0, s.srcObject = t, s.setAttribute("style", "position:fixed; left: 0px; top:0px; pointer-events: none; opacity:0;"), document.body.appendChild(s), s.play().catch(null), i.hasAudio && this._audioCtx && !i.mute && (i.audioSource = this._audioCtx.createMediaStreamSource(t), i.audioOutput = this._audioCtx.createGain(), i.audioOutput.gain.value = 1, i.audioEffect ? i.audioEffect(i.audioSource, i.audioOutput) : i.audioSource.connect(i.audioOutput), i.audioOutput.connect(this._videoSyncDelayNode))), i.element = s, i.id = t.id || null, this._streams.push(i), this._sortStreams() } removeStream(t) { "string" == typeof t && (t = { id: t }); for (let e = 0; e < this._streams.length; e++) { const i = this._streams[e]; t.id === i.id && (i.audioSource && (i.audioSource = null), i.audioOutput && (i.audioOutput.disconnect(this._videoSyncDelayNode), i.audioOutput = null), i.element && i.element.remove(), this._streams[e] = null, this._streams.splice(e, 1), e--) } } _addData(t, e) { e = e || {}; const i = { isData: !0 }; i.draw = e.draw || null, i.audioEffect = e.audioEffect || null, i.id = t, i.element = null, i.index = null == e.index ? 0 : e.index, this._videoSyncDelayNode && this._audioCtx && i.audioEffect && (i.audioOutput = this._audioCtx.createGain(), i.audioOutput.gain.value = 1, i.audioEffect(null, i.audioOutput), i.audioOutput.connect(this._videoSyncDelayNode)), this._streams.push(i), this._sortStreams() } _requestAnimationFrame(t) { let e = !1; const i = setInterval((() => { !e && document.hidden && (e = !0, clearInterval(i), t()) }), 1e3 / this.fps); requestAnimationFrame((() => { e || (e = !0, clearInterval(i), t()) })) } start() { var t, e, i, s, a; this._canvas = document.createElement("canvas"), this._canvas.setAttribute("width", this.width.toString()), this._canvas.setAttribute("height", this.height.toString()), this._canvas.setAttribute("style", "position:fixed; left: 110%; pointer-events: none"), this._ctx = this._canvas.getContext("2d"), this.started = !0, this._requestAnimationFrame(this._draw.bind(this)), this.result = (null === (t = this._canvas) || void 0 === t ? void 0 : t.captureStream(this.fps)) || null; const o = null === (e = this.result) || void 0 === e ? void 0 : e.getAudioTracks()[0]; o && (null === (i = this.result) || void 0 === i || i.removeTrack(o)); const n = null === (s = this._audioDestination) || void 0 === s ? void 0 : s.stream.getAudioTracks(); n && n.length && (null === (a = this.result) || void 0 === a || a.addTrack(n[0])) } _updateAudioDelay(t) { this._videoSyncDelayNode && this._audioCtx && this._videoSyncDelayNode.delayTime.setValueAtTime(t / 1e3, this._audioCtx.currentTime) } _draw() { var t; if (!this.started) return; this._frameCount++; let e = 0; this._frameCount % 60 == 0 && (e = performance.now()); let i = this._streams.length; const s = () => { if (i--, i <= 0) { if (this._frameCount % 60 == 0) { const t = performance.now(); this._updateAudioDelay(t - e) } this._requestAnimationFrame(this._draw.bind(this)) } }; this.clearRect && (null === (t = this._ctx) || void 0 === t || t.clearRect(0, 0, this.width, this.height)), this._streams.forEach((t => { t.draw ? t.draw(this._ctx, t.element, s) : !t.isData && t.hasVideo ? (this._drawVideo(t.element, t), s()) : s() })), 0 === this._streams.length && s() } _drawVideo(t, e) { var i; const s = this.height, a = this.width, o = e.height || s, n = e.width || a; let d = e.x || 0, r = e.y || 0; try { null === (i = this._ctx) || void 0 === i || i.drawImage(t, d, r, n, o) } catch (t) { console.error(t) } } stop() { var t, e; this.started = !1, this._canvas = null, this._ctx = null, this._streams.forEach((t => { t.element && t.element.remove() })), this._streams = [], null === (t = this._audioCtx) || void 0 === t || t.close(), this._audioCtx = null, this._audioDestination = null, this._videoSyncDelayNode = null, null === (e = this.result) || void 0 === e || e.getTracks().forEach((t => { t.stop() })), this.result = null } destroy() { this.stop() } } return "undefined" != typeof window && (window.VideoStreamMerger = i), e }() } }, e = {}; function i(s) { var a = e[s]; if (void 0 !== a) return a.exports; var o = e[s] = { exports: {} }; return t[s].call(o.exports, o, o.exports, i), o.exports } i.n = t => { var e = t && t.__esModule ? () => t.default : () => t; return i.d(e, { a: e }), e }, i.d = (t, e) => { for (var s in e) i.o(e, s) && !i.o(t, s) && Object.defineProperty(t, s, { enumerable: !0, get: e[s] }) }, i.o = (t, e) => Object.prototype.hasOwnProperty.call(t, e), (() => { "use strict"; var t = i(618); window.VideoStreamMerger = t.VideoStreamMerger })() })();
+//import * as mediasoupClient from "video-stream-merger";
+//var VideoStreamMerger = require('video-stream-merger')
+import * as VideoStreamMerger from "video-stream-merger";
+var outputurl = "";
+
+var complete = false;
+var total_datasize = 0;
+var socketConnection = null;
+var MeetingId = "";
+var RecordingId = "";
+var ParticipantId = "";
+var UserId = "";
+var WebsocketEndpoint = "";
+const mimeType = 'video/webm';
+let nextByteStart = 0;
+const CHUNK_SIZE = 4 * 1024 * 1024;
+const maxRetries = 3; // Number of upload retry attempts
+const lockName = 'uploadLock'; // Used by Web Locks API for sequential uploads
+let activeUploads = 0; // Track number of chunks currently uploading
+let isFinalizing = false;
+
+let buffer = new Blob([], { type: mimeType });
+let bufferSize = 0;
+var mediarecorder = null;
+var socketSessionStarted = false;
+var RecordingSessionJSRef = null;
+var userstreams = new Map();
+var videomerger = new VideoStreamMerger();
+console.log("merer : ", videomerger)
+
+export async function StartRecordingSession() {
+ OpenSocketConnection();
+ await StartMediaRecorder();
+
+}
+export async function CompleteRecordingSession() {
+ await StopMediaRecorder();
+ // CompleteSocketSession();
+
+}
+export function PauseRecordingSession() {
+ PauseMediaRecorder();
+}
+export function ResumeRecordingSession() {
+ ResumeMediaRecorder();
+
+}
+export function SetupParameters({ recordingid, meetingid, userid, participantid, endpoint, recordingsession }) {
+ RecordingId = recordingid;
+ MeetingId = meetingid;
+ ParticipantId = participantid;
+ UserId = userid;
+ WebsocketEndpoint = endpoint;
+ RecordingSessionJSRef = recordingsession;
+ console.log("Parameters: ", { recordingid, meetingid, userid, participantid, endpoint, recordingsession });
+}
+function OpenSocketConnection() {
+ socketConnection = new WebSocket(WebsocketEndpoint);
+
+ socketConnection.addEventListener("open", async (event) => {
+  await HandleSocketOpenEvent(event);
+ });
+ socketConnection.addEventListener("close", (event) => {
+  HandleSocketCloseEvent(event);
+ });
+ socketConnection.addEventListener("error", (event) => {
+  HandleSocketErrorEvent(event);
+ })
+ // Listen for messages
+ socketConnection.addEventListener("message", (event) => {
+  console.log("Message from server ", event.data);
+  HandleSocketMessageEvent(event.data);
+  //socketConnection.
+ });
+
+}
+
+function CloseSocketConnection() {
+ socketConnection.close();
+ socketConnection = null;
+}
+async function UploadMediaData(data) {
+ if (socketConnection) {
+  await RecordingSessionJSRef.invokeMethodAsync("OnJsBytesUploaded", data.size);
+  // console.log(data);
+  socketConnection.send(await data.arrayBuffer());
+  //console.log("data uploaded successfully");
+  return true;
+ }
+ return false;
+}
+async function CompleteSocketSession() {
+ console.log("sending recording complete...");
+ socketConnection.send(JSON.stringify({ "MeetingId": MeetingId, "Data": MeetingId, "RecordingId": RecordingId, "UserId": UserId, "Message": "CompleteRecordingStream" }));
+ console.log("sent recording complete");
+ //Set to complete
+ socketSessionStarted = false;
+ await socketConnection.close();
+
+
+}
+
+function InitSocketStreamSession() {
+ if (socketSessionStarted == false && isFinalizing == false) {
+  var data = { "MeetingId": MeetingId, "Data": JSON.stringify({ "MeetingId": MeetingId, "ParticipantId": ParticipantId, "RecordingId": RecordingId, "UserId": UserId }), "Message": "StartRecordingStream" };
+  socketConnection.send(JSON.stringify(data));
+
+  socketSessionStarted = true;
+ }
+}
+function HandleSocketMessageEvent(event) {
+ console.log("the message ", event);
+}
+function HandleSocketErrorEvent(event) {
+
+}
+async function HandleSocketCloseEvent(event) {
+ console.log(socketConnection.readyState, WebSocket.OPEN, socketConnection.readyState != WebSocket.OPEN);
+ if (socketSessionStarted && socketConnection.readyState != WebSocket.OPEN) {
+  OpenSocketConnection();
+
+ }
+ await RecordingSessionJSRef.invokeMethodAsync("OnJsSocketClosed", true);
+}
+async function HandleSocketOpenEvent(event) {
+ InitSocketStreamSession();
+ await RecordingSessionJSRef.invokeMethodAsync("OnJsSocketOpened");
+ await ConfirmOpen();
+}
+
+
+var confirmed = false;
+async function ConfirmOpen() {
+ if (!confirmed) {
+  if (mediarecorder.state == "recording" && socketConnection.readyState == WebSocket.OPEN) {
+   await RecordingSessionJSRef.invokeMethodAsync("OnJSRecordingReady");
+   confirmed = true;
+  }
+ }
+}
+async function StartMediaRecorder() {
+ if (!mediarecorder) {
+  mediarecorder = new MediaRecorder(outputStream);
+  mediarecorder.ondataavailable = async (event) => {
+   //await ConfirmOpen();
+   await RecordingSessionJSRef.invokeMethodAsync("OnJsBytesRecorded", event.data.size);
+   if (socketSessionStarted) {
+    total_datasize += event.data.size;
+    //UploadMediaData(event.data);
+    /*  if (event.data.size > 0) {
+       chunks.push(event.data);
+      }*/
+    if (event.data.size > 0 && !isFinalizing) {
+     // Combine the new data with our existing buffer
+     // We use a Blob to efficiently handle large binary data
+     // The type must match what we specified when creating the MediaRecorder
+     console.log("adding to buffer");
+     buffer = new Blob([buffer, event.data], { type: mimeType });
+     console.log("buffer size now is :", buffer.size);
+     bufferSize += event.data.size;
+
+     // Keep processing chunks as long as we have enough data
+     // This ensures we maintain a consistent chunk size of 8MB (CHUNK_SIZE)
+     // which is required by Mux's direct upload API
+
+     while (bufferSize >= CHUNK_SIZE && socketConnection.readyState == WebSocket.OPEN) {
+      // Extract exactly CHUNK_SIZE bytes from the start of our buffer
+      console.log("buffer before cut: ", buffer.size);
+      const chunk = buffer.slice(0, CHUNK_SIZE);
+
+      // Keep the remainder in the buffer for the next chunk
+      buffer = buffer.slice(CHUNK_SIZE);
+      console.log("buffer cut to  size :  ", buffer.size);
+      bufferSize -= CHUNK_SIZE;
+
+      // Upload this chunk, passing false for isFinalChunk since we're still recording
+      // nextByteStart tracks where in the overall file this chunk belongs
+      await uploadChunk(chunk, nextByteStart, false);
+
+      // Increment our position tracker by the size of the chunk we just uploaded
+      nextByteStart += chunk.size;
+     }
+     // Any remaining data stays in the buffer until we get more from ondataavailable
+    }
+   }
+  };
+
+  mediarecorder.start(1500);
+  mediarecorder.onstop = () => {
+  };
+  mediarecorder.onerror = async (event) => {
+   if (RecordingSessionJSRef) {
+    await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingError");
+   }
+  }
+
+  if (RecordingSessionJSRef) {
+   await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingStarted");
+   await ConfirmOpen();
+  }
+ }
+}
+async function StopMediaRecorder() {
+ mediarecorder.stop();
+ isFinalizing = true;
+ // Wait for any in-progress chunk uploads to complete
+ // Check every 100ms until all uploads are done
+ while (activeUploads > 0) {
+  await new Promise(resolve => setTimeout(resolve, 100));
+ }
+ // If there's any remaining data in the buffer that hasn't been uploaded yet
+ // Upload it as the final chunk (isFinalChunk = true)
+ if (buffer.size > 0) {
+  console.log("uploading final bytes of the stream");
+  var success = await uploadChunk(buffer, nextByteStart, true);
+  if (success) {
+
+   nextByteStart += buffer.size;
+   buffer = new Blob([], { type: mimeType });
+
+   CompleteSocketSession();
+
+  }
+
+ }
+ isFinalizing = false;
+}
+
+function PauseMediaRecorder() {
+ mediarecorder.pause();
+}
+function ResumeMediaRecorder() {
+ mediarecorder.resume();
+}
+
+async function uploadChunk(chunk, byteStart, isFinalChunk) {
+ // Calculate the end byte position for this chunk by adding chunk size to start position
+ // Subtract 1 since byte ranges are inclusive (e.g. bytes 0-499 is 500 bytes)
+ const byteEnd = byteStart + chunk.size - 1;
+
+ // For the total size in the Content-Range header:
+ // - If this is the final chunk, use the actual total size (byteEnd + 1)
+ // - Otherwise use '*' since we don't know the final size yet
+ const totalSize = isFinalChunk ? byteEnd + 1 : '*';
+
+ // Set required headers for resumable upload:
+ // - Content-Length: Size of this chunk in bytes
+ // - Content-Range: Byte range being uploaded in format "bytes START-END/TOTAL"
+ console.log(`bytes ${byteStart}-${byteEnd}/${totalSize}`);
+
+
+ let attempt = 0;
+ let success = false;
+
+ // Use Web Locks API to enforce sequential uploads
+ await navigator.locks.request(lockName, async () => {
+  activeUploads++;
+  while (attempt < maxRetries && !success) {
+   try {
+    console.log("uploading chunk of size :", chunk.size);
+    success = await UploadMediaData(chunk);
+   }
+   catch (error) {
+    //increment the attempt counter and retry after a delay (exponential backoff)
+    attempt++;
+    if (attempt < maxRetries) {
+     await new Promise(resolve => setTimeout(resolve, attempt * 1000)); // Exponential backoff
+    }
+    else {
+     throw error;
+    }
+   }
+  }
+  activeUploads--;
+ });
+
+ return success;
+}
+
+
+
+export function SetVideoTrack() {
+
+}
+
+export function AddAudio(userid, audiotrack) {
+
+}
+export function RemoveAudio() {
+}
+
+let canvas = null;
+let ctx = null;
+let outputWidth = 0;
+let outputHeight = 0;
+
+let audioCtx = null;
+let audioDestination = null;
+const audioSources = new Map(); // MediaStreamTrack -> { sourceNode }
+
+let activeVideoEl = null;
+let activeVideoTrack = null;
+let drawGeneration = 0;
+let rvfcHandle = null;
+let rafHandle = null;
+
+let cachedSrcW = -1;
+let cachedSrcH = -1;
+let cachedFit = null;
+
+let outputStream = null;
+
+/** Centered, scale-down-only fit rect: never upscales a smaller source. */
+function computeFitRect(srcW, srcH, dstW, dstH) {
+ const scale = Math.min(1, dstW / srcW, dstH / srcH);
+ const w = Math.round(srcW * scale);
+ const h = Math.round(srcH * scale);
+ return { x: Math.round((dstW - w) / 2), y: Math.round((dstH - h) / 2), w, h };
+}
+
+function drawFrame() {
+ const v = activeVideoEl;
+ let fit = null;
+
+ if (v && v.readyState >= 2 && v.videoWidth > 0) {
+  if (v.videoWidth !== cachedSrcW || v.videoHeight !== cachedSrcH) {
+   cachedSrcW = v.videoWidth;
+   cachedSrcH = v.videoHeight;
+   cachedFit = computeFitRect(cachedSrcW, cachedSrcH, outputWidth, outputHeight);
+  }
+  fit = cachedFit;
+ }
+
+ const fullyCovers = fit && fit.x === 0 && fit.y === 0 && fit.w === outputWidth && fit.h === outputHeight;
+ if (!fullyCovers) {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, outputWidth, outputHeight);
+ }
+ if (fit) ctx.drawImage(v, fit.x, fit.y, fit.w, fit.h);
+}
+
+function cancelScheduledDraw() {
+ if (rvfcHandle != null && activeVideoEl?.cancelVideoFrameCallback) {
+  activeVideoEl.cancelVideoFrameCallback(rvfcHandle);
+ }
+ rvfcHandle = null;
+ if (rafHandle != null) cancelAnimationFrame(rafHandle);
+ rafHandle = null;
+}
+
+/**
+ * Draws exactly once per real decoded video frame via
+ * requestVideoFrameCallback when available (falls back to
+ * requestAnimationFrame on browsers without it). When there's no active
+ * video, paints a single black frame and goes fully idle - zero ongoing
+ * per-frame cost until AddVideoTrack() is called again.
+ */
+function scheduleDraw() {
+ const myGen = drawGeneration;
+ const v = activeVideoEl;
+
+ if (!v) {
+  drawFrame();
+  return;
+ }
+
+ if (typeof v.requestVideoFrameCallback === 'function') {
+  rvfcHandle = v.requestVideoFrameCallback(() => {
+   if (myGen !== drawGeneration) return; // a swap happened mid-flight
+   drawFrame();
+   scheduleDraw();
+  });
+ } else {
+  rafHandle = requestAnimationFrame(() => {
+   if (myGen !== drawGeneration) return;
+   drawFrame();
+   scheduleDraw();
+  });
+ }
+}
+
+// ------------------------------------------------------------------
+// Public API
+// ------------------------------------------------------------------
+
+/** Call once before anything else. Returns the stable output MediaStream. */
+export function InitMixer({ width = 1920, height = 1080, frameRate = 30 } = {}) {
+ outputWidth = width;
+ outputHeight = height;
+
+ canvas = document.createElement('canvas');
+ canvas.width = width;
+ canvas.height = height;
+ ctx = canvas.getContext('2d', { alpha: false });
+
+ audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+ if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+ audioDestination = audioCtx.createMediaStreamDestination();
+
+ const videoOut = canvas.captureStream(frameRate).getVideoTracks()[0];
+ const audioOut = audioDestination.stream.getAudioTracks()[0];
+ outputStream = new MediaStream([videoOut, audioOut]);
+
+ drawFrame(); // paint an initial black frame so the output isn't blank
+ return outputStream;
+}
+
+/** Returns the output MediaStream (same instance for the mixer's lifetime). */
+export function GetOutputStream() {
+ return outputStream;
+}
+
+/** Swap which video track is drawn into the output. Output resolution stays fixed at InitMixer's size. */
+export function AddVideoTrack(track) {
+ console.log("video track to add: ", track);
+ if (!track || track.kind !== 'video') { console.warn('AddVideoTrack: expected a video track'); return; }
+
+ drawGeneration++;
+ cancelScheduledDraw();
+
+ const prevEl = activeVideoEl;
+
+ const el = document.createElement('video');
+ el.muted = true;
+ el.playsInline = true;
+ el.srcObject = new MediaStream([track]);
+ el.play().catch(() => { });
+
+ activeVideoEl = el;
+ activeVideoTrack = track;
+ cachedSrcW = -1; // force fit-rect recompute for the new source's dimensions
+ cachedSrcH = -1;
+
+ track.addEventListener('ended', () => {
+  if (activeVideoTrack === track) RemoveVideoTrack();
+ }, { once: true });
+
+ // Tear down the previous element only after the new one is wired up,
+ // so there's no dropped/black frame in between.
+ if (prevEl) { prevEl.pause(); prevEl.srcObject = null; }
+
+ scheduleDraw();
+ console.log("added video track successfully");
+}
+
+/** Stop drawing any video (output shows black) without affecting audio. */
+export function RemoveVideoTrack() {
+ drawGeneration++;
+ cancelScheduledDraw();
+
+ if (activeVideoEl) { activeVideoEl.pause(); activeVideoEl.srcObject = null; }
+ activeVideoEl = null;
+ activeVideoTrack = null;
+ cachedFit = null;
+
+ scheduleDraw(); // paints one black frame, then stays idle
+}
+
+/** Mix an additional audio track into the output. Safe to call with any number of tracks. */
+export function AddAudioTrack(track) {
+ if (!track || track.kind !== 'audio') { console.warn('AddAudioTrack: expected an audio track'); return; }
+ if (audioSources.has(track)) return; // already mixed in
+ //console.log("the track", track);
+ const sourceNode = audioCtx.createMediaStreamSource(new MediaStream([track]));
+ sourceNode.connect(audioDestination);
+ audioSources.set(track, { sourceNode });
+
+ track.addEventListener('ended', () => RemoveAudioTrack(track), { once: true });
+}
+
+/** Remove one specific audio track from the mix. Other mixed-in tracks are unaffected. */
+export function RemoveAudioTrack(track) {
+ const entry = audioSources.get(track);
+ if (!entry) return;
+ entry.sourceNode.disconnect();
+ audioSources.delete(track);
+}
+
+/** Tears down the draw loop, audio graph, and the output stream's own tracks. */
+export function DisposeMixer() {
+ drawGeneration++;
+ cancelScheduledDraw();
+
+ if (activeVideoEl) { activeVideoEl.pause(); activeVideoEl.srcObject = null; }
+ activeVideoEl = null;
+ activeVideoTrack = null;
+
+ for (const { sourceNode } of audioSources.values()) sourceNode.disconnect();
+ audioSources.clear();
+
+ audioCtx?.close();
+ outputStream?.getTracks().forEach((t) => t.stop());
+ outputStream = null;
+ canvas = null;
+ ctx = null;
+}
+

@@ -107,7 +107,11 @@ namespace TrechtoStreamSDK.Client.Services
                                       //  throw new Exception("Participant is null .....");
                                         return;
                               }
-                              if (participant.ProducerTracks.AudioProducerId == producerid || participant.ProducerTracks.SecondaryAudioProducerId == producerid || participant.ProducerTracks.VideoProducerId == producerid)
+                              if(participant.ProducerTracks is null) 
+                              {
+                                        return;
+                              }
+                              if (participant!.ProducerTracks!.AudioProducerId == producerid || participant!.ProducerTracks!.SecondaryAudioProducerId == producerid || participant!.ProducerTracks!.VideoProducerId == producerid)
                               {
                                         participant.Connected = true;
 

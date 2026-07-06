@@ -442,20 +442,25 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task SetMemberAudioTrack(string participant, IJSObjectReference audioTrack)
                     {
-
+                              IJSObjectReference? audio_track = null;
+                              IJSObjectReference? video_track = null;
+                     
                               if (ParticipantStreams.TryGetValue(participant, out var existing))
                               {
                                         if (audioTrack is not null)
                                         {
                                                     await BlazorJS.InvokeAsync<IJSObjectReference>("AddAudioTrack",  audioTrack);
                                         }
+                                        audio_track = audioTrack;
+                                        video_track = existing.Item2;
+
                               }
                               else
                               {
                                      //   audioStream = await CreateStream(audioTrack, null);
                               }
 
-                              ParticipantStreams[participant] = new(audioTrack, null);
+                              ParticipantStreams[participant] = new(audio_track, video_track);
                               //await BlazorJS.InvokeVoidAsync("mergerAddStream", _jsMergerRef, audioStream);
                     }
 
@@ -470,24 +475,26 @@ namespace TrechtoStreamSDK.Client.Services
                                         current_videotrack = existing.Item2;
                               }
                               Console.WriteLine($"Requested Member stream {MemberPresenting}  == participant {participant}, is requesting ?{RequestingMemberStream}");
-                                 if (MemberPresenting == participant) 
+                              if (MemberPresenting == participant) 
                                         {
-                                                  AppLog.Log("Removing Main Video track");
-                                                  await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
-                                                  AppLog.Log("Adding Video track");
+                                                  //AppLog.Log("Removing Main Video track");
+                                                 // await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
+                                                  AppLog.Log("Adding Video track for presenter");
                                                   try
                                                   {
                                                             await BlazorJS.InvokeVoidAsync("AddVideoTrack", videoTrack);
                                                             AppLog.Log("Set presenter video track");
                                                   }
-                                                  catch { }
+                                                  catch 
+                                                  {
+                                                            //AppLog.Log("Failed to set presenter video track");
+                                        }
                                                   MemberPresenting = participant;
                                                   RequestingMemberStream = false;
                                                   RequestedMemebrStreamId = string.Empty;
                                         }
-                              
-
                               ParticipantStreams[participant] = new(audio_track, videoTrack);
+                              
                     }
 
                     public async Task ReplaceUserAudioTrack(IJSObjectReference newTrack)
@@ -510,7 +517,7 @@ namespace TrechtoStreamSDK.Client.Services
 
 
                              ParticipantStreams[ViewModel.MeetingParticipant.Id] = new(entry.Item1, newTrack);
-                              await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
+                              //await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
                     }
 
                     public async Task AddPeerStream(string peerid, IJSObjectReference audioTrack, IJSObjectReference videoTrack)
@@ -556,16 +563,18 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               if (!_jsSocketOpen || !_jsRecorderRunning) return;
                               if (!ParticipantStreams.ContainsKey(peerid)) return;
-
+                              //Console.WriteLine9
                               RequestingMemberStream = true;
                               RequestedMemebrStreamId = peerid;
 
-                              if (ParticipantStreams.TryGetValue(MemberPresenting, out var presenting) && presenting.Item2 is not null)
-                                        await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
-
+                              /*       if (ParticipantStreams.TryGetValue(MemberPresenting, out var presenting) && presenting.Item2 is not null)
+                                               await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
+       */
+                              var user = ParticipantStreams.Where(x => x.Key == peerid).FirstOrDefault();
+                              AppLog.Log($"user is valid {user!.Value!.Item1 is null} {user!.Value!.Item2 is null}");
                               if (ParticipantStreams.TryGetValue(peerid, out var peer) && peer.Item2 is not null)
                               {
-                                        await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
+                                     //await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
                                         try
                                         {
                                                   await BlazorJS.InvokeVoidAsync("AddVideoTrack", peer.Item2);
@@ -579,6 +588,7 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         RequestingMemberStream = true;
                                         RequestedMemebrStreamId = peerid;
+                                        AppLog.Log($"Requesting stream for user  {peerid}");
                               }
                     }
 
@@ -589,7 +599,7 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         try
                                         {
-                                                  await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
+                                              //  await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
                                         }
                                         catch { }
                                         await BlazorJS.InvokeVoidAsync("AddVideoTrack",  peer.Item2);

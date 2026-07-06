@@ -315,11 +315,8 @@ namespace TrechtoStreamSDK.Client.Components
                                         participant!.Screen = true;
                                         await ToggleView(participantid);
                                         MemberPresenting = participantid;
-                                     /*   try
-                                        {
-                                                  await RecordService!.PresentPeerStream(participantid);
-                                        }
-                                        catch { }*/
+                                        await RecordService!.PresentPeerStream(participantid);
+                                        
                                         return;
                               }
                               if (participantid != SelectedParticipant!.ParticipantId)
