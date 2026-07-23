@@ -84,6 +84,7 @@ namespace TrechtoStreamingSDK.Services
                               return result;
                     }
           }
+          
           public class ListChunkBuffer
           {
 
@@ -187,6 +188,8 @@ namespace TrechtoStreamingSDK.Services
                     public string filesession { get; set; } = Guid.NewGuid().ToString();
                     public string UserId { get; set; } = string.Empty;
                     public string MeetingId { get; set; } = string.Empty;
+                    public bool HasReceivedComplete { get; set; } = false;
+                    public bool HasData { get => MediaBuffer.DataAvailable() > 0; }
           }
           public class MeetingRecordingEventArgs : EventArgs
           {
@@ -224,8 +227,18 @@ namespace TrechtoStreamingSDK.Services
 
                     public void RemoveRecordingSession(string recordingId)
                     {
+                              
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
+                              if(session is not null) 
+                              {
+                                        if (session.HasData) 
+                                        {
+                                                  return;
+                                        }
+                              }
+                              Console.WriteLine($"Recording Sessions A {JsonSerializer.Serialize(RecordingSession.Select(x=>x.RecordingId))}");
                               RecordingSession = new ConcurrentBag<RecordSession>(RecordingSession.Except(new List<RecordSession> { session }));
+                              Console.WriteLine($"Recording Sessions B {JsonSerializer.Serialize(RecordingSession.Select(x => x.RecordingId))}");
                     }
 
                     public void PushBlob(byte[] data, string recordingId)
@@ -270,7 +283,11 @@ namespace TrechtoStreamingSDK.Services
                                                   //throw new HttpRequestException($"Chunk upload failed with status code: {response.StatusCode}");
                                         }
                               }
-                              catch { return false; }
+                              catch(Exception e)
+                              {
+                                        AppLog.Log($"Error uploading data chunk :  {e.Message }");
+                                        return false;
+                              }
                               return false;
 
 
@@ -324,11 +341,12 @@ namespace TrechtoStreamingSDK.Services
                     public async Task CompleteUpload(string recordingId)
                     {
 
+                              AppLog.Log($"Recording ids : {JsonSerializer.Serialize(RecordingSession.Select(x=>x.RecordingId))}");
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
                               if (session is not null)
                               {
                                         var data = session.MediaBuffer.GetAllRemaining();
-                                        // Console.WriteLine("Uploading data of chunk size");
+                                        //Console.WriteLine("Uploading data of chunk size");
                                         if (data.Length > 0)
                                         {
                                                   //     await TestSession(recordingId, session.TestData.GetAllRemaining());
@@ -414,7 +432,7 @@ namespace TrechtoStreamingSDK.Services
                                                             //Sets data to MediaProcessor Buffer
                                                             if (session.IsOnComplete)
                                                             {
-
+                                                                      Console.WriteLine($"Session {session.MeetingId} has data of size {session.MediaBuffer.DataAvailable()}/{CHUNK_SIZE} ");
                                                                       if (session.MediaBuffer.DataAvailable() >= CHUNK_SIZE)
                                                                       {
 
@@ -423,7 +441,7 @@ namespace TrechtoStreamingSDK.Services
                                                                       }
                                                                       else
                                                                       {
-                                                                                Console.WriteLine("Uploading all data available in session since [COMPLETE].");
+                                                                                Console.WriteLine($"Uploading all data available in session  {session.MeetingId}/{session.RecordingId} since [COMPLETE].");
                                                                                 await RecordingSessService.CompleteUpload(session.RecordingId);
                                                                       }
 
@@ -433,11 +451,14 @@ namespace TrechtoStreamingSDK.Services
                                                                       if (session.RecordingId != string.Empty)
                                                                       {
                                                                                 var recording = await MeetingsRepository.GetMeetingRecording(session.RecordingId);
-                                                                                Console.WriteLine("Meeting restored ...");
-                                                                                recording.EndTime = DateTime.UtcNow;
-                                                                                //recording.Duration = (recording.EndTime - recording.StartTime).TotalSeconds;
-                                                                                recording.State = RecordingStatus.COMPLETE;
-                                                                                await MeetingsRepository.UpdateMeetingRecording(recording);
+                                                                                if (recording is not null)
+                                                                                {
+                                                                                          Console.WriteLine("Meeting restored ...");
+                                                                                          recording.EndTime = DateTime.UtcNow;
+                                                                                          //recording.Duration = (recording.EndTime - recording.StartTime).TotalSeconds;
+                                                                                          recording.State = RecordingStatus.COMPLETE;
+                                                                                          await MeetingsRepository.UpdateMeetingRecording(recording);
+                                                                                }
 
                                                                       }
                                                                       Console.WriteLine($"Removing Recording session");
@@ -445,7 +466,7 @@ namespace TrechtoStreamingSDK.Services
                                                                       //        Console.WriteLine($"Session list {JsonSerializer.Serialize(RecordingSessService.RecordingSession.ToList())}");
 
                                                                       RecordingSessService.RemoveRecordingSession(session.RecordingId);
-
+                                                                      
                                                                       continue;
                                                             }
                                                             else
@@ -514,6 +535,7 @@ namespace TrechtoStreamingSDK.Services
 
                     private RecordingSingleton RecordService { get; set; }
 
+                    
                     public ListChunkBuffer BufferManager { get; set; } = new ListChunkBuffer();
 
                     IMeetingsRepository MeetingsRepository { get; set; }
@@ -577,8 +599,8 @@ namespace TrechtoStreamingSDK.Services
                               {
 
                                         var request = JsonSerializer.Deserialize<MeetingRecordingStartRequest>(packetmessage.Data);
-
-                                        var session = RecordService.RecordingSession.FirstOrDefault(x => x.UserId == packetmessage.UserId);
+                                        AppLog.Log($"Checking if User id {packetmessage!.UserId} has recordings of meeting id  {packetmessage!.MeetingId}   \n  recording user ids {JsonSerializer.Serialize(RecordService.RecordingSession.Select(x=>x.UserId).ToList())} \n recording meeting ids {JsonSerializer.Serialize(RecordService.RecordingSession.Select(x=>x.MeetingId).ToList())} ");
+                                        var session = RecordService.RecordingSession.FirstOrDefault(x => x.UserId == packetmessage.UserId && packetmessage!.MeetingId==x.MeetingId);
                                         if (session is not null)
                                         {
                                                   session.IsOnComplete = true;
@@ -588,7 +610,7 @@ namespace TrechtoStreamingSDK.Services
                                         var uploadresponse = await CreateRecordingUpload(recordid, meeting.Title);
 
                                         var recording = new MeetingRecordingEntity { Id = recordid, MeetingId = request.MeetingId, PassCode = meeting.PassCode, StartTime = DateTime.UtcNow, RecordingParticipantId = request.ParticipantId, Title = meeting.Title, State = RecordingStatus.ONGOING, VideoUrl = uploadresponse.Data.Url, UploadId = uploadresponse.Data.Id };
-                                        Console.WriteLine($"recording : {JsonSerializer.Serialize(recording)}");
+                                       AppLog.Log($"recording : {JsonSerializer.Serialize(recording)}");
                                         await MeetingsRepository.AddMeetingRecording(recording);
                                         await RecordService.StartRecordingSession(request.MeetingId, recordid, request.UserId, uploadresponse.Data.Url);
 
@@ -599,11 +621,12 @@ namespace TrechtoStreamingSDK.Services
                               else if (packetmessage.Message == "CompleteRecordingStream")
                               {
                                         var session = RecordService.RecordingSession.FirstOrDefault(x => x.UserId == packetmessage.UserId && x.MeetingId==packetmessage.MeetingId);
-                                        Console.WriteLine($"Completing stream for user id {packetmessage.UserId} {packetmessage.MeetingId}........");
+                                        Console.WriteLine($"Completing stream for user id {packetmessage.UserId} {packetmessage.MeetingId} \n existing meeting ids{JsonSerializer.Serialize(RecordService.RecordingSession.Select(x=>x.MeetingId).ToList())} \n existing userids {JsonSerializer.Serialize(RecordService.RecordingSession.Select(x=>x.UserId).ToList())}........");
                                         if (session is not null)
                                         {
                                                   
                                                   session.IsOnComplete = true;
+                                                  session.HasReceivedComplete = true;
                                                   Console.WriteLine($"Completed stream for user id {packetmessage.UserId} {packetmessage.MeetingId}........");
                                         }
                                 

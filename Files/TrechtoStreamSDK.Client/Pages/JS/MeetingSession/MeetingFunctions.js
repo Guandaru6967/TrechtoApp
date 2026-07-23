@@ -374,6 +374,15 @@ export function CloseTrack(track) {
  }
 }
 
+export function CloseStream(stream)
+{
+ if (!stream) return;
+
+ stream.getTracks().forEach(track => {
+  track.stop();
+ });
+}
+
 export function AttachUserStream(stream, participantid) {
  var videoelement = document.getElementById(`video-${participantid}`);
  if (videoelement) {

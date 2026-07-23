@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+[Unit]
+Description=Trechto
+
+[Service]
+WorkingDirectory=/root/Trechto/publish/
+ExecStart=/usr/bin/dotnet /root/Trechto/publish/TrechtoStreamSDK.dll
+Restart=always
+# Restart service after 10 seconds if the dotnet service crashes:
+RestartSec=10
+KillSignal=SIGINT
+SyslogIdentifier=dotnet-TrechtoStreamSDK
+User=root
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
+
+[Install]
+WantedBy=multi-user.target

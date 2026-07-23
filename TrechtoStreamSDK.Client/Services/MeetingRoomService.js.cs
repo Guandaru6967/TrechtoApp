@@ -12,13 +12,13 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task LoadCameraVideoTrack(IJSObjectReference track) 
                     {
                               CameraVideoTrack = track;
-                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM.MeetingParticipant.Id, Track = track });
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM!.MeetingParticipant.Id, Track = track });
                     }
                     [JSInvokable]
                     public async Task LoadScreenVideoTrack(IJSObjectReference track)
                     {
                               ScreenVideoTrack = track;
-                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM.MeetingParticipant.Id, Track = track });
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM!.MeetingParticipant.Id, Track = track });
                     }
                     [JSInvokable]
                     public async Task LoadScreenAudioTrack(IJSObjectReference track)
@@ -29,17 +29,17 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task LoadMicAudioTrack(IJSObjectReference track)
                     {
                               MicAudioTrack = track;
-                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM.MeetingParticipant.Id, Track = track });
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = "video", ParticipantId = MeetingVM!.MeetingParticipant.Id, Track = track });
                     }
                     [JSInvokable]
                     public bool OnBeforePageUnload()
                     {
-                              return MeetingVM.IsRecording && !(connection.State==HubConnectionState.Connected);
+                              return MeetingVM!.IsRecording && !(connection!.State==HubConnectionState.Connected);
                     }
                     [JSInvokable]
                     public async Task SetMemberResolution(string participantid,int width,int height) 
                     {
-                              var participant=MeetingVM.MemberTracks.FirstOrDefault(x => x.ParticipantId == participantid);
+                              var participant=MeetingVM!.MemberTracks.FirstOrDefault(x => x.ParticipantId == participantid);
                               if(participant is not null) 
                               {
                                         participant.Width = width;
@@ -80,9 +80,9 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task SetVideoState(bool state) 
                     {
-                              MeetingVM.MeetingParticipant.Camera = state;
+                              MeetingVM!.MeetingParticipant.Camera = state;
                               await InvokeToggleMemberStream();
-                              Console.WriteLine($"Meeting Camera state {state}");
+                              AppLog.Log($"Meeting Camera state {state}");
                               
                     }
                     [JSInvokable]
@@ -93,14 +93,14 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task SetAudioState(bool state)
                     {
-                              MeetingVM.MeetingParticipant.Mic = state;
+                              MeetingVM!.MeetingParticipant.Mic = state;
                     }
                     [JSInvokable]
                     public async Task AddMemberTrack(string participantid, string kind, string consumerid, string producerid, IJSObjectReference track)
                     {
-                              Console.WriteLine($"Adding member track  {track is null} of type {kind} {track}  participantid  : {participantid} participants : {JsonSerializer.Serialize(MeetingVM!.Participants.Select(x=>x.ParticipantId).ToList())} {JsonSerializer.Serialize(MeetingVM!.Participants.Where(x => x.ParticipantId==participantid).ToList())} ");
+                              AppLog.Log($"Adding member track  {track is null} of type {kind} {track}  participantid  : {participantid} participants : {JsonSerializer.Serialize(MeetingVM!.Participants.Select(x=>x.ParticipantId).ToList())} {JsonSerializer.Serialize(MeetingVM!.Participants.Where(x => x.ParticipantId==participantid).ToList())} ");
                               var participant = MeetingVM.Participants.Where(x => x.ParticipantId == participantid).FirstOrDefault();
-                              Console.WriteLine($" Participant : {JsonSerializer.Serialize(participant)}");
+                              AppLog.Log($" Participant : {JsonSerializer.Serialize(participant)}");
                               participant.Connecting = false;
                               if(participant is  null) 
                               {
@@ -120,12 +120,18 @@ namespace TrechtoStreamSDK.Client.Services
                               OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = kind, ParticipantId = participantid, Track = track });
                               MeetingVM.IsJoining = MeetingVM.Participants.All(x => x.Connected);
                               OnMeetingLoaded?.Invoke(this, new EventArgs());
-                              Console.WriteLine($"IsJoinedMeeting  :{kind} isjoining : {MeetingVM.IsJoining}"  );
+                              AppLog.Log($"IsJoinedMeeting  :{kind} isjoining : {MeetingVM.IsJoining}"  );
+                    }
+                    [JSInvokable]
+                    public async Task RequestNewSendTransport()
+                    {
+                              await InvokeCreateSendTransport(); // hits the SFU, gets a genuinely fresh transport + params
+                                                                 // then re-trigger whichever produce call was pending (camera/mic/screen)
                     }
                     [JSInvokable]
                     public async Task OnTrackDisposed(string participantid,string kind,string trackid) 
                     {
-                              var member_track = MeetingVM.MemberTracks.Where(x => x.Kind == kind && x.ParticipantId == participantid).FirstOrDefault();
+                              var member_track = MeetingVM!.MemberTracks.Where(x => x.Kind == kind && x.ParticipantId == participantid).FirstOrDefault();
                               if(member_track is not null) 
                               {
                                         MeetingVM.MemberTracks.Remove(member_track);
@@ -142,7 +148,7 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task ForwardDTLSParams(bool isreceiver, string dtlsparams)
                     {
-                              Console.WriteLine($"Forwarding DTLS paramerters  {isreceiver} ");
+                              AppLog.Log($"Forwarding DTLS paramerters  {isreceiver} ");
 
                               await connection.InvokeAsync("ForwardDTLSParamaters", new DtlsParametersRequest
                               {
@@ -155,25 +161,25 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task OnProducerPause(string participantid)
                     {
-                              Console.WriteLine($"{participantid} has been paused");
+                              AppLog.Log($"{participantid} has been paused");
                               OnMemberTrackPause?.Invoke(this, new EventArgs { });
                     }
                     [JSInvokable]
                     public async Task OnProducerResume(string participantid)
                     {
-                              Console.WriteLine($"{participantid} has been resumed");
+                              AppLog.Log($"{participantid} has been resumed");
                               OnMemberTrackResume?.Invoke(this, new EventArgs { });
                     }
                     [JSInvokable]
                     public async Task LoadScreenStream(IJSObjectReference stream) 
                     {
-                              Console.WriteLine("Loaded ScreenStream");
+                              AppLog.Log("Loaded ScreenStream");
                               ScreenStream = stream;
                     }
                     [JSInvokable]
                     public async Task LoadUserStream(IJSObjectReference stream)
                     {
-                              Console.WriteLine("Loaded CameraStream");
+                              AppLog.Log("Loaded CameraStream");
                               CameraStream = stream;
                     }
                     [JSInvokable]

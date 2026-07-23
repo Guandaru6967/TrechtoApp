@@ -21,6 +21,10 @@ namespace TrechtoStreamSDK.Hubs
                     public async override Task OnDisconnectedAsync(Exception? exception) 
                     {
                               AppLog.Log($"User context.id : {Context.ConnectionId}");
+                              if (exception is not null)
+                              {
+                                        AppLog.Log($"Exception {exception!.Message} {exception is null} {exception!.HResult}");
+                              }
                               var connection= ConnectionService.ConnectionCollection.Where(x => x.ConnectionId == Context.ConnectionId).FirstOrDefault();
                            
                               if(connection is not null) 
@@ -29,18 +33,12 @@ namespace TrechtoStreamSDK.Hubs
                                         await Clients.GroupExcept(connection.MeetingId, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveParticipantLeft, new MemberLeftResponse { Reason = MeetingLeaveReason.DISCONNECT, ParticipantId=connection.ParticipantId  });
                                         await Clients.Group("server").SendAsync("CleanParticipant",new { ParticipantId = connection.ParticipantId, MeetingId = connection.MeetingId });
                                         ConnectionService.ConnectionCollection.Remove(connection);
-                                        if (ConnectionService.ConnectionCollection.Where(x => x.MeetingId == connection.MeetingId).Count() == 0)
-                                        {
-                                                  var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == connection.MeetingId);
-                                                  if (meetingSession is not null)
-                                                  {
-                                                            ConnectionService.MeetingSession.Remove(meetingSession);
-                                                            await Clients.Group("server").SendAsync("ClearMeeting", new { MeetingId = connection.MeetingId });
-
-                                                  }
-                                        }
-
                               }
+                            /*  var meeting=ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == connection!.MeetingId);
+                              if (meeting.HostId) 
+                              {
+
+                              }*/
                     }
 
                     public async Task RestoreUserMeetingSession(SessionRestoreRequest request) 
@@ -124,6 +122,7 @@ namespace TrechtoStreamSDK.Hubs
                               await Groups.AddToGroupAsync(Context.ConnectionId, request.MeetingId);
 
                     }
+
                     public async Task ConnectMediaServer()
                     {
                               AppLog.Log("Sfu connected");
@@ -295,6 +294,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task JoinConferenceMeeting(JoinMeetingRequest request)
                     {
+                              RecordSessionComplete(request.UserId);
                               // AppLog.Log(JsonSerializer.Serialize(request));
                               var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x=>x.Id==request.MeetingId);
                               if(meetingSession is null) 
@@ -302,7 +302,7 @@ namespace TrechtoStreamSDK.Hubs
                                         meetingSession = new MeetingSession { Id = request.MeetingId, IsFetchingRtp = false };
                                         ConnectionService.MeetingSession.Add(meetingSession);
                               }
-                              AppLog.Log("A user joined the meeting");
+                              AppLog.Log($"A user {request.UserId} joined the meeting");
                               var user = await UserRepository.GetUserbyId(request.UserId);
                               var participant =  ConnectionService.ConnectionCollection.FirstOrDefault(x=>x.UserId==request.UserId);
                               if(participant is null) 
@@ -490,7 +490,7 @@ namespace TrechtoStreamSDK.Hubs
                     public async Task GetMeetingConference(GetMeetingRequest request) 
                     {
                               AppLog.Log(request.UserId);
-                              RecordSessionComplete(request.UserId);
+                              
                               var user = await UserRepository.GetUserbyId(request.UserId);
                               var name =request.UserId.Length<4? Guid.NewGuid().ToString().Substring(0,4) : request.UserId.Substring(0, Math.Min(4, request.UserId.Length - 1));
                               request.UserName = request.UserName == string.Empty ? name : request.UserName;
@@ -601,9 +601,20 @@ namespace TrechtoStreamSDK.Hubs
                     {
                               var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId);
                               participant!.IsPresenting = request.Action ;
+                              AppLog.Log($"Toggling Screen Presenting :{participant is null}{request.Action} {request.ParticipantId}");
                               await Clients.Group(request.MeetingId).SendAsync(ClientMethods.ReceiveMemberPresent , new MemberScreenPresentResponse {Action=request.Action,ParticipantId=request.ParticipantId,VideoProducerId=request.VideoProducerId,AudioProducerId=request.AudioProducerId});
                     }
+                    public async Task ClearMeetingParameters(MeetingRequest request) 
+                    {
+                              var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == request.MeetingId);
+                              if (meetingSession is not null)
+                              {
+                                        AppLog.Log($"Sfu requested clearing meeting of id {request.MeetingId}");
+                                        ConnectionService.MeetingSession.Remove(meetingSession);
+                                        await Clients.Group("server").SendAsync("ClearMeeting", new { MeetingId = request.MeetingId });
 
+                              }
+                    }
                     public async Task LeaveConferenceMeeting(MeetingLeaveRequest request)
                     {
                               var participantSession = ConnectionService.ConnectionCollection.FirstOrDefault(x=>x.ParticipantId== request.ParticipantId && x.MeetingId==request.MeetingId);
@@ -638,11 +649,11 @@ namespace TrechtoStreamSDK.Hubs
                                             ParticipantId = participantSession.ParticipantId,
                                             IsHost = false
                                   });
-
+                              
                               // Remove from collection
                               ConnectionService.ConnectionCollection.Remove(participantSession);
                               
-                              RecordSessionComplete(participantSession.UserId);
+                            //  RecordSessionComplete(participantSession.UserId);
                               if (ConnectionService.ConnectionCollection.Where(x => x.MeetingId == request.MeetingId).Count()==0) 
                               {
                                         var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == request.MeetingId);

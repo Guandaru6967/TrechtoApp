@@ -57,10 +57,22 @@ namespace TrechtoStreamSDK.Hubs
                               }
                     }
 
-       
+                    protected void MeetingRecordSessionComplete(string meetingid) 
+                    {
+                              AppLog.Log($"Recording session for meeting {meetingid} is complete.");
+                              if (RecordSingleton.RecordingSession.Where(x => x.MeetingId == meetingid).Any())
+                              {
+                                        var recordSession = RecordSingleton.RecordingSession.Where(x => x.MeetingId == meetingid).FirstOrDefault();
+                                        if (recordSession is not null)
+                                        {
+                                                  AppLog.Log($"Setting recording session by user {recordSession.UserId} of meeting id {recordSession.MeetingId} to COMPLETE.");
+                                                  recordSession.IsOnComplete = true;
+                                        }
+                              }
+                    }
                     protected void RecordSessionComplete(string userid)
                     {
-                              logger.LogInformation($"{userid} : Recordings : {JsonSerializer.Serialize(RecordSingleton.RecordingSession)}");
+                              AppLog.Log($"{userid} : Recordings meeting ids: {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x=>x.MeetingId).ToList()) } userids \n {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())}");
                               if (RecordSingleton.RecordingSession.Where(x => x.UserId == userid).Any())
                               {
                                         var recordSession = RecordSingleton.RecordingSession.Where(x => x.UserId == userid).FirstOrDefault();

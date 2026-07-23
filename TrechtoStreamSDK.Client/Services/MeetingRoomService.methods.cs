@@ -14,21 +14,36 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               if (connection!.State == HubConnectionState.Connected)
                               {
-                                        await connection!.InvokeAsync("MemberScreenPresent", new MemberScreenPresentRequest { Action = action, ParticipantId = MeetingVM!.MeetingParticipant.Id, MeetingId = MeetingVM!.Meeting.Id });
-                              }
+                                        try
+                                        {
+                                                  await connection!.InvokeAsync("MemberScreenPresent", new MemberScreenPresentRequest { Action = action, ParticipantId = MeetingVM!.MeetingParticipant.Id, MeetingId = MeetingVM!.Meeting.Id });
+                                        }
+                                          
+                                        catch(System.TimeoutException e)
+                                        {
+
+                                        }
+                    }
                     }
                     public async Task InvokeToggleMemberStream()
                     {
                               OnMemberStreamToggle?.Invoke(this, new EventArgs());
                               if (connection!.State == HubConnectionState.Connected)
                               {
-                                        await connection!.InvokeAsync("ToggleMemberTrack", new MemberStreamToggleRequest()
+                                        try
                                         {
-                                                  Audio = MeetingVM!.MeetingParticipant.Mic,
-                                                  Video = MeetingVM!.MeetingParticipant.Camera,
-                                                  MeetingId = MeetingVM!.Meeting.Id,
-                                                  ParticipantId = MeetingVM!.MeetingParticipant.Id
-                                        });
+                                                  await connection!.InvokeAsync("ToggleMemberTrack", new MemberStreamToggleRequest()
+                                                  {
+                                                            Audio = MeetingVM!.MeetingParticipant.Mic,
+                                                            Video = MeetingVM!.MeetingParticipant.Camera,
+                                                            MeetingId = MeetingVM!.Meeting.Id,
+                                                            ParticipantId = MeetingVM!.MeetingParticipant.Id
+                                                  });
+                                        }
+                                        catch(System.TimeoutException e) 
+                                        {
+
+                                        }
                               }
                     }
                     public async Task InvokeRestoreMeetingSession() 
@@ -44,6 +59,7 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task InvokeCreateSendTransport()
                     {
+                              AppLog.Log("Creating participant transport...");
                               await connection!.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest { IsReceiver = false, MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
                     }
                     public async Task InvokeGetRouterRtpCapabilites() 
@@ -63,12 +79,19 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               if (connection!.State == HubConnectionState.Connected)
                               {
-                                        await connection!.InvokeAsync("LeaveConferenceMeeting", new MeetingLeaveRequest
+                                        try
                                         {
-                                                  UserId = MeetingVM!.MeetingParticipant.UserId,
-                                                  ParticipantId = MeetingVM!.MeetingParticipant.Id,
-                                                  MeetingId = MeetingVM!.Meeting.Id,
-                                        });
+                                                  await connection!.InvokeAsync("LeaveConferenceMeeting", new MeetingLeaveRequest
+                                                  {
+                                                            UserId = MeetingVM!.MeetingParticipant.UserId,
+                                                            ParticipantId = MeetingVM!.MeetingParticipant.Id,
+                                                            MeetingId = MeetingVM!.Meeting.Id,
+                                                  });
+                                        }
+                                        catch (System.TimeoutException e)
+                                        {
+
+                                        }
                               }
                     }
                     public async Task InvokeCreateConsumer(string participantid,string rtpCapabilities,string producerid,string kind) 

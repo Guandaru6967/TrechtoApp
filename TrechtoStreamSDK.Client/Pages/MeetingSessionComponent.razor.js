@@ -1,5 +1,5 @@
 //#region \0rolldown/runtime.js
-var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescriptor, r = Object.getOwnPropertyNames, i = Object.getPrototypeOf, a = Object.prototype.hasOwnProperty, o = (e, t) => () => (t || e((t = { exports: {} }).exports, t), t.exports), s = (e, i, o, s) => {
+var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescriptor, r = Object.getOwnPropertyNames, i = Object.getPrototypeOf, a = Object.prototype.hasOwnProperty, o = (e, t) => () => (t || (e((t = { exports: {} }).exports, t), e = null), t.exports), s = (e, i, o, s) => {
 	if (i && typeof i == "object" || typeof i == "function") for (var c = r(i), l = 0, u = c.length, d; l < u; l++) d = c[l], !a.call(e, d) && d !== o && t(e, d, {
 		get: ((e) => i[e]).bind(null, d),
 		enumerable: !(s = n(i, d)) || s.enumerable
@@ -196,14 +196,17 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 })), f = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 });
 })), p = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__importDefault || function(e) {
+		return e && e.__esModule ? e : { default: e };
+	};
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Logger = void 0;
-	var t = d(), n = "mediasoup-client";
+	var n = t(d()), r = "mediasoup-client";
 	e.Logger = class {
 		_debug;
 		_warn;
 		_error;
 		constructor(e) {
-			e ? (this._debug = (0, t.default)(`${n}:${e}`), this._warn = (0, t.default)(`${n}:WARN:${e}`), this._error = (0, t.default)(`${n}:ERROR:${e}`)) : (this._debug = (0, t.default)(n), this._warn = (0, t.default)(`${n}:WARN`), this._error = (0, t.default)(`${n}:ERROR`)), this._debug.log = console.info.bind(console), this._warn.log = console.warn.bind(console), this._error.log = console.error.bind(console);
+			e ? (this._debug = (0, n.default)(`${r}:${e}`), this._warn = (0, n.default)(`${r}:WARN:${e}`), this._error = (0, n.default)(`${r}:ERROR:${e}`)) : (this._debug = (0, n.default)(r), this._warn = (0, n.default)(`${r}:WARN`), this._error = (0, n.default)(`${r}:ERROR`)), this._debug.log = console.info.bind(console), this._warn.log = console.warn.bind(console), this._error.log = console.error.bind(console);
 		}
 		get debug() {
 			return this._debug;
@@ -475,14 +478,17 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return Object.freeze(e);
 	}
 })), v = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__importDefault || function(e) {
+		return e && e.__esModule ? e : { default: e };
+	};
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Logger = void 0;
-	var t = d(), n = "h264-profile-level-id";
+	var n = t(d()), r = "h264-profile-level-id";
 	e.Logger = class {
 		_debug;
 		_warn;
 		_error;
 		constructor(e) {
-			e ? (this._debug = (0, t.default)(`${n}:${e}`), this._warn = (0, t.default)(`${n}:WARN:${e}`), this._error = (0, t.default)(`${n}:ERROR:${e}`)) : (this._debug = (0, t.default)(n), this._warn = (0, t.default)(`${n}:WARN`), this._error = (0, t.default)(`${n}:ERROR`)), this._debug.log = console.info.bind(console), this._warn.log = console.warn.bind(console), this._error.log = console.error.bind(console);
+			e ? (this._debug = (0, n.default)(`${r}:${e}`), this._warn = (0, n.default)(`${r}:WARN:${e}`), this._error = (0, n.default)(`${r}:ERROR:${e}`)) : (this._debug = (0, n.default)(r), this._warn = (0, n.default)(`${r}:WARN`), this._error = (0, n.default)(`${r}:ERROR`)), this._debug.log = console.info.bind(console), this._warn.log = console.warn.bind(console), this._error.log = console.error.bind(console);
 		}
 		get debug() {
 			return this._debug;
@@ -737,11 +743,11 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	}
 	function h(e = {}, t = {}) {
 		let n = m(e), r = m(t);
-		return !!(n && r && n.profile === r.profile);
+		return !!(n && n.profile === r?.profile);
 	}
 	function g(e = {}, t = {}) {
 		let n = m(e), r = m(t);
-		return !!(n && r && n.profile === r.profile && n.level == r.level);
+		return !!(n && n.profile === r?.profile && n.level == r?.level);
 	}
 	function _(e = {}, n = {}) {
 		if (!e["profile-level-id"] && !n["profile-level-id"]) {
@@ -776,32 +782,65 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return t === !0 || t === 1 || t === "1";
 	}
 })), b = /* @__PURE__ */ o(((e) => {
-	Object.defineProperty(e, "__esModule", { value: !0 }), e.validateAndNormalizeRtpCapabilities = o, e.validateAndNormalizeRtpParameters = s, e.validateAndNormalizeSctpStreamParameters = c, e.validateSctpCapabilities = l, e.getExtendedRtpCapabilities = u, e.getRecvRtpCapabilities = d, e.getSendRtpCapabilities = f, e.getSendingRtpParameters = p, e.getSendingRemoteRtpParameters = m, e.reduceCodecs = h, e.generateProbatorRtpParameters = g, e.canSend = v, e.canReceive = b;
-	var t = y(), n = _(), r = "probator", i = 1234, a = 127;
-	function o(e) {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
+	Object.defineProperty(e, "__esModule", { value: !0 }), e.validateAndNormalizeRtpCapabilities = l, e.validateAndNormalizeRtpParameters = u, e.validateAndNormalizeSctpStreamParameters = d, e.getExtendedRtpCapabilities = f, e.getRecvRtpCapabilities = p, e.getSendRtpCapabilities = m, e.getSendingRtpParameters = h, e.getSendingRemoteRtpParameters = g, e.reduceCodecs = v, e.generateProbatorRtpParameters = b, e.canSend = x, e.canReceive = S;
+	var i = r(y()), a = r(_()), o = "probator", s = 1234, c = 127;
+	function l(e) {
 		if (typeof e != "object") throw TypeError("caps is not an object");
 		if (e.codecs && !Array.isArray(e.codecs)) throw TypeError("caps.codecs is not an array");
 		e.codecs ||= [];
-		for (let t of e.codecs) x(t);
+		for (let t of e.codecs) C(t);
 		if (e.headerExtensions && !Array.isArray(e.headerExtensions)) throw TypeError("caps.headerExtensions is not an array");
 		e.headerExtensions ||= [];
-		for (let t of e.headerExtensions) C(t);
+		for (let t of e.headerExtensions) T(t);
 	}
-	function s(e) {
+	function u(e) {
 		if (typeof e != "object") throw TypeError("params is not an object");
 		if (e.mid && typeof e.mid != "string") throw TypeError("params.mid is not a string");
 		if (!Array.isArray(e.codecs)) throw TypeError("missing params.codecs");
-		for (let t of e.codecs) w(t);
+		for (let t of e.codecs) E(t);
 		if (e.headerExtensions && !Array.isArray(e.headerExtensions)) throw TypeError("params.headerExtensions is not an array");
 		e.headerExtensions ||= [];
-		for (let t of e.headerExtensions) T(t);
+		for (let t of e.headerExtensions) D(t);
 		if (e.encodings && !Array.isArray(e.encodings)) throw TypeError("params.encodings is not an array");
 		e.encodings ||= [];
-		for (let t of e.encodings) E(t);
+		for (let t of e.encodings) O(t);
 		if (e.rtcp && typeof e.rtcp != "object") throw TypeError("params.rtcp is not an object");
-		e.rtcp ||= {}, D(e.rtcp);
+		e.rtcp ||= {}, k(e.rtcp);
 	}
-	function c(e) {
+	function d(e) {
 		if (typeof e != "object") throw TypeError("params is not an object");
 		if (typeof e.streamId != "number") throw TypeError("missing params.streamId");
 		let t = !1;
@@ -812,19 +851,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		if (!t && (e.maxPacketLifeTime || e.maxRetransmits) && (e.ordered = !1), e.label && typeof e.label != "string") throw TypeError("invalid params.label");
 		if (e.protocol && typeof e.protocol != "string") throw TypeError("invalid params.protocol");
 	}
-	function l(e) {
-		if (typeof e != "object") throw TypeError("caps is not an object");
-		if (!e.numStreams || typeof e.numStreams != "object") throw TypeError("missing caps.numStreams");
-		O(e.numStreams);
-	}
-	function u(e, t, n) {
+	function f(e, t, n) {
 		let r = {
 			codecs: [],
 			headerExtensions: []
 		};
 		if (n) for (let n of e.codecs ?? []) {
-			if (A(n)) continue;
-			let e = (t.codecs ?? []).find((e) => j(e, n, {
+			if (j(n)) continue;
+			let e = (t.codecs ?? []).find((e) => M(e, n, {
 				strict: !0,
 				modify: !0
 			}));
@@ -840,13 +874,13 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				remoteRtxPayloadType: void 0,
 				localParameters: n.parameters ?? {},
 				remoteParameters: e.parameters ?? {},
-				rtcpFeedback: N(n, e)
+				rtcpFeedback: P(n, e)
 			};
 			r.codecs.push(i);
 		}
 		else for (let n of t.codecs ?? []) {
-			if (A(n)) continue;
-			let t = (e.codecs ?? []).find((e) => j(e, n, {
+			if (j(n)) continue;
+			let t = (e.codecs ?? []).find((e) => M(e, n, {
 				strict: !0,
 				modify: !0
 			}));
@@ -862,16 +896,16 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				remoteRtxPayloadType: void 0,
 				localParameters: t.parameters ?? {},
 				remoteParameters: n.parameters ?? {},
-				rtcpFeedback: N(t, n)
+				rtcpFeedback: P(t, n)
 			};
 			r.codecs.push(i);
 		}
 		for (let n of r.codecs) {
-			let r = e.codecs.find((e) => A(e) && e.parameters?.apt === n.localPayloadType), i = t.codecs.find((e) => A(e) && e.parameters?.apt === n.remotePayloadType);
+			let r = e.codecs.find((e) => j(e) && e.parameters?.apt === n.localPayloadType), i = t.codecs.find((e) => j(e) && e.parameters?.apt === n.remotePayloadType);
 			r && i && (n.localRtxPayloadType = r.preferredPayloadType, n.remoteRtxPayloadType = i.preferredPayloadType);
 		}
 		for (let n of t.headerExtensions) {
-			let t = e.headerExtensions.find((e) => M(e, n));
+			let t = e.headerExtensions.find((e) => N(e, n));
 			if (!t) continue;
 			let i = {
 				kind: n.kind,
@@ -899,19 +933,19 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		return r;
 	}
-	function d(e) {
-		return k({
+	function p(e) {
+		return A({
 			direction: "recvonly",
 			extendedRtpCapabilities: e
 		});
 	}
-	function f(e) {
-		return k({
+	function m(e) {
+		return A({
 			direction: "sendonly",
 			extendedRtpCapabilities: e
 		});
 	}
-	function p(e, t) {
+	function h(e, t) {
 		let n = {
 			mid: void 0,
 			codecs: [],
@@ -952,7 +986,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		return n;
 	}
-	function m(e, t) {
+	function g(e, t) {
 		let n = {
 			mid: void 0,
 			codecs: [],
@@ -996,38 +1030,38 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		else for (let e of n.codecs) e.rtcpFeedback = (e.rtcpFeedback ?? []).filter((e) => e.type !== "transport-cc" && e.type !== "goog-remb");
 		return n;
 	}
-	function h(e, t) {
+	function v(e, t) {
 		let n = [];
-		if (!t) n.push(e[0]), A(e[1]) && n.push(e[1]);
+		if (!t) n.push(e[0]), j(e[1]) && n.push(e[1]);
 		else {
-			for (let r = 0; r < e.length; ++r) if (j(e[r], t, { strict: !0 })) {
-				n.push(e[r]), A(e[r + 1]) && n.push(e[r + 1]);
+			for (let r = 0; r < e.length; ++r) if (M(e[r], t, { strict: !0 })) {
+				n.push(e[r]), j(e[r + 1]) && n.push(e[r + 1]);
 				break;
 			}
 			if (n.length === 0) throw TypeError("no matching codec found");
 		}
 		return n;
 	}
-	function g(e) {
-		e = n.clone(e), s(e);
+	function b(e) {
+		e = a.clone(e), u(e);
 		let t = {
-			mid: r,
+			mid: o,
 			codecs: [],
 			headerExtensions: [],
-			encodings: [{ ssrc: i }],
+			encodings: [{ ssrc: s }],
 			rtcp: { cname: "probator" }
 		};
-		return t.codecs.push(e.codecs[0]), t.codecs[0].payloadType = a, t.headerExtensions = e.headerExtensions, t;
+		return t.codecs.push(e.codecs[0]), t.codecs[0].payloadType = c, t.headerExtensions = e.headerExtensions, t;
 	}
-	function v(e, t) {
+	function x(e, t) {
 		return (t.codecs ?? []).some((t) => t.kind === e);
 	}
-	function b(e, t) {
-		if (s(e), e.codecs.length === 0) return !1;
+	function S(e, t) {
+		if (u(e), e.codecs.length === 0) return !1;
 		let n = e.codecs[0];
 		return (t.codecs ?? []).some((e) => e.preferredPayloadType === n.payloadType);
 	}
-	function x(e) {
+	function C(e) {
 		let t = /* @__PURE__ */ RegExp("^(audio|video)/(.+)", "i");
 		if (typeof e != "object") throw TypeError("codec is not an object");
 		if (!e.mimeType || typeof e.mimeType != "string") throw TypeError("missing codec.mimeType");
@@ -1042,14 +1076,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (t === "apt" && typeof n != "number") throw TypeError("invalid codec apt parameter");
 		}
 		(!e.rtcpFeedback || !Array.isArray(e.rtcpFeedback)) && (e.rtcpFeedback = []);
-		for (let t of e.rtcpFeedback) S(t);
+		for (let t of e.rtcpFeedback) w(t);
 	}
-	function S(e) {
+	function w(e) {
 		if (typeof e != "object") throw TypeError("fb is not an object");
 		if (!e.type || typeof e.type != "string") throw TypeError("missing fb.type");
 		(!e.parameter || typeof e.parameter != "string") && (e.parameter = "");
 	}
-	function C(e) {
+	function T(e) {
 		if (typeof e != "object") throw TypeError("ext is not an object");
 		if (e.kind !== "audio" && e.kind !== "video") throw TypeError("invalid ext.kind");
 		if (!e.uri || typeof e.uri != "string") throw TypeError("missing ext.uri");
@@ -1058,7 +1092,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		if (e.preferredEncrypt ||= !1, e.direction && typeof e.direction != "string") throw TypeError("invalid ext.direction");
 		e.direction ||= "sendrecv";
 	}
-	function w(e) {
+	function E(e) {
 		let t = /* @__PURE__ */ RegExp("^(audio|video)/(.+)", "i");
 		if (typeof e != "object") throw TypeError("codec is not an object");
 		if (!e.mimeType || typeof e.mimeType != "string") throw TypeError("missing codec.mimeType");
@@ -1073,9 +1107,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (t === "apt" && typeof n != "number") throw TypeError("invalid codec apt parameter");
 		}
 		(!e.rtcpFeedback || !Array.isArray(e.rtcpFeedback)) && (e.rtcpFeedback = []);
-		for (let t of e.rtcpFeedback) S(t);
+		for (let t of e.rtcpFeedback) w(t);
 	}
-	function T(e) {
+	function D(e) {
 		if (typeof e != "object") throw TypeError("ext is not an object");
 		if (!e.uri || typeof e.uri != "string") throw TypeError("missing ext.uri");
 		if (typeof e.id != "number") throw TypeError("missing ext.id");
@@ -1086,7 +1120,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (n === void 0 && (e.parameters[t] = "", n = ""), typeof n != "string" && typeof n != "number") throw TypeError("invalid header extension parameter");
 		}
 	}
-	function E(e) {
+	function O(e) {
 		if (typeof e != "object") throw TypeError("encoding is not an object");
 		if (e.ssrc && typeof e.ssrc != "number") throw TypeError("invalid encoding.ssrc");
 		if (e.rid && typeof e.rid != "string") throw TypeError("invalid encoding.rid");
@@ -1094,17 +1128,12 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		if (e.rtx && typeof e.rtx.ssrc != "number") throw TypeError("missing encoding.rtx.ssrc");
 		if ((!e.dtx || typeof e.dtx != "boolean") && (e.dtx = !1), e.scalabilityMode && typeof e.scalabilityMode != "string") throw TypeError("invalid encoding.scalabilityMode");
 	}
-	function D(e) {
+	function k(e) {
 		if (typeof e != "object") throw TypeError("rtcp is not an object");
 		if (e.cname && typeof e.cname != "string") throw TypeError("invalid rtcp.cname");
 		(!e.reducedSize || typeof e.reducedSize != "boolean") && (e.reducedSize = !0);
 	}
-	function O(e) {
-		if (typeof e != "object") throw TypeError("numStreams is not an object");
-		if (typeof e.OS != "number") throw TypeError("missing numStreams.OS");
-		if (typeof e.MIS != "number") throw TypeError("missing numStreams.MIS");
-	}
-	function k({ direction: e, extendedRtpCapabilities: t }) {
+	function A({ direction: e, extendedRtpCapabilities: t }) {
 		let n = {
 			codecs: [],
 			headerExtensions: []
@@ -1143,35 +1172,35 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		return n;
 	}
-	function A(e) {
+	function j(e) {
 		return e ? /.+\/rtx$/i.test(e.mimeType) : !1;
 	}
-	function j(e, n, { strict: r = !1, modify: i = !1 } = {}) {
+	function M(e, t, { strict: n = !1, modify: r = !1 } = {}) {
 		let a = e.mimeType.toLowerCase();
-		if (a !== n.mimeType.toLowerCase() || e.clockRate !== n.clockRate || e.channels !== n.channels) return !1;
+		if (a !== t.mimeType.toLowerCase() || e.clockRate !== t.clockRate || e.channels !== t.channels) return !1;
 		switch (a) {
 			case "video/h264":
-				if (r) {
-					if ((e.parameters["packetization-mode"] ?? 0) !== (n.parameters["packetization-mode"] ?? 0) || !t.isSameProfile(e.parameters, n.parameters)) return !1;
-					let r;
+				if (n) {
+					if ((e.parameters["packetization-mode"] ?? 0) !== (t.parameters["packetization-mode"] ?? 0) || !i.isSameProfile(e.parameters, t.parameters)) return !1;
+					let n;
 					try {
-						r = t.generateProfileLevelIdStringForAnswer(e.parameters, n.parameters);
+						n = i.generateProfileLevelIdStringForAnswer(e.parameters, t.parameters);
 					} catch {
 						return !1;
 					}
-					i && (r ? (e.parameters["profile-level-id"] = r, n.parameters["profile-level-id"] = r) : (delete e.parameters["profile-level-id"], delete n.parameters["profile-level-id"]));
+					r && (n ? (e.parameters["profile-level-id"] = n, t.parameters["profile-level-id"] = n) : (delete e.parameters["profile-level-id"], delete t.parameters["profile-level-id"]));
 				}
 				break;
 			case "video/vp9":
-				if (r && (e.parameters["profile-id"] ?? 0) !== (n.parameters["profile-id"] ?? 0)) return !1;
+				if (n && (e.parameters["profile-id"] ?? 0) !== (t.parameters["profile-id"] ?? 0)) return !1;
 				break;
 		}
 		return !0;
 	}
-	function M(e, t) {
+	function N(e, t) {
 		return !(e.kind && t.kind && e.kind !== t.kind || e.uri !== t.uri);
 	}
-	function N(e, t) {
+	function P(e, t) {
 		let n = [];
 		for (let r of e.rtcpFeedback ?? []) {
 			let e = (t.rtcpFeedback ?? []).find((e) => e.type === r.type && (e.parameter === r.parameter || !e.parameter && !r.parameter));
@@ -1180,14 +1209,17 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return n;
 	}
 })), x = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__importDefault || function(e) {
+		return e && e.__esModule ? e : { default: e };
+	};
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Logger = void 0;
-	var t = d(), n = "awaitqueue";
+	var n = t(d()), r = "awaitqueue";
 	e.Logger = class {
 		_debug;
 		_warn;
 		_error;
 		constructor(e) {
-			e ? (this._debug = t(`${n}:${e}`), this._warn = t(`${n}:WARN:${e}`), this._error = t(`${n}:ERROR:${e}`)) : (this._debug = t(n), this._warn = t(`${n}:WARN`), this._error = t(`${n}:ERROR`)), this._debug.log = console.info.bind(console), this._warn.log = console.warn.bind(console), this._error.log = console.error.bind(console);
+			e ? (this._debug = (0, n.default)(`${r}:${e}`), this._warn = (0, n.default)(`${r}:WARN:${e}`), this._error = (0, n.default)(`${r}:ERROR:${e}`)) : (this._debug = (0, n.default)(r), this._warn = (0, n.default)(`${r}:WARN`), this._error = (0, n.default)(`${r}:ERROR`)), this._debug.log = console.info.bind(console), this._warn.log = console.warn.bind(console), this._error.log = console.error.bind(console);
 		}
 		get debug() {
 			return this._debug;
@@ -1367,7 +1399,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this._closed || (i.debug("close()"), this._closed = !0, this.destroyTrack(), this.emit("@close"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		transportClosed() {
-			this._closed || (i.debug("transportClosed()"), this._closed = !0, this.destroyTrack(), this.safeEmit("transportclose"), this._observer.safeEmit("close"));
+			this._closed || (i.debug("transportClosed()"), this._closed = !0, this.destroyTrack(), this.safeEmit("transportclose"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		async getStats() {
 			if (this._closed) throw new r.InvalidStateError("closed");
@@ -1492,7 +1524,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this._closed || (i.debug("close()"), this._closed = !0, this.destroyTrack(), this.emit("@close"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		transportClosed() {
-			this._closed || (i.debug("transportClosed()"), this._closed = !0, this.destroyTrack(), this.safeEmit("transportclose"), this._observer.safeEmit("close"));
+			this._closed || (i.debug("transportClosed()"), this._closed = !0, this.destroyTrack(), this.safeEmit("transportclose"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		async getStats() {
 			if (this._closed) throw new r.InvalidStateError("closed");
@@ -1587,7 +1619,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this._closed || (i.debug("close()"), this._closed = !0, this._dataChannel.close(), this.emit("@close"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		transportClosed() {
-			this._closed || (i.debug("transportClosed()"), this._closed = !0, this._dataChannel.close(), this.safeEmit("transportclose"), this._observer.safeEmit("close"));
+			this._closed || (i.debug("transportClosed()"), this._closed = !0, this._dataChannel.close(), this.safeEmit("transportclose"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		send(e) {
 			if (i.debug("send()"), this._closed) throw new r.InvalidStateError("closed");
@@ -1601,7 +1633,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				let t = e.error ?? /* @__PURE__ */ Error("unknown DataChannel error");
 				e.error?.errorDetail === "sctp-failure" ? i.error("DataChannel SCTP error [sctpCauseCode:%s]: %s", e.error?.sctpCauseCode, e.error.message) : i.error("DataChannel \"error\" event: %o", t), this.safeEmit("error", t);
 			}), this._dataChannel.addEventListener("close", () => {
-				this._closed || (i.warn("DataChannel \"close\" event"), this._closed = !0, this.emit("@close"), this.safeEmit("close"), this._observer.safeEmit("close"));
+				this._closed || (i.debug("DataChannel \"close\" event"), this._closed = !0, this._dataChannel.close(), this.emit("@close"), this.safeEmit("close"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 			}), this._dataChannel.addEventListener("message", () => {
 				this._closed || i.warn("DataChannel \"message\" event in a DataProducer, message discarded");
 			}), this._dataChannel.addEventListener("bufferedamountlow", () => {
@@ -1663,7 +1695,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this._closed || (r.debug("close()"), this._closed = !0, this._dataChannel.close(), this.emit("@close"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		transportClosed() {
-			this._closed || (r.debug("transportClosed()"), this._closed = !0, this._dataChannel.close(), this.safeEmit("transportclose"), this._observer.safeEmit("close"));
+			this._closed || (r.debug("transportClosed()"), this._closed = !0, this._dataChannel.close(), this.safeEmit("transportclose"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 		}
 		handleDataChannel() {
 			this._dataChannel.addEventListener("open", () => {
@@ -1673,15 +1705,48 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				let t = e.error ?? /* @__PURE__ */ Error("unknown DataChannel error");
 				e.error?.errorDetail === "sctp-failure" ? r.error("DataChannel SCTP error [sctpCauseCode:%s]: %s", e.error?.sctpCauseCode, e.error.message) : r.error("DataChannel \"error\" event: %o", t), this.safeEmit("error", t);
 			}), this._dataChannel.addEventListener("close", () => {
-				this._closed || (r.warn("DataChannel \"close\" event"), this._closed = !0, this.emit("@close"), this.safeEmit("close"), this._observer.safeEmit("close"));
+				this._closed || (r.debug("DataChannel \"close\" event"), this._closed = !0, this._dataChannel.close(), this.emit("@close"), this.safeEmit("close"), this._observer.safeEmit("close"), super.close(), this._observer.close());
 			}), this._dataChannel.addEventListener("message", (e) => {
 				this._closed || this.safeEmit("message", e.data);
 			});
 		}
 	};
 })), k = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Transport = void 0;
-	var t = w(), n = p(), r = h(), i = g(), a = _(), o = b(), s = T(), c = E(), l = D(), u = O(), d = new n.Logger("Transport"), f = class {
+	var i = w(), a = p(), o = h(), s = g(), c = r(_()), l = r(b()), u = T(), d = E(), f = D(), m = O(), v = new a.Logger("Transport"), y = class {
 		consumerOptions;
 		promise;
 		resolve;
@@ -1692,14 +1757,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		}
 	};
-	e.Transport = class extends r.EnhancedEventEmitter {
+	e.Transport = class extends o.EnhancedEventEmitter {
 		_id;
 		_closed = !1;
 		_direction;
 		_getSendExtendedRtpCapabilities;
 		_recvRtpCapabilities;
 		_canProduceByKind;
-		_maxSctpMessageSize;
+		_sctpParameters;
 		_handler;
 		_iceGatheringState = "new";
 		_connectionState = "new";
@@ -1709,7 +1774,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_dataProducers = /* @__PURE__ */ new Map();
 		_dataConsumers = /* @__PURE__ */ new Map();
 		_probatorConsumerCreated = !1;
-		_awaitQueue = new t.AwaitQueue();
+		_awaitQueue = new i.AwaitQueue();
 		_pendingConsumerTasks = [];
 		_consumerCreationInProgress = !1;
 		_pendingPauseConsumers = /* @__PURE__ */ new Map();
@@ -1718,19 +1783,19 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_consumerResumeInProgress = !1;
 		_pendingCloseConsumers = /* @__PURE__ */ new Map();
 		_consumerCloseInProgress = !1;
-		_observer = new r.EnhancedEventEmitter();
-		constructor({ direction: e, id: t, iceParameters: n, iceCandidates: r, dtlsParameters: i, sctpParameters: o, iceServers: s, iceTransportPolicy: c, additionalSettings: l, appData: u, handlerFactory: f, getSendExtendedRtpCapabilities: p, recvRtpCapabilities: m, canProduceByKind: h }) {
-			super(), d.debug("constructor() [id:%s, direction:%s]", t, e), this._id = t, this._direction = e, this._getSendExtendedRtpCapabilities = p, this._recvRtpCapabilities = m, this._canProduceByKind = h, this._maxSctpMessageSize = o ? o.maxMessageSize : null;
-			let g = a.clone(l) ?? {};
-			delete g.iceServers, delete g.iceTransportPolicy, delete g.bundlePolicy, delete g.rtcpMuxPolicy, this._handler = f.factory({
+		_observer = new o.EnhancedEventEmitter();
+		constructor({ direction: e, id: t, iceParameters: n, iceCandidates: r, dtlsParameters: i, sctpParameters: a, iceServers: o, iceTransportPolicy: s, additionalSettings: l, appData: u, handlerFactory: d, getSendExtendedRtpCapabilities: f, recvRtpCapabilities: p, canProduceByKind: m }) {
+			super(), v.debug("constructor() [id:%s, direction:%s]", t, e), this._id = t, this._direction = e, this._getSendExtendedRtpCapabilities = f, this._recvRtpCapabilities = p, this._canProduceByKind = m, this._sctpParameters = c.clone(a), this._sctpParameters && (this._sctpParameters.maxSendMessageSize = this._sctpParameters.maxSendMessageSize ?? this._sctpParameters.maxMessageSize, this._sctpParameters.maxReceiveMessageSize = this._sctpParameters.maxReceiveMessageSize ?? this._sctpParameters.maxMessageSize);
+			let h = c.clone(l) ?? {};
+			delete h.iceServers, delete h.iceTransportPolicy, delete h.bundlePolicy, delete h.rtcpMuxPolicy, this._handler = d.factory({
 				direction: e,
 				iceParameters: n,
 				iceCandidates: r,
 				dtlsParameters: i,
-				sctpParameters: o,
-				iceServers: s,
-				iceTransportPolicy: c,
-				additionalSettings: g,
+				sctpParameters: this._sctpParameters,
+				iceServers: o,
+				iceTransportPolicy: s,
+				additionalSettings: h,
 				getSendExtendedRtpCapabilities: this._getSendExtendedRtpCapabilities
 			}), this._appData = u ?? {}, this.handleHandler();
 		}
@@ -1763,7 +1828,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		close() {
 			if (!this._closed) {
-				d.debug("close()"), this._closed = !0, this._awaitQueue.stop(), this._handler.close(), this._connectionState = "closed";
+				v.debug("close()"), this._closed = !0, this._awaitQueue.stop(), this._handler.close(), this._connectionState = "closed";
 				for (let e of this._producers.values()) e.transportClosed();
 				this._producers.clear();
 				for (let e of this._consumers.values()) e.transportClosed();
@@ -1775,157 +1840,165 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		}
 		async getStats() {
-			if (this._closed) throw new i.InvalidStateError("closed");
+			if (this._closed) throw new s.InvalidStateError("closed");
 			return this._handler.getTransportStats();
 		}
 		async restartIce({ iceParameters: e }) {
-			if (d.debug("restartIce()"), this._closed) throw new i.InvalidStateError("closed");
+			if (v.debug("restartIce()"), this._closed) throw new s.InvalidStateError("closed");
 			if (!e) throw TypeError("missing iceParameters");
-			return this._awaitQueue.push(async () => await this._handler.restartIce(e), "transport.restartIce()");
+			await this._awaitQueue.push(async () => {
+				await this._handler.restartIce(e);
+			}, "transport.restartIce()");
 		}
 		async updateIceServers({ iceServers: e } = {}) {
-			if (d.debug("updateIceServers()"), this._closed) throw new i.InvalidStateError("closed");
+			if (v.debug("updateIceServers()"), this._closed) throw new s.InvalidStateError("closed");
 			if (!Array.isArray(e)) throw TypeError("missing iceServers");
-			return this._awaitQueue.push(async () => this._handler.updateIceServers(e), "transport.updateIceServers()");
+			await this._awaitQueue.push(async () => {
+				await this._handler.updateIceServers(e);
+			}, "transport.updateIceServers()");
 		}
-		async produce({ track: e, streamId: t, encodings: n, codecOptions: r, headerExtensionOptions: a, codec: c, stopTracks: l = !0, disableTrackOnPause: u = !0, zeroRtpOnPause: f = !1, onRtpSender: p, appData: m = {} } = {}) {
-			if (d.debug("produce() [track:%o]", e), this._closed) throw new i.InvalidStateError("closed");
+		async produce({ track: e, streamId: t, encodings: n, codecOptions: r, headerExtensionOptions: i, codec: a, stopTracks: o = !0, disableTrackOnPause: c = !0, zeroRtpOnPause: d = !1, onRtpSender: f, appData: p = {} } = {}) {
+			if (v.debug("produce() [track:%o]", e), this._closed) throw new s.InvalidStateError("closed");
 			if (!e) throw TypeError("missing track");
-			if (this._direction !== "send") throw new i.UnsupportedError("not a sending Transport");
-			if (!this._canProduceByKind[e.kind]) throw new i.UnsupportedError(`cannot produce ${e.kind}`);
-			if (e.readyState === "ended") throw new i.InvalidStateError("track ended");
+			if (this._direction !== "send") throw new s.UnsupportedError("not a sending transport");
+			if (!this._canProduceByKind[e.kind]) throw new s.UnsupportedError(`cannot produce ${e.kind}`);
+			if (e.readyState === "ended") throw new s.InvalidStateError("track ended");
 			if (this.listenerCount("connect") === 0 && this._connectionState === "new") throw TypeError("no \"connect\" listener set into this transport");
 			if (this.listenerCount("produce") === 0) throw TypeError("no \"produce\" listener set into this transport");
-			if (m && typeof m != "object") throw TypeError("if given, appData must be an object");
+			if (p && typeof p != "object") throw TypeError("if given, appData must be an object");
 			return this._awaitQueue.push(async () => {
-				let i;
+				let s;
 				if (n && !Array.isArray(n)) throw TypeError("encodings must be an array");
-				n?.length === 0 ? i = void 0 : n && (i = n.map((e) => {
+				n?.length === 0 ? s = void 0 : n && (s = n.map((e) => {
 					let t = { active: !0 };
 					return e.active === !1 && (t.active = !1), typeof e.dtx == "boolean" && (t.dtx = e.dtx), typeof e.scalabilityMode == "string" && (t.scalabilityMode = e.scalabilityMode), typeof e.scaleResolutionDownBy == "number" && (t.scaleResolutionDownBy = e.scaleResolutionDownBy), typeof e.maxBitrate == "number" && (t.maxBitrate = e.maxBitrate), typeof e.maxFramerate == "number" && (t.maxFramerate = e.maxFramerate), typeof e.adaptivePtime == "boolean" && (t.adaptivePtime = e.adaptivePtime), typeof e.priority == "string" && (t.priority = e.priority), typeof e.networkPriority == "string" && (t.networkPriority = e.networkPriority), t;
 				}));
-				let { localId: d, rtpParameters: h, rtpSender: g } = await this._handler.send({
+				let { localId: m, rtpParameters: h, rtpSender: g } = await this._handler.send({
 					track: e,
 					streamId: t,
-					encodings: i,
+					encodings: s,
 					codecOptions: r,
-					headerExtensionOptions: a,
-					codec: c,
-					onRtpSender: p
+					headerExtensionOptions: i,
+					codec: a,
+					onRtpSender: f
 				});
 				try {
-					o.validateAndNormalizeRtpParameters(h);
+					l.validateAndNormalizeRtpParameters(h);
 					let { id: t } = await new Promise((t, n) => {
 						this.safeEmit("produce", {
 							kind: e.kind,
 							rtpParameters: h,
-							appData: m
+							appData: p
 						}, t, n);
-					}), n = new s.Producer({
+					}), n = new u.Producer({
 						id: t,
-						localId: d,
+						localId: m,
 						rtpSender: g,
 						track: e,
 						rtpParameters: h,
-						stopTracks: l,
-						disableTrackOnPause: u,
-						zeroRtpOnPause: f,
-						appData: m
+						stopTracks: o,
+						disableTrackOnPause: c,
+						zeroRtpOnPause: d,
+						appData: p
 					});
 					return this._producers.set(n.id, n), this.handleProducer(n), this._observer.safeEmit("newproducer", n), n;
 				} catch (e) {
-					throw this._handler.stopSending(d).catch(() => {}), e;
+					throw this._handler.stopSending(m).catch(() => {}), e;
 				}
 			}, "transport.produce()").catch((t) => {
-				if (l) try {
+				if (o) try {
 					e.stop();
 				} catch {}
 				throw t;
 			});
 		}
-		async consume({ id: e, producerId: t, kind: n, rtpParameters: r, streamId: s, onRtpReceiver: c, appData: l = {} }) {
-			if (d.debug("consume()"), this._closed) throw new i.InvalidStateError("closed");
-			if (this._direction !== "recv") throw new i.UnsupportedError("not a receiving Transport");
+		async consume({ id: e, producerId: t, kind: n, rtpParameters: r, streamId: i, onRtpReceiver: a, appData: o = {} }) {
+			if (v.debug("consume()"), this._closed) throw new s.InvalidStateError("closed");
+			if (this._direction !== "recv") throw new s.UnsupportedError("not a receiving transport");
 			if (typeof e != "string") throw TypeError("missing id");
 			if (typeof t != "string") throw TypeError("missing producerId");
 			if (n !== "audio" && n !== "video") throw TypeError(`invalid kind '${n}'`);
 			if (this.listenerCount("connect") === 0 && this._connectionState === "new") throw TypeError("no \"connect\" listener set into this transport");
-			if (l && typeof l != "object") throw TypeError("if given, appData must be an object");
-			let u = a.clone(r);
-			if (!o.canReceive(u, this._recvRtpCapabilities)) throw new i.UnsupportedError("cannot consume this Producer");
-			let p = new f({
+			if (o && typeof o != "object") throw TypeError("if given, appData must be an object");
+			let u = c.clone(r);
+			if (!l.canReceive(u, this._recvRtpCapabilities)) throw new s.UnsupportedError("cannot consume this Producer");
+			let d = new y({
 				id: e,
 				producerId: t,
 				kind: n,
 				rtpParameters: u,
-				streamId: s,
-				onRtpReceiver: c,
-				appData: l
+				streamId: i,
+				onRtpReceiver: a,
+				appData: o
 			});
-			return this._pendingConsumerTasks.push(p), queueMicrotask(() => {
+			return this._pendingConsumerTasks.push(d), queueMicrotask(() => {
 				this._closed || this._consumerCreationInProgress === !1 && this.createPendingConsumers();
-			}), p.promise;
+			}), d.promise;
 		}
-		async produceData({ ordered: e = !0, maxPacketLifeTime: t, maxRetransmits: n, label: r = "", protocol: a = "", appData: s = {} } = {}) {
-			if (d.debug("produceData()"), this._closed) throw new i.InvalidStateError("closed");
-			if (this._direction !== "send") throw new i.UnsupportedError("not a sending Transport");
-			if (!this._maxSctpMessageSize) throw new i.UnsupportedError("SCTP not enabled by remote Transport");
+		async produceData({ ordered: e = !0, maxPacketLifeTime: t, maxRetransmits: n, label: r = "", protocol: i = "", appData: a = {} } = {}) {
+			if (v.debug("produceData()"), this._closed) throw new s.InvalidStateError("closed");
+			if (this._direction !== "send") throw new s.UnsupportedError("not a sending transport");
+			if (!this._sctpParameters) throw new s.UnsupportedError("SCTP not enabled by remote transport");
 			if (this.listenerCount("connect") === 0 && this._connectionState === "new") throw TypeError("no \"connect\" listener set into this transport");
 			if (this.listenerCount("producedata") === 0) throw TypeError("no \"producedata\" listener set into this transport");
-			if (s && typeof s != "object") throw TypeError("if given, appData must be an object");
+			if (a && typeof a != "object") throw TypeError("if given, appData must be an object");
 			return (t || n) && (e = !1), this._awaitQueue.push(async () => {
-				let { dataChannel: i, sctpStreamParameters: c } = await this._handler.sendDataChannel({
+				let { dataChannel: o, sctpStreamParameters: s } = await this._handler.sendDataChannel({ sctpStreamParameters: {
 					ordered: e,
 					maxPacketLifeTime: t,
 					maxRetransmits: n,
 					label: r,
-					protocol: a
-				});
-				o.validateAndNormalizeSctpStreamParameters(c);
-				let { id: u } = await new Promise((e, t) => {
+					protocol: i
+				} });
+				l.validateAndNormalizeSctpStreamParameters(s);
+				let { id: c } = await new Promise((e, t) => {
 					this.safeEmit("producedata", {
-						sctpStreamParameters: c,
+						sctpStreamParameters: s,
 						label: r,
-						protocol: a,
-						appData: s
+						protocol: i,
+						appData: a
 					}, e, t);
-				}), d = new l.DataProducer({
-					id: u,
-					dataChannel: i,
-					sctpStreamParameters: c,
-					appData: s
+				}), u = new f.DataProducer({
+					id: c,
+					dataChannel: o,
+					sctpStreamParameters: s,
+					appData: a
 				});
-				return this._dataProducers.set(d.id, d), this.handleDataProducer(d), this._observer.safeEmit("newdataproducer", d), d;
+				return this._dataProducers.set(u.id, u), this.handleDataProducer(u), this._observer.safeEmit("newdataproducer", u), u;
 			}, "transport.produceData()");
 		}
-		async consumeData({ id: e, dataProducerId: t, sctpStreamParameters: n, label: r = "", protocol: s = "", appData: c = {} }) {
-			if (d.debug("consumeData()"), this._closed) throw new i.InvalidStateError("closed");
-			if (this._direction !== "recv") throw new i.UnsupportedError("not a receiving Transport");
-			if (!this._maxSctpMessageSize) throw new i.UnsupportedError("SCTP not enabled by remote Transport");
+		async consumeData({ id: e, dataProducerId: t, sctpStreamParameters: n, label: r = "", protocol: i = "", appData: a = {} }) {
+			if (v.debug("consumeData()"), this._closed) throw new s.InvalidStateError("closed");
+			if (this._direction !== "recv") throw new s.UnsupportedError("not a receiving transport");
+			if (!this._sctpParameters) throw new s.UnsupportedError("SCTP not enabled by remote transport");
 			if (typeof e != "string") throw TypeError("missing id");
 			if (typeof t != "string") throw TypeError("missing dataProducerId");
 			if (this.listenerCount("connect") === 0 && this._connectionState === "new") throw TypeError("no \"connect\" listener set into this transport");
-			if (c && typeof c != "object") throw TypeError("if given, appData must be an object");
-			let l = a.clone(n);
-			return o.validateAndNormalizeSctpStreamParameters(l), this._awaitQueue.push(async () => {
+			if (a && typeof a != "object") throw TypeError("if given, appData must be an object");
+			let o = c.clone(n);
+			return l.validateAndNormalizeSctpStreamParameters(o), this._awaitQueue.push(async () => {
 				let { dataChannel: n } = await this._handler.receiveDataChannel({
-					sctpStreamParameters: l,
+					maxMessageSize: this._sctpParameters?.maxSendMessageSize,
+					sctpStreamParameters: o,
 					label: r,
-					protocol: s
-				}), i = new u.DataConsumer({
+					protocol: i
+				}), s = new m.DataConsumer({
 					id: e,
 					dataProducerId: t,
 					dataChannel: n,
-					sctpStreamParameters: l,
-					appData: c
+					sctpStreamParameters: o,
+					appData: a
 				});
-				return this._dataConsumers.set(i.id, i), this.handleDataConsumer(i), this._observer.safeEmit("newdataconsumer", i), i;
+				return this._dataConsumers.set(s.id, s), this.handleDataConsumer(s), this._observer.safeEmit("newdataconsumer", s), s;
 			}, "transport.consumeData()");
+		}
+		getDataChannelMaxMessageSize() {
+			return this._handler.getDataChannelMaxMessageSize();
 		}
 		createPendingConsumers() {
 			this._consumerCreationInProgress = !0, this._awaitQueue.push(async () => {
 				if (this._pendingConsumerTasks.length === 0) {
-					d.debug("createPendingConsumers() | there is no Consumer to be created");
+					v.debug("createPendingConsumers() | there is no Consumer to be created");
 					return;
 				}
 				let e = [...this._pendingConsumerTasks];
@@ -1944,29 +2017,29 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				try {
 					let r = await this._handler.receive(n);
 					for (let n = 0; n < r.length; ++n) {
-						let i = e[n], a = r[n], { id: o, producerId: s, kind: l, rtpParameters: u, appData: d } = i.consumerOptions, { localId: f, rtpReceiver: p, track: m } = a, h = new c.Consumer({
+						let i = e[n], a = r[n], { id: o, producerId: s, kind: c, rtpParameters: l, appData: u } = i.consumerOptions, { localId: f, rtpReceiver: p, track: m } = a, h = new d.Consumer({
 							id: o,
 							localId: f,
 							producerId: s,
 							rtpReceiver: p,
 							track: m,
-							rtpParameters: u,
-							appData: d
+							rtpParameters: l,
+							appData: u
 						});
-						this._consumers.set(h.id, h), this.handleConsumer(h), !this._probatorConsumerCreated && !t && l === "video" && (t = h), this._observer.safeEmit("newconsumer", h), i.resolve(h);
+						this._consumers.set(h.id, h), this.handleConsumer(h), !this._probatorConsumerCreated && !t && c === "video" && (t = h), this._observer.safeEmit("newconsumer", h), i.resolve(h);
 					}
 				} catch (t) {
 					for (let n of e) n.reject(t);
 				}
 				if (t) try {
-					let e = o.generateProbatorRtpParameters(t.rtpParameters);
+					let e = l.generateProbatorRtpParameters(t.rtpParameters);
 					await this._handler.receive([{
 						trackId: "probator",
 						kind: "video",
 						rtpParameters: e
-					}]), d.debug("createPendingConsumers() | Consumer for RTP probation created"), this._probatorConsumerCreated = !0;
+					}]), v.debug("createPendingConsumers() | Consumer for RTP probation created"), this._probatorConsumerCreated = !0;
 				} catch (e) {
-					d.error("createPendingConsumers() | failed to create Consumer for RTP probation:%o", e);
+					v.error("createPendingConsumers() | failed to create Consumer for RTP probation:%o", e);
 				}
 			}, "transport.createPendingConsumers()").then(() => {
 				this._consumerCreationInProgress = !1, this._pendingConsumerTasks.length > 0 && this.createPendingConsumers();
@@ -1975,7 +2048,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		pausePendingConsumers() {
 			this._consumerPauseInProgress = !0, this._awaitQueue.push(async () => {
 				if (this._pendingPauseConsumers.size === 0) {
-					d.debug("pausePendingConsumers() | there is no Consumer to be paused");
+					v.debug("pausePendingConsumers() | there is no Consumer to be paused");
 					return;
 				}
 				let e = Array.from(this._pendingPauseConsumers.values());
@@ -1984,7 +2057,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					let t = e.map((e) => e.localId);
 					await this._handler.pauseReceiving(t);
 				} catch (e) {
-					d.error("pausePendingConsumers() | failed to pause Consumers:", e);
+					v.error("pausePendingConsumers() | failed to pause Consumers:", e);
 				}
 			}, "transport.pausePendingConsumers()").then(() => {
 				this._consumerPauseInProgress = !1, this._pendingPauseConsumers.size > 0 && this.pausePendingConsumers();
@@ -1993,7 +2066,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		resumePendingConsumers() {
 			this._consumerResumeInProgress = !0, this._awaitQueue.push(async () => {
 				if (this._pendingResumeConsumers.size === 0) {
-					d.debug("resumePendingConsumers() | there is no Consumer to be resumed");
+					v.debug("resumePendingConsumers() | there is no Consumer to be resumed");
 					return;
 				}
 				let e = Array.from(this._pendingResumeConsumers.values());
@@ -2002,7 +2075,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					let t = e.map((e) => e.localId);
 					await this._handler.resumeReceiving(t);
 				} catch (e) {
-					d.error("resumePendingConsumers() | failed to resume Consumers:", e);
+					v.error("resumePendingConsumers() | failed to resume Consumers:", e);
 				}
 			}, "transport.resumePendingConsumers()").then(() => {
 				this._consumerResumeInProgress = !1, this._pendingResumeConsumers.size > 0 && this.resumePendingConsumers();
@@ -2011,7 +2084,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		closePendingConsumers() {
 			this._consumerCloseInProgress = !0, this._awaitQueue.push(async () => {
 				if (this._pendingCloseConsumers.size === 0) {
-					d.debug("closePendingConsumers() | there is no Consumer to be closed");
+					v.debug("closePendingConsumers() | there is no Consumer to be closed");
 					return;
 				}
 				let e = Array.from(this._pendingCloseConsumers.values());
@@ -2019,7 +2092,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				try {
 					await this._handler.stopReceiving(e.map((e) => e.localId));
 				} catch (e) {
-					d.error("closePendingConsumers() | failed to close Consumers:", e);
+					v.error("closePendingConsumers() | failed to close Consumers:", e);
 				}
 			}, "transport.closePendingConsumers()").then(() => {
 				this._consumerCloseInProgress = !1, this._pendingCloseConsumers.size > 0 && this.closePendingConsumers();
@@ -2029,33 +2102,45 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			let e = this._handler;
 			e.on("@connect", ({ dtlsParameters: e }, t, n) => {
 				if (this._closed) {
-					n(new i.InvalidStateError("closed"));
+					n(new s.InvalidStateError("closed"));
 					return;
 				}
 				this.safeEmit("connect", { dtlsParameters: e }, t, n);
 			}), e.on("@icegatheringstatechange", (e) => {
-				e !== this._iceGatheringState && (d.debug("ICE gathering state changed to %s", e), this._iceGatheringState = e, this._closed || this.safeEmit("icegatheringstatechange", e));
+				e !== this._iceGatheringState && (v.debug("ICE gathering state changed to %s", e), this._iceGatheringState = e, this._closed || this.safeEmit("icegatheringstatechange", e));
 			}), e.on("@icecandidateerror", (e) => {
-				d.warn(`ICE candidate error [url:${e.url}, localAddress:${e.address}, localPort:${e.port}]: ${e.errorCode} "${e.errorText}"`), this.safeEmit("icecandidateerror", e);
+				v.debug(`ICE candidate error [url:${e.url}, localAddress:${e.address}, localPort:${e.port}]: ${e.errorCode} "${e.errorText}"`), this.safeEmit("icecandidateerror", e);
 			}), e.on("@connectionstatechange", (e) => {
-				e !== this._connectionState && (d.debug("connection state changed to %s", e), this._connectionState = e, this._closed || this.safeEmit("connectionstatechange", e));
+				e !== this._connectionState && (v.debug("connection state changed to %s", e), this._connectionState = e, this._closed || this.safeEmit("connectionstatechange", e));
 			});
 		}
 		handleProducer(e) {
 			e.on("@close", () => {
-				this._producers.delete(e.id), !this._closed && this._awaitQueue.push(async () => await this._handler.stopSending(e.localId), "producer @close event").catch((e) => d.warn("producer.close() failed:%o", e));
+				this._producers.delete(e.id), !this._closed && this._awaitQueue.push(async () => {
+					await this._handler.stopSending(e.localId);
+				}, "producer @close event").catch((e) => v.warn("producer closure failed:%o", e));
 			}), e.on("@pause", (t, n) => {
-				this._awaitQueue.push(async () => await this._handler.pauseSending(e.localId), "producer @pause event").then(t).catch(n);
+				this._awaitQueue.push(async () => {
+					await this._handler.pauseSending(e.localId);
+				}, "producer @pause event").then(t).catch(n);
 			}), e.on("@resume", (t, n) => {
-				this._awaitQueue.push(async () => await this._handler.resumeSending(e.localId), "producer @resume event").then(t).catch(n);
+				this._awaitQueue.push(async () => {
+					await this._handler.resumeSending(e.localId);
+				}, "producer @resume event").then(t).catch(n);
 			}), e.on("@replacetrack", (t, n, r) => {
-				this._awaitQueue.push(async () => await this._handler.replaceTrack(e.localId, t), "producer @replacetrack event").then(n).catch(r);
+				this._awaitQueue.push(async () => {
+					await this._handler.replaceTrack(e.localId, t);
+				}, "producer @replacetrack event").then(n).catch(r);
 			}), e.on("@setmaxspatiallayer", (t, n, r) => {
-				this._awaitQueue.push(async () => await this._handler.setMaxSpatialLayer(e.localId, t), "producer @setmaxspatiallayer event").then(n).catch(r);
+				this._awaitQueue.push(async () => {
+					await this._handler.setMaxSpatialLayer(e.localId, t);
+				}, "producer @setmaxspatiallayer event").then(n).catch(r);
 			}), e.on("@setrtpencodingparameters", (t, n, r) => {
-				this._awaitQueue.push(async () => await this._handler.setRtpEncodingParameters(e.localId, t), "producer @setrtpencodingparameters event").then(n).catch(r);
+				this._awaitQueue.push(async () => {
+					await this._handler.setRtpEncodingParameters(e.localId, t);
+				}, "producer @setrtpencodingparameters event").then(n).catch(r);
 			}), e.on("@getstats", (t, n) => {
-				if (this._closed) return n(new i.InvalidStateError("closed"));
+				if (this._closed) return n(new s.InvalidStateError("closed"));
 				this._handler.getSenderStats(e.localId).then(t).catch(n);
 			});
 		}
@@ -2071,7 +2156,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					this._closed || this._consumerResumeInProgress === !1 && this.resumePendingConsumers();
 				});
 			}), e.on("@getstats", (t, n) => {
-				if (this._closed) return n(new i.InvalidStateError("closed"));
+				if (this._closed) return n(new s.InvalidStateError("closed"));
 				this._handler.getReceiverStats(e.localId).then(t).catch(n);
 			});
 		}
@@ -2656,8 +2741,41 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	}
 })), ee = /* @__PURE__ */ o(((e) => {
-	Object.defineProperty(e, "__esModule", { value: !0 }), e.OfferMediaSection = e.AnswerMediaSection = e.MediaSection = void 0;
-	var t = N(), n = _(), r = class {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
+	Object.defineProperty(e, "__esModule", { value: !0 }), e.RemoteOfferMediaSection = e.RemoteAnswerMediaSection = e.RemoteMediaSection = void 0;
+	var i = r(N()), a = r(_()), o = class {
 		_mediaObject;
 		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: n }) {
 			if (this._mediaObject = {
@@ -2707,75 +2825,75 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this.disable(), this._mediaObject.port = 0, delete this._mediaObject.candidates, delete this._mediaObject.endOfCandidates, delete this._mediaObject.iceUfrag, delete this._mediaObject.icePwd, delete this._mediaObject.iceOptions, this._mediaObject.rtp = [], this._mediaObject.fmtp = [], delete this._mediaObject.rtcp, delete this._mediaObject.rtcpFb, delete this._mediaObject.ssrcs, delete this._mediaObject.ssrcGroups, delete this._mediaObject.simulcast, delete this._mediaObject.simulcast_03, delete this._mediaObject.rids, delete this._mediaObject.extmapAllowMixed;
 		}
 	};
-	e.MediaSection = r, e.AnswerMediaSection = class extends r {
-		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: r, sctpParameters: a, plainRtpParameters: o, offerMediaObject: s, offerRtpParameters: c, answerRtpParameters: l, codecOptions: u }) {
+	e.RemoteMediaSection = o, e.RemoteAnswerMediaSection = class extends o {
+		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: n, sctpParameters: r, plainRtpParameters: i, offerMediaObject: o, offerRtpParameters: c, answerRtpParameters: l, codecOptions: u }) {
 			switch (super({
 				iceParameters: e,
 				iceCandidates: t,
-				dtlsParameters: r
-			}), this._mediaObject.mid = String(s.mid), this._mediaObject.type = s.type, this._mediaObject.protocol = s.protocol, o ? (this._mediaObject.connection = {
-				ip: o.ip,
-				version: o.ipVersion
-			}, this._mediaObject.port = o.port) : (this._mediaObject.connection = {
+				dtlsParameters: n
+			}), this._mediaObject.mid = String(o.mid), this._mediaObject.type = o.type, this._mediaObject.protocol = o.protocol, i ? (this._mediaObject.connection = {
+				ip: i.ip,
+				version: i.ipVersion
+			}, this._mediaObject.port = i.port) : (this._mediaObject.connection = {
 				ip: "127.0.0.1",
 				version: 4
-			}, this._mediaObject.port = 7), s.type) {
+			}, this._mediaObject.port = 7), o.type) {
 				case "audio":
 				case "video":
 					this._mediaObject.direction = "recvonly", this._mediaObject.rtp = [], this._mediaObject.rtcpFb = [], this._mediaObject.fmtp = [];
 					for (let e of l.codecs) {
 						let t = {
 							payload: e.payloadType,
-							codec: i(e),
+							codec: s(e),
 							rate: e.clockRate
 						};
 						e.channels > 1 && (t.encoding = e.channels), this._mediaObject.rtp.push(t);
-						let r = n.clone(e.parameters) ?? {}, a = n.clone(e.rtcpFeedback) ?? [];
+						let n = a.clone(e.parameters) ?? {}, r = a.clone(e.rtcpFeedback) ?? [];
 						if (u) {
-							let { opusStereo: t, opusFec: n, opusDtx: i, opusMaxPlaybackRate: o, opusMaxAverageBitrate: s, opusPtime: l, opusNack: d, videoGoogleStartBitrate: f, videoGoogleMaxBitrate: p, videoGoogleMinBitrate: m } = u, h = c.codecs.find((t) => t.payloadType === e.payloadType);
+							let { opusStereo: t, opusFec: i, opusDtx: a, opusMaxPlaybackRate: o, opusMaxAverageBitrate: s, opusPtime: l, opusNack: d, videoGoogleStartBitrate: f, videoGoogleMaxBitrate: p, videoGoogleMinBitrate: m } = u, h = c.codecs.find((t) => t.payloadType === e.payloadType);
 							switch (e.mimeType.toLowerCase()) {
 								case "audio/opus":
 								case "audio/multiopus":
-									t !== void 0 && (h.parameters["sprop-stereo"] = t ? 1 : 0, r.stereo = t ? 1 : 0), n !== void 0 && (h.parameters.useinbandfec = n ? 1 : 0, r.useinbandfec = n ? 1 : 0), i !== void 0 && (h.parameters.usedtx = i ? 1 : 0, r.usedtx = i ? 1 : 0), o !== void 0 && (r.maxplaybackrate = o), s !== void 0 && (r.maxaveragebitrate = s), l !== void 0 && (h.parameters.ptime = l, r.ptime = l), d || (h.rtcpFeedback = h.rtcpFeedback.filter((e) => e.type !== "nack" || e.parameter), a = a.filter((e) => e.type !== "nack" || e.parameter));
+									t !== void 0 && (h.parameters["sprop-stereo"] = +!!t, n.stereo = +!!t), i !== void 0 && (h.parameters.useinbandfec = +!!i, n.useinbandfec = +!!i), a !== void 0 && (h.parameters.usedtx = +!!a, n.usedtx = +!!a), o !== void 0 && (n.maxplaybackrate = o), s !== void 0 && (n.maxaveragebitrate = s), l !== void 0 && (h.parameters.ptime = l, n.ptime = l), d || (h.rtcpFeedback = h.rtcpFeedback.filter((e) => e.type !== "nack" || e.parameter), r = r.filter((e) => e.type !== "nack" || e.parameter));
 									break;
 								case "video/vp8":
 								case "video/vp9":
 								case "video/h264":
 								case "video/h265":
 								case "video/av1":
-									f !== void 0 && (r["x-google-start-bitrate"] = f), p !== void 0 && (r["x-google-max-bitrate"] = p), m !== void 0 && (r["x-google-min-bitrate"] = m);
+									f !== void 0 && (n["x-google-start-bitrate"] = f), p !== void 0 && (n["x-google-max-bitrate"] = p), m !== void 0 && (n["x-google-min-bitrate"] = m);
 									break;
 							}
 						}
-						let o = {
+						let i = {
 							payload: e.payloadType,
 							config: ""
 						};
-						for (let e of Object.keys(r)) o.config && (o.config += ";"), o.config += `${e}=${r[e]}`;
-						o.config && this._mediaObject.fmtp.push(o);
-						for (let t of a) this._mediaObject.rtcpFb.push({
+						for (let e of Object.keys(n)) i.config && (i.config += ";"), i.config += `${e}=${n[e]}`;
+						i.config && this._mediaObject.fmtp.push(i);
+						for (let t of r) this._mediaObject.rtcpFb.push({
 							payload: e.payloadType,
 							type: t.type,
 							subtype: t.parameter
 						});
 					}
 					this._mediaObject.payloads = l.codecs.map((e) => e.payloadType).join(" "), this._mediaObject.ext = [];
-					for (let e of l.headerExtensions) (s.ext ?? []).some((t) => t.uri === e.uri) && this._mediaObject.ext.push({
+					for (let e of l.headerExtensions) (o.ext ?? []).some((t) => t.uri === e.uri) && this._mediaObject.ext.push({
 						uri: e.uri,
 						value: e.id
 					});
-					if (s.extmapAllowMixed === "extmap-allow-mixed" && (this._mediaObject.extmapAllowMixed = "extmap-allow-mixed"), s.simulcast) {
+					if (o.extmapAllowMixed === "extmap-allow-mixed" && (this._mediaObject.extmapAllowMixed = "extmap-allow-mixed"), o.simulcast) {
 						this._mediaObject.simulcast = {
 							dir1: "recv",
-							list1: s.simulcast.list1
+							list1: o.simulcast.list1
 						}, this._mediaObject.rids = [];
-						for (let e of s.rids ?? []) e.direction === "send" && this._mediaObject.rids.push({
+						for (let e of o.rids ?? []) e.direction === "send" && this._mediaObject.rids.push({
 							id: e.id,
 							direction: "recv"
 						});
-					} else if (s.simulcast_03) {
-						this._mediaObject.simulcast_03 = { value: s.simulcast_03.value.replace(/send/g, "recv") }, this._mediaObject.rids = [];
-						for (let e of s.rids ?? []) e.direction === "send" && this._mediaObject.rids.push({
+					} else if (o.simulcast_03) {
+						this._mediaObject.simulcast_03 = { value: o.simulcast_03.value.replace(/send/g, "recv") }, this._mediaObject.rids = [];
+						for (let e of o.rids ?? []) e.direction === "send" && this._mediaObject.rids.push({
 							id: e.id,
 							direction: "recv"
 						});
@@ -2783,10 +2901,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					this._mediaObject.rtcpMux = "rtcp-mux", this._mediaObject.rtcpRsize = "rtcp-rsize";
 					break;
 				case "application":
-					typeof s.sctpPort == "number" ? (this._mediaObject.payloads = "webrtc-datachannel", this._mediaObject.sctpPort = a.port, this._mediaObject.maxMessageSize = a.maxMessageSize) : s.sctpmap && (this._mediaObject.payloads = String(a.port), this._mediaObject.sctpmap = {
+					typeof o.sctpPort == "number" ? (this._mediaObject.payloads = "webrtc-datachannel", this._mediaObject.sctpPort = r.port, this._mediaObject.maxMessageSize = r.maxReceiveMessageSize) : o.sctpmap && (this._mediaObject.payloads = String(r.port), this._mediaObject.sctpmap = {
 						app: "webrtc-datachannel",
-						sctpmapNumber: a.port,
-						maxMessageSize: a.maxMessageSize
+						sctpmapNumber: r.port,
+						maxMessageSize: r.maxReceiveMessageSize
 					});
 					break;
 			}
@@ -2809,25 +2927,25 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		muxSimulcastStreams(e) {
 			if (!this._mediaObject.simulcast?.list1) return;
-			let n = {};
-			for (let t of e) t.rid && (n[t.rid] = t);
-			let r = this._mediaObject.simulcast.list1, i = t.parseSimulcastStreamList(r);
-			for (let e of i) for (let t of e) t.paused = !n[t.scid]?.active;
-			this._mediaObject.simulcast.list1 = i.map((e) => e.map((e) => `${e.paused ? "~" : ""}${e.scid}`).join(",")).join(";");
+			let t = {};
+			for (let n of e) n.rid && (t[n.rid] = n);
+			let n = this._mediaObject.simulcast.list1, r = i.parseSimulcastStreamList(n);
+			for (let e of r) for (let n of e) n.paused = !t[n.scid]?.active;
+			this._mediaObject.simulcast.list1 = r.map((e) => e.map((e) => `${e.paused ? "~" : ""}${e.scid}`).join(",")).join(";");
 		}
-	}, e.OfferMediaSection = class extends r {
-		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: n, sctpParameters: r, plainRtpParameters: a, mid: o, kind: s, offerRtpParameters: c, streamId: l, trackId: u }) {
+	}, e.RemoteOfferMediaSection = class extends o {
+		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: n, sctpParameters: r, plainRtpParameters: i, mid: a, kind: o, offerRtpParameters: c, streamId: l, trackId: u }) {
 			switch (super({
 				iceParameters: e,
 				iceCandidates: t,
 				dtlsParameters: n
-			}), this._mediaObject.mid = String(o), this._mediaObject.type = s, a ? (this._mediaObject.connection = {
-				ip: a.ip,
-				version: a.ipVersion
-			}, this._mediaObject.protocol = "RTP/AVP", this._mediaObject.port = a.port) : (this._mediaObject.connection = {
+			}), this._mediaObject.mid = String(a), this._mediaObject.type = o, i ? (this._mediaObject.connection = {
+				ip: i.ip,
+				version: i.ipVersion
+			}, this._mediaObject.protocol = "RTP/AVP", this._mediaObject.port = i.port) : (this._mediaObject.connection = {
 				ip: "127.0.0.1",
 				version: 4
-			}, r ? this._mediaObject.protocol = "UDP/DTLS/SCTP" : this._mediaObject.protocol = "UDP/TLS/RTP/SAVPF", this._mediaObject.port = 7), this._mediaObject.extmapAllowMixed = "extmap-allow-mixed", s) {
+			}, r ? this._mediaObject.protocol = "UDP/DTLS/SCTP" : this._mediaObject.protocol = "UDP/TLS/RTP/SAVPF", this._mediaObject.port = 7), this._mediaObject.extmapAllowMixed = "extmap-allow-mixed", o) {
 				case "audio":
 				case "video": {
 					this._mediaObject.direction = "sendonly", this._mediaObject.rtp = [], this._mediaObject.rtcpFb = [], this._mediaObject.fmtp = [], this._mediaObject.msid = [{
@@ -2837,7 +2955,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					for (let e of c.codecs) {
 						let t = {
 							payload: e.payloadType,
-							codec: i(e),
+							codec: s(e),
 							rate: e.clockRate
 						};
 						e.channels > 1 && (t.encoding = e.channels), this._mediaObject.rtp.push(t);
@@ -2875,7 +2993,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					break;
 				}
 				case "application":
-					this._mediaObject.payloads = "webrtc-datachannel", this._mediaObject.sctpPort = r.port, this._mediaObject.maxMessageSize = r.maxMessageSize;
+					this._mediaObject.payloads = "webrtc-datachannel", this._mediaObject.sctpPort = r.port, this._mediaObject.maxMessageSize = r.maxReceiveMessageSize;
 					break;
 			}
 		}
@@ -2886,14 +3004,47 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this._mediaObject.direction = "sendonly";
 		}
 	};
-	function i(e) {
+	function s(e) {
 		let t = (/* @__PURE__ */ RegExp("^(audio|video)/(.+)", "i")).exec(e.mimeType);
 		if (!t) throw TypeError("invalid codec.mimeType");
 		return t[2];
 	}
 })), F = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.RemoteSdp = void 0;
-	var t = N(), n = p(), r = ee(), i = z(), a = ["av1", "h264"], o = new n.Logger("RemoteSdp");
+	var i = r(N()), a = p(), o = ee(), s = z(), c = ["av1", "h264"], l = new a.Logger("RemoteSdp");
 	e.RemoteSdp = class {
 		_iceParameters;
 		_iceCandidates;
@@ -2904,8 +3055,8 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_midToIndex = /* @__PURE__ */ new Map();
 		_firstMid;
 		_sdpObject;
-		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: n, sctpParameters: r, plainRtpParameters: a }) {
-			if (this._iceParameters = e, this._iceCandidates = t, this._dtlsParameters = n, this._sctpParameters = r, this._plainRtpParameters = a, this._sdpObject = {
+		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: n, sctpParameters: r, plainRtpParameters: i }) {
+			if (this._iceParameters = e, this._iceCandidates = t, this._dtlsParameters = n, this._sctpParameters = r, this._plainRtpParameters = i, this._sdpObject = {
 				version: 0,
 				origin: {
 					address: "0.0.0.0",
@@ -2913,7 +3064,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					netType: "IN",
 					sessionId: "10000",
 					sessionVersion: 0,
-					username: `mediasoup-client-v${i.version}`
+					username: `mediasoup-client-v${s.version}`
 				},
 				name: "-",
 				timing: {
@@ -2935,18 +3086,18 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					mids: ""
 				}];
 			}
-			a && (this._sdpObject.origin.address = a.ip, this._sdpObject.origin.ipVer = a.ipVersion);
+			i && (this._sdpObject.origin.address = i.ip, this._sdpObject.origin.ipVer = i.ipVersion);
 		}
 		updateIceParameters(e) {
-			o.debug("updateIceParameters() [iceParameters:%o]", e), this._iceParameters = e, this._sdpObject.icelite = e.iceLite ? "ice-lite" : void 0;
+			l.debug("updateIceParameters() [iceParameters:%o]", e), this._iceParameters = e, this._sdpObject.icelite = e.iceLite ? "ice-lite" : void 0;
 			for (let t of this._mediaSections) t.setIceParameters(e);
 		}
 		updateDtlsRole(e) {
-			o.debug("updateDtlsRole() [role:%s]", e), this._dtlsParameters.role = e;
+			l.debug("updateDtlsRole() [role:%s]", e), this._dtlsParameters.role = e;
 			for (let t of this._mediaSections) t.setDtlsRole(e);
 		}
 		setSessionExtmapAllowMixed() {
-			o.debug("setSessionExtmapAllowMixed()"), this._sdpObject.extmapAllowMixed = "extmap-allow-mixed";
+			l.debug("setSessionExtmapAllowMixed()"), this._sdpObject.extmapAllowMixed = "extmap-allow-mixed";
 		}
 		getNextMediaSectionIdx() {
 			for (let e = 0; e < this._mediaSections.length; ++e) {
@@ -2958,22 +3109,22 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 			return { idx: this._mediaSections.length };
 		}
-		send({ offerMediaObject: e, reuseMid: t, offerRtpParameters: n, answerRtpParameters: i, codecOptions: o }) {
-			let s = new r.AnswerMediaSection({
+		send({ offerMediaObject: e, reuseMid: t, offerRtpParameters: n, answerRtpParameters: r, codecOptions: i }) {
+			let a = new o.RemoteAnswerMediaSection({
 				iceParameters: this._iceParameters,
 				iceCandidates: this._iceCandidates,
 				dtlsParameters: this._dtlsParameters,
 				plainRtpParameters: this._plainRtpParameters,
 				offerMediaObject: e,
 				offerRtpParameters: n,
-				answerRtpParameters: i,
-				codecOptions: o
-			}), c = s.getObject();
-			c.rtp.find((e) => a.includes(e.codec.toLowerCase())) || (c.ext = c.ext?.filter((e) => e.uri !== "https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension")), t ? this.replaceMediaSection(s, t) : this._midToIndex.has(s.mid) ? this.replaceMediaSection(s) : this.addMediaSection(s);
+				answerRtpParameters: r,
+				codecOptions: i
+			}), s = a.getObject();
+			s.rtp.find((e) => c.includes(e.codec.toLowerCase())) || (s.ext = s.ext?.filter((e) => e.uri !== "https://aomediacodec.github.io/av1-rtp-spec/#dependency-descriptor-rtp-header-extension")), t ? this.replaceMediaSection(a, t) : this._midToIndex.has(a.mid) ? this.replaceMediaSection(a) : this.addMediaSection(a);
 		}
-		receive({ mid: e, kind: t, offerRtpParameters: n, streamId: i, trackId: a }) {
+		receive({ mid: e, kind: t, offerRtpParameters: n, streamId: r, trackId: i }) {
 			this.setSessionExtmapAllowMixed();
-			let o = new r.OfferMediaSection({
+			let a = new o.RemoteOfferMediaSection({
 				iceParameters: this._iceParameters,
 				iceCandidates: this._iceCandidates,
 				dtlsParameters: this._dtlsParameters,
@@ -2981,10 +3132,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				mid: e,
 				kind: t,
 				offerRtpParameters: n,
-				streamId: i,
-				trackId: a
-			}), s = this._mediaSections.find((e) => e.closed);
-			s ? this.replaceMediaSection(o, s.mid) : this.addMediaSection(o);
+				streamId: r,
+				trackId: i
+			}), s = this._mediaSections.find((e) => e.closed && e.getObject().type === t);
+			s ? this.replaceMediaSection(a, s.mid) : this.addMediaSection(a);
 		}
 		pauseMediaSection(e) {
 			this.findMediaSection(e).pause();
@@ -3000,14 +3151,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		closeMediaSection(e) {
 			let t = this.findMediaSection(e);
-			return e === this._firstMid ? (o.debug("closeMediaSection() | cannot close first media section, disabling it instead [mid:%s]", e), this.disableMediaSection(e), !1) : (t.close(), this.regenerateBundleMids(), !0);
+			return e === this._firstMid ? (l.debug("closeMediaSection() | cannot close first media section, disabling it instead [mid:%s]", e), this.disableMediaSection(e), !1) : (t.close(), this.regenerateBundleMids(), !0);
 		}
 		muxMediaSectionSimulcast(e, t) {
 			let n = this.findMediaSection(e);
 			n.muxSimulcastStreams(t), this.replaceMediaSection(n);
 		}
 		sendSctpAssociation({ offerMediaObject: e }) {
-			let t = new r.AnswerMediaSection({
+			let t = new o.RemoteAnswerMediaSection({
 				iceParameters: this._iceParameters,
 				iceCandidates: this._iceCandidates,
 				dtlsParameters: this._dtlsParameters,
@@ -3018,7 +3169,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this.addMediaSection(t);
 		}
 		receiveSctpAssociation() {
-			let e = new r.OfferMediaSection({
+			let e = new o.RemoteOfferMediaSection({
 				iceParameters: this._iceParameters,
 				iceCandidates: this._iceCandidates,
 				dtlsParameters: this._dtlsParameters,
@@ -3030,7 +3181,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this.addMediaSection(e);
 		}
 		getSdp() {
-			return this._sdpObject.origin.sessionVersion++, t.write(this._sdpObject);
+			return this._sdpObject.origin.sessionVersion++, i.write(this._sdpObject);
 		}
 		addMediaSection(e) {
 			this._firstMid ||= e.mid, this._mediaSections.push(e), this._midToIndex.set(e.mid, this._mediaSections.length - 1), this._sdpObject.media.push(e.getObject()), this.regenerateBundleMids();
@@ -3057,60 +3208,93 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 	};
 })), I = /* @__PURE__ */ o(((e) => {
-	Object.defineProperty(e, "__esModule", { value: !0 }), e.extractRtpCapabilities = n, e.extractDtlsParameters = r, e.getCname = i, e.applyCodecParameters = a, e.addHeaderExtension = o;
-	var t = N();
-	function n({ sdpObject: e }) {
-		let n = /* @__PURE__ */ new Map(), r = /* @__PURE__ */ new Map();
-		for (let i of e.media) {
-			let e = i.type;
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
+	Object.defineProperty(e, "__esModule", { value: !0 }), e.extractRtpCapabilities = a, e.extractDtlsParameters = o, e.getCname = s, e.applyCodecParameters = c, e.addHeaderExtension = l;
+	var i = r(N());
+	function a({ sdpObject: e }) {
+		let t = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ new Map();
+		for (let r of e.media) {
+			let e = r.type;
 			switch (e) {
 				case "audio":
 				case "video": break;
 				default: continue;
 			}
-			for (let t of i.rtp) {
+			for (let n of r.rtp) {
 				let r = {
 					kind: e,
-					mimeType: `${e}/${t.codec}`,
-					preferredPayloadType: t.payload,
-					clockRate: t.rate,
-					channels: t.encoding,
+					mimeType: `${e}/${n.codec}`,
+					preferredPayloadType: n.payload,
+					clockRate: n.rate,
+					channels: n.encoding,
 					parameters: {},
 					rtcpFeedback: []
 				};
-				n.set(r.preferredPayloadType, r);
+				t.set(r.preferredPayloadType, r);
 			}
-			for (let e of i.fmtp ?? []) {
-				let r = t.parseParams(e.config), i = n.get(e.payload);
-				i && (r?.hasOwnProperty("profile-level-id") && (r["profile-level-id"] = String(r["profile-level-id"])), i.parameters = r);
+			for (let e of r.fmtp ?? []) {
+				let n = i.parseParams(e.config), r = t.get(e.payload);
+				r && (n?.hasOwnProperty("profile-level-id") && (n["profile-level-id"] = String(n["profile-level-id"])), r.parameters = n);
 			}
-			for (let t of i.rtcpFb ?? []) {
+			for (let n of r.rtcpFb ?? []) {
 				let r = {
-					type: t.type,
-					parameter: t.subtype
+					type: n.type,
+					parameter: n.subtype
 				};
-				if (r.parameter || delete r.parameter, t.payload !== "*") {
-					let e = n.get(Number(t.payload));
+				if (r.parameter || delete r.parameter, n.payload !== "*") {
+					let e = t.get(Number(n.payload));
 					if (!e) continue;
 					e.rtcpFeedback.push(r);
-				} else for (let t of n.values()) t.kind === e && !/.+\/rtx$/i.test(t.mimeType) && t.rtcpFeedback.push(r);
+				} else for (let n of t.values()) n.kind === e && !/.+\/rtx$/i.test(n.mimeType) && n.rtcpFeedback.push(r);
 			}
-			for (let t of i.ext ?? []) {
+			for (let t of r.ext ?? []) {
 				if (t["encrypt-uri"]) continue;
-				let n = {
+				let r = {
 					kind: e,
 					uri: t.uri,
 					preferredId: t.value
 				};
-				r.set(n.preferredId, n);
+				n.set(r.preferredId, r);
 			}
 		}
 		return {
-			codecs: Array.from(n.values()),
-			headerExtensions: Array.from(r.values())
+			codecs: Array.from(t.values()),
+			headerExtensions: Array.from(n.values())
 		};
 	}
-	function r({ sdpObject: e }) {
+	function o({ sdpObject: e }) {
 		let t = e.setup, n = e.fingerprint;
 		if (!t || !n) {
 			let r = (e.media ?? []).find((e) => e.port !== 0);
@@ -3138,33 +3322,33 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}]
 		};
 	}
-	function i({ offerMediaObject: e }) {
+	function s({ offerMediaObject: e }) {
 		let t = (e.ssrcs ?? []).find((e) => e.attribute === "cname");
 		return t ? t.value : "";
 	}
-	function a({ offerRtpParameters: e, answerMediaObject: n }) {
-		for (let r of e.codecs) {
-			let e = r.mimeType.toLowerCase();
-			if (e !== "audio/opus" || !(n.rtp ?? []).find((e) => e.payload === r.payloadType)) continue;
-			n.fmtp = n.fmtp ?? [];
-			let i = n.fmtp.find((e) => e.payload === r.payloadType);
-			i || (i = {
-				payload: r.payloadType,
+	function c({ offerRtpParameters: e, answerMediaObject: t }) {
+		for (let n of e.codecs) {
+			let e = n.mimeType.toLowerCase();
+			if (e !== "audio/opus" || !(t.rtp ?? []).find((e) => e.payload === n.payloadType)) continue;
+			t.fmtp = t.fmtp ?? [];
+			let r = t.fmtp.find((e) => e.payload === n.payloadType);
+			r || (r = {
+				payload: n.payloadType,
 				config: ""
-			}, n.fmtp.push(i));
-			let a = t.parseParams(i.config);
+			}, t.fmtp.push(r));
+			let a = i.parseParams(r.config);
 			switch (e) {
 				case "audio/opus": {
-					let e = r.parameters?.["sprop-stereo"];
-					e !== void 0 && (a.stereo = Number(e) ? 1 : 0);
+					let e = n.parameters?.["sprop-stereo"];
+					e !== void 0 && (a.stereo = +!!Number(e));
 					break;
 				}
 			}
-			i.config = "";
-			for (let e of Object.keys(a)) i.config && (i.config += ";"), i.config += `${e}=${a[e]}`;
+			r.config = "";
+			for (let e of Object.keys(a)) r.config && (r.config += ";"), r.config += `${e}=${a[e]}`;
 		}
 	}
-	function o({ offerMediaObject: e, headerExtensionUri: t, headerExtensionId: n }) {
+	function l({ offerMediaObject: e, headerExtensionUri: t, headerExtensionId: n }) {
 		e.ext ||= [], e.ext.push({
 			uri: t,
 			value: n
@@ -3276,14 +3460,45 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	}
 })), te = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Chrome111 = void 0;
-	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("Chrome111"), f = "Chrome111", m = {
-		OS: 1024,
-		MIS: 1024
-	};
-	e.Chrome111 = class e extends n.EnhancedEventEmitter {
+	var i = r(N()), a = h(), o = p(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("Chrome111"), v = "Chrome111";
+	e.Chrome111 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
+		_sctpMaxReceiveMessageSize;
 		_remoteSdp;
 		_getSendExtendedRtpCapabilities;
 		_forcedLocalDtlsRole;
@@ -3295,63 +3510,62 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_transportReady = !1;
 		static createFactory() {
 			return {
-				name: f,
+				name: v,
 				factory: (t) => new e(t),
-				getNativeRtpCapabilities: async ({ direction: n }) => {
-					d.debug("getNativeRtpCapabilities() [direction:%o]", n);
-					let r = new RTCPeerConnection({
+				getNativeRtpCapabilities: async ({ direction: t }) => {
+					_.debug("getNativeRtpCapabilities() [direction:%o]", t);
+					let n = new RTCPeerConnection({
 						iceServers: [],
 						iceTransportPolicy: "all",
 						bundlePolicy: "max-bundle",
 						rtcpMuxPolicy: "require"
 					});
 					try {
-						r.addTransceiver("audio", { direction: n }), r.addTransceiver("video", {
-							direction: n,
+						n.addTransceiver("audio", { direction: t }), n.addTransceiver("video", {
+							direction: t,
 							sendEncodings: [{ scalabilityMode: "L3T3" }]
 						});
-						let i = await r.createOffer();
+						let r = await n.createOffer();
 						try {
-							r.close();
+							n.close();
 						} catch {}
-						r = void 0;
-						let a = t.parse(i.sdp);
+						n = void 0;
+						let a = i.parse(r.sdp);
 						return e.getLocalRtpCapabilities(a);
 					} catch (e) {
 						try {
-							r?.close();
+							n?.close();
 						} catch {}
-						throw r = void 0, e;
+						throw n = void 0, e;
 					}
-				},
-				getNativeSctpCapabilities: async () => (d.debug("getNativeSctpCapabilities()"), { numStreams: m })
+				}
 			};
 		}
 		static getLocalRtpCapabilities(e, t = []) {
-			let n = c.extractRtpCapabilities({ sdpObject: e });
-			i.validateAndNormalizeRtpCapabilities(n), u.addNackSupportForOpus(n);
-			for (let e of t) u.addHeaderExtensionSupport(n, e);
+			let n = d.extractRtpCapabilities({ sdpObject: e });
+			s.validateAndNormalizeRtpCapabilities(n), m.addNackSupportForOpus(n);
+			for (let e of t) m.addHeaderExtensionSupport(n, e);
 			return n;
 		}
-		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: c, getSendExtendedRtpCapabilities: l }) {
-			super(), d.debug("constructor()"), this._direction = e, this._remoteSdp = new s.RemoteSdp({
+		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: s, getSendExtendedRtpCapabilities: c }) {
+			super(), _.debug("constructor()"), this._direction = e, this._sctpMaxReceiveMessageSize = i?.maxSendMessageSize, this._remoteSdp = new u.RemoteSdp({
 				iceParameters: t,
 				iceCandidates: n,
 				dtlsParameters: r,
 				sctpParameters: i
-			}), this._getSendExtendedRtpCapabilities = l, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
+			}), this._getSendExtendedRtpCapabilities = c, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
 				iceServers: a ?? [],
 				iceTransportPolicy: o ?? "all",
 				bundlePolicy: "max-bundle",
 				rtcpMuxPolicy: "require",
-				...c
-			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (d.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
+				...s
+			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (_.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
 		}
 		get name() {
-			return f;
+			return v;
 		}
 		close() {
-			if (d.debug("close()"), !this._closed) {
+			if (_.debug("close()"), !this._closed) {
 				this._closed = !0;
 				try {
 					this._pc.close();
@@ -3360,155 +3574,155 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		}
 		async updateIceServers(e) {
-			this.assertNotClosed(), d.debug("updateIceServers()");
+			this.assertNotClosed(), _.debug("updateIceServers()");
 			let t = this._pc.getConfiguration();
 			t.iceServers = e, this._pc.setConfiguration(t);
 		}
 		async restartIce(e) {
-			if (this.assertNotClosed(), d.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
+			if (this.assertNotClosed(), _.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
 				let e = await this._pc.createOffer({ iceRestart: !0 });
-				d.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
+				_.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
 				let t = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
 			} else {
 				let e = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
 				let t = await this._pc.createAnswer();
-				d.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
+				_.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
 			}
 		}
 		async getTransportStats() {
 			return this.assertNotClosed(), this._pc.getStats();
 		}
-		async send({ track: n, streamId: r, encodings: a, codecOptions: s, headerExtensionOptions: u, codec: f, onRtpSender: p }) {
-			if (this.assertNotClosed(), this.assertSendDirection(), d.debug("send() [kind:%s, track.id:%s, streamId:%s]", n.kind, n.id, r), a && a.length > 1) {
+		async send({ track: t, streamId: n, encodings: r, codecOptions: a, headerExtensionOptions: o, codec: c, onRtpSender: u }) {
+			if (this.assertNotClosed(), this.assertSendDirection(), _.debug("send() [kind:%s, track.id:%s, streamId:%s]", t.kind, t.id, n), r && r.length > 1) {
 				let e = 1;
-				for (let t of a) {
-					let n = t.scalabilityMode ? (0, o.parse)(t.scalabilityMode).temporalLayers : 3;
+				for (let t of r) {
+					let n = t.scalabilityMode ? (0, l.parse)(t.scalabilityMode).temporalLayers : 3;
 					n > e && (e = n);
 				}
-				a.forEach((t, n) => {
+				r.forEach((t, n) => {
 					t.rid = `r${n}`, t.scalabilityMode = `L1T${e}`;
 				});
 			}
-			let m = this._remoteSdp.getNextMediaSectionIdx(), h = this._pc.addTransceiver(n, {
+			let p = this._remoteSdp.getNextMediaSectionIdx(), m = this._pc.addTransceiver(t, {
 				direction: "sendonly",
 				streams: [this._sendStream],
-				sendEncodings: a
+				sendEncodings: r
 			});
-			p && p(h.sender);
-			let g = await this._pc.createOffer(), _ = t.parse(g.sdp);
-			_.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
+			u && u(m.sender);
+			let h = await this._pc.createOffer(), g = i.parse(h.sdp);
+			g.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
 			let v = [];
 			v.push({
 				uri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
-				kind: n.kind,
+				kind: t.kind,
 				direction: "sendonly"
 			});
-			let y = e.getLocalRtpCapabilities(_, v), b = this._getSendExtendedRtpCapabilities(y), x = i.getSendingRtpParameters(n.kind, b);
-			x.codecs = i.reduceCodecs(x.codecs, f);
-			let S = i.getSendingRemoteRtpParameters(n.kind, b);
-			if (S.codecs = i.reduceCodecs(S.codecs, f), this._transportReady || await this.setupTransport({
+			let y = e.getLocalRtpCapabilities(g, v), b = this._getSendExtendedRtpCapabilities(y), x = s.getSendingRtpParameters(t.kind, b);
+			x.codecs = s.reduceCodecs(x.codecs, c);
+			let S = s.getSendingRemoteRtpParameters(t.kind, b);
+			if (S.codecs = s.reduceCodecs(S.codecs, c), this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-				localSdpObject: _
-			}), u?.absCaptureTime) {
-				let e = _.media[m.idx];
-				c.addHeaderExtension({
+				localSdpObject: g
+			}), o?.absCaptureTime) {
+				let e = g.media[p.idx];
+				d.addHeaderExtension({
 					offerMediaObject: e,
 					headerExtensionUri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
 					headerExtensionId: S.headerExtensions.find((e) => e.uri === "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time").id
-				}), g = {
+				}), h = {
 					type: "offer",
-					sdp: t.write(_)
+					sdp: i.write(g)
 				};
 			}
-			d.debug("send() | calling pc.setLocalDescription() [offer:%o]", g), await this._pc.setLocalDescription(g);
-			let C = h.mid;
-			x.mid = C, _ = t.parse(this._pc.localDescription.sdp);
-			let w = _.media[m.idx];
-			if (x.rtcp.cname = c.getCname({ offerMediaObject: w }), x.msid = `${r ?? this._sendStream.id} ${n.id}`, !a) x.encodings = l.getRtpEncodings({
+			_.debug("send() | calling pc.setLocalDescription() [offer:%o]", h), await this._pc.setLocalDescription(h);
+			let C = m.mid;
+			x.mid = C, g = i.parse(this._pc.localDescription.sdp);
+			let w = g.media[p.idx];
+			if (x.rtcp.cname = d.getCname({ offerMediaObject: w }), x.msid = `${n ?? this._sendStream.id} ${t.id}`, !r) x.encodings = f.getRtpEncodings({
 				offerMediaObject: w,
 				codecs: x.codecs
 			});
-			else if (a.length === 1) {
-				let e = l.getRtpEncodings({
+			else if (r.length === 1) {
+				let e = f.getRtpEncodings({
 					offerMediaObject: w,
 					codecs: x.codecs
 				});
-				Object.assign(e[0], a[0]), x.encodings = e;
-			} else x.encodings = a;
+				Object.assign(e[0], r[0]), x.encodings = e;
+			} else x.encodings = r;
 			this._remoteSdp.send({
 				offerMediaObject: w,
-				reuseMid: m.reuseMid,
+				reuseMid: p.reuseMid,
 				offerRtpParameters: x,
 				answerRtpParameters: S,
-				codecOptions: s
+				codecOptions: a
 			});
 			let T = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			return d.debug("send() | calling pc.setRemoteDescription() [answer:%o]", T), await this._pc.setRemoteDescription(T), this._mapMidTransceiver.set(C, h), {
+			return _.debug("send() | calling pc.setRemoteDescription() [answer:%o]", T), await this._pc.setRemoteDescription(T), this._mapMidTransceiver.set(C, m), {
 				localId: C,
 				rtpParameters: x,
-				rtpSender: h.sender
+				rtpSender: m.sender
 			};
 		}
 		async stopSending(e) {
-			if (this.assertSendDirection(), d.debug("stopSending() [localId:%s]", e), this._closed) return;
+			if (this.assertSendDirection(), _.debug("stopSending() [localId:%s]", e), this._closed) return;
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			if (t.sender.replaceTrack(null), this._pc.removeTrack(t.sender), this._remoteSdp.closeMediaSection(t.mid)) try {
 				t.stop();
 			} catch {}
 			let n = await this._pc.createOffer();
-			d.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
+			_.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
 		}
 		async pauseSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("pauseSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("pauseSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "inactive", this._remoteSdp.pauseMediaSection(e);
 			let n = await this._pc.createOffer();
-			d.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async resumeSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("resumeSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("resumeSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (this._remoteSdp.resumeSendingMediaSection(e), !t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "sendonly";
 			let n = await this._pc.createOffer();
-			d.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async replaceTrack(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), t ? d.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : d.debug("replaceTrack() [localId:%s, no track]", e);
+			this.assertNotClosed(), this.assertSendDirection(), t ? _.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : _.debug("replaceTrack() [localId:%s, no track]", e);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			await n.sender.replaceTrack(t);
 		}
 		async setMaxSpatialLayer(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -3516,15 +3730,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				n <= t ? e.active = !0 : e.active = !1;
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async setRtpEncodingParameters(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -3535,12 +3749,12 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				};
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async getSenderStats(e) {
 			this.assertNotClosed(), this.assertSendDirection();
@@ -3548,100 +3762,100 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.sender.getStats();
 		}
-		async sendDataChannel({ ordered: e, maxPacketLifeTime: n, maxRetransmits: r, label: i, protocol: a }) {
+		async sendDataChannel({ sctpStreamParameters: e }) {
 			this.assertNotClosed(), this.assertSendDirection();
-			let o = {
+			let t = {
 				negotiated: !0,
 				id: this._nextSendSctpStreamId,
-				ordered: e,
-				maxPacketLifeTime: n,
-				maxRetransmits: r,
-				protocol: a
+				ordered: e.ordered,
+				maxPacketLifeTime: e.maxPacketLifeTime,
+				maxRetransmits: e.maxRetransmits,
+				protocol: e.protocol
 			};
-			d.debug("sendDataChannel() [options:%o]", o);
-			let s = this._pc.createDataChannel(i, o);
-			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % m.MIS, !this._hasDataChannelMediaSection) {
-				let e = await this._pc.createOffer(), n = t.parse(e.sdp), r = n.media.find((e) => e.type === "application");
+			_.debug("sendDataChannel() [options:%o]", t);
+			let n = this._pc.createDataChannel(e.label, t);
+			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % (this._pc.sctp?.maxChannels ?? 65536), !this._hasDataChannelMediaSection) {
+				let e = await this._pc.createOffer(), t = i.parse(e.sdp), n = t.media.find((e) => e.type === "application");
 				this._transportReady || await this.setupTransport({
 					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-					localSdpObject: n
-				}), d.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: r });
-				let i = {
+					localSdpObject: t
+				}), _.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: n });
+				let r = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", i), await this._pc.setRemoteDescription(i), this._hasDataChannelMediaSection = !0;
+				_.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._hasDataChannelMediaSection = !0;
 			}
 			return {
-				dataChannel: s,
+				dataChannel: n,
 				sctpStreamParameters: {
-					streamId: o.id,
-					ordered: o.ordered,
-					maxPacketLifeTime: o.maxPacketLifeTime,
-					maxRetransmits: o.maxRetransmits
+					streamId: t.id,
+					ordered: t.ordered,
+					maxPacketLifeTime: t.maxPacketLifeTime,
+					maxRetransmits: t.maxRetransmits
 				}
 			};
 		}
 		async receive(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let n = [], r = /* @__PURE__ */ new Map();
+			let t = [], n = /* @__PURE__ */ new Map();
 			for (let t of e) {
-				let { trackId: e, kind: n, rtpParameters: i, streamId: a } = t;
-				d.debug("receive() [trackId:%s, kind:%s]", e, n);
+				let { trackId: e, kind: r, rtpParameters: i, streamId: a } = t;
+				_.debug("receive() [trackId:%s, kind:%s]", e, r);
 				let o = i.mid ?? String(this._mapMidTransceiver.size);
-				r.set(e, o);
-				let { msidStreamId: s } = u.getMsidStreamIdAndTrackId(i.msid);
+				n.set(e, o);
+				let { msidStreamId: s } = m.getMsidStreamIdAndTrackId(i.msid);
 				this._remoteSdp.receive({
 					mid: o,
-					kind: n,
+					kind: r,
 					offerRtpParameters: i,
 					streamId: a ?? s ?? i.rtcp?.cname ?? "-",
 					trackId: e
 				});
 			}
-			let i = {
+			let r = {
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", i), await this._pc.setRemoteDescription(i);
+			_.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", r), await this._pc.setRemoteDescription(r);
 			for (let t of e) {
-				let { trackId: e, onRtpReceiver: n } = t;
-				if (n) {
-					let t = r.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
+				let { trackId: e, onRtpReceiver: r } = t;
+				if (r) {
+					let t = n.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
 					if (!i) throw Error("transceiver not found");
-					n(i.receiver);
+					r(i.receiver);
 				}
 			}
-			let a = await this._pc.createAnswer(), o = t.parse(a.sdp);
+			let a = await this._pc.createAnswer(), o = i.parse(a.sdp);
 			for (let t of e) {
-				let { trackId: e, rtpParameters: n } = t, i = r.get(e), a = o.media.find((e) => String(e.mid) === i);
-				c.applyCodecParameters({
-					offerRtpParameters: n,
+				let { trackId: e, rtpParameters: r } = t, i = n.get(e), a = o.media.find((e) => String(e.mid) === i);
+				d.applyCodecParameters({
+					offerRtpParameters: r,
 					answerMediaObject: a
 				});
 			}
 			a = {
 				type: "answer",
-				sdp: t.write(o)
+				sdp: i.write(o)
 			}, this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
 				localSdpObject: o
-			}), d.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
-			for (let t of e) {
-				let { trackId: e } = t, i = r.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
-				if (a) this._mapMidTransceiver.set(i, a), n.push({
+			}), _.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
+			for (let r of e) {
+				let { trackId: e } = r, i = n.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
+				if (a) this._mapMidTransceiver.set(i, a), t.push({
 					localId: i,
 					track: a.receiver.track,
 					rtpReceiver: a.receiver
 				});
 				else throw Error("new RTCRtpTransceiver not found");
 			}
-			return n;
+			return t;
 		}
 		async stopReceiving(e) {
 			if (this.assertRecvDirection(), this._closed) return;
 			for (let t of e) {
-				d.debug("stopReceiving() [localId:%s]", t);
+				_.debug("stopReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				this._remoteSdp.closeMediaSection(e.mid);
@@ -3650,15 +3864,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 			for (let t of e) this._mapMidTransceiver.delete(t);
 		}
 		async pauseReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("pauseReceiving() [localId:%s]", t);
+				_.debug("pauseReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "inactive", this._remoteSdp.pauseMediaSection(t);
@@ -3667,14 +3881,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async resumeReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("resumeReceiving() [localId:%s]", t);
+				_.debug("resumeReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "recvonly", this._remoteSdp.resumeReceivingMediaSection(t);
@@ -3683,9 +3897,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async getReceiverStats(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
@@ -3693,42 +3907,44 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.receiver.getStats();
 		}
-		async receiveDataChannel({ sctpStreamParameters: e, label: n, protocol: r }) {
+		async receiveDataChannel({ maxMessageSize: e, sctpStreamParameters: t, label: n, protocol: r }) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let { streamId: i, ordered: a, maxPacketLifeTime: o, maxRetransmits: s } = e, c = {
+			let { streamId: a, ordered: o, maxPacketLifeTime: s, maxRetransmits: c } = t, l = {
 				negotiated: !0,
-				id: i,
-				ordered: a,
-				maxPacketLifeTime: o,
-				maxRetransmits: s,
+				id: a,
+				ordered: o,
+				maxPacketLifeTime: s,
+				maxRetransmits: c,
 				protocol: r
 			};
-			d.debug("receiveDataChannel() [options:%o]", c);
-			let l = this._pc.createDataChannel(n, c);
+			_.debug("receiveDataChannel() [options:%o]", l);
+			let u = this._pc.createDataChannel(n, l);
 			if (!this._hasDataChannelMediaSection) {
 				this._remoteSdp.receiveSctpAssociation();
-				let e = {
+				let t = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
-				let n = await this._pc.createAnswer();
-				if (!this._transportReady) {
-					let e = t.parse(n.sdp);
-					await this.setupTransport({
-						localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-						localSdpObject: e
-					});
-				}
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
+				_.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+				let n = await this._pc.createAnswer(), r = i.parse(n.sdp), a = r.media.find((e) => e.type === "application");
+				typeof e == "number" && (a.maxMessageSize = e), this._transportReady || await this.setupTransport({
+					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
+					localSdpObject: r
+				}), n = {
+					type: "answer",
+					sdp: i.write(r)
+				}, _.debug("receiveDataChannel() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
 			}
-			return { dataChannel: l };
+			return { dataChannel: u };
 		}
-		async setupTransport({ localDtlsRole: e, localSdpObject: n }) {
-			n ||= t.parse(this._pc.localDescription.sdp);
-			let r = c.extractDtlsParameters({ sdpObject: n });
-			r.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
-				this.safeEmit("@connect", { dtlsParameters: r }, e, t);
+		getDataChannelMaxMessageSize() {
+			return this._direction === "send" ? this._pc.sctp?.maxMessageSize : this._sctpMaxReceiveMessageSize;
+		}
+		async setupTransport({ localDtlsRole: e, localSdpObject: t }) {
+			t ||= i.parse(this._pc.localDescription.sdp);
+			let n = d.extractDtlsParameters({ sdpObject: t });
+			n.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
+				this.safeEmit("@connect", { dtlsParameters: n }, e, t);
 			}), this._transportReady = !0;
 		}
 		onIceGatheringStateChange = () => {
@@ -3761,7 +3977,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		};
 		assertNotClosed() {
-			if (this._closed) throw new a.InvalidStateError("method called in a closed handler");
+			if (this._closed) throw new c.InvalidStateError("method called in a closed handler");
 		}
 		assertSendDirection() {
 			if (this._direction !== "send") throw Error("method can just be called for handlers with \"send\" direction");
@@ -3771,14 +3987,45 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 	};
 })), ne = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Chrome74 = void 0;
-	var t = N(), n = p(), r = h(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new n.Logger("Chrome74"), f = "Chrome74", m = {
-		OS: 1024,
-		MIS: 1024
-	};
-	e.Chrome74 = class e extends r.EnhancedEventEmitter {
+	var i = r(N()), a = p(), o = h(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new a.Logger("Chrome74"), v = "Chrome74";
+	e.Chrome74 = class e extends o.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
+		_sctpMaxReceiveMessageSize;
 		_remoteSdp;
 		_getSendExtendedRtpCapabilities;
 		_forcedLocalDtlsRole;
@@ -3790,60 +4037,59 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_transportReady = !1;
 		static createFactory() {
 			return {
-				name: f,
+				name: v,
 				factory: (t) => new e(t),
-				getNativeRtpCapabilities: async ({ direction: n }) => {
-					d.debug("getNativeRtpCapabilities() [direction:%o]", n);
-					let r = new RTCPeerConnection({
+				getNativeRtpCapabilities: async ({ direction: t }) => {
+					_.debug("getNativeRtpCapabilities() [direction:%o]", t);
+					let n = new RTCPeerConnection({
 						iceServers: [],
 						iceTransportPolicy: "all",
 						bundlePolicy: "max-bundle",
 						rtcpMuxPolicy: "require"
 					});
 					try {
-						r.addTransceiver("audio", { direction: n }), r.addTransceiver("video", { direction: n });
-						let i = await r.createOffer();
+						n.addTransceiver("audio", { direction: t }), n.addTransceiver("video", { direction: t });
+						let r = await n.createOffer();
 						try {
-							r.close();
+							n.close();
 						} catch {}
-						r = void 0;
-						let a = t.parse(i.sdp);
+						n = void 0;
+						let a = i.parse(r.sdp);
 						return e.getLocalRtpCapabilities(a);
 					} catch (e) {
 						try {
-							r?.close();
+							n?.close();
 						} catch {}
-						throw r = void 0, e;
+						throw n = void 0, e;
 					}
-				},
-				getNativeSctpCapabilities: async () => (d.debug("getNativeSctpCapabilities()"), { numStreams: m })
+				}
 			};
 		}
 		static getLocalRtpCapabilities(e, t = []) {
-			let n = c.extractRtpCapabilities({ sdpObject: e });
-			i.validateAndNormalizeRtpCapabilities(n), u.addNackSupportForOpus(n);
-			for (let e of t) u.addHeaderExtensionSupport(n, e);
+			let n = d.extractRtpCapabilities({ sdpObject: e });
+			s.validateAndNormalizeRtpCapabilities(n), m.addNackSupportForOpus(n);
+			for (let e of t) m.addHeaderExtensionSupport(n, e);
 			return n;
 		}
-		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: c, getSendExtendedRtpCapabilities: l }) {
-			super(), d.debug("constructor()"), this._direction = e, this._remoteSdp = new s.RemoteSdp({
+		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: s, getSendExtendedRtpCapabilities: c }) {
+			super(), _.debug("constructor()"), this._direction = e, this._sctpMaxReceiveMessageSize = i?.maxSendMessageSize, this._remoteSdp = new u.RemoteSdp({
 				iceParameters: t,
 				iceCandidates: n,
 				dtlsParameters: r,
 				sctpParameters: i
-			}), this._getSendExtendedRtpCapabilities = l, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
+			}), this._getSendExtendedRtpCapabilities = c, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
 				iceServers: a ?? [],
 				iceTransportPolicy: o ?? "all",
 				bundlePolicy: "max-bundle",
 				rtcpMuxPolicy: "require",
-				...c
-			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (d.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
+				...s
+			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (_.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
 		}
 		get name() {
-			return f;
+			return v;
 		}
 		close() {
-			if (d.debug("close()"), !this._closed) {
+			if (_.debug("close()"), !this._closed) {
 				this._closed = !0;
 				try {
 					this._pc.close();
@@ -3852,149 +4098,149 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		}
 		async updateIceServers(e) {
-			this.assertNotClosed(), d.debug("updateIceServers()");
+			this.assertNotClosed(), _.debug("updateIceServers()");
 			let t = this._pc.getConfiguration();
 			t.iceServers = e, this._pc.setConfiguration(t);
 		}
 		async restartIce(e) {
-			if (this.assertNotClosed(), d.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
+			if (this.assertNotClosed(), _.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
 				let e = await this._pc.createOffer({ iceRestart: !0 });
-				d.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
+				_.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
 				let t = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
 			} else {
 				let e = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
 				let t = await this._pc.createAnswer();
-				d.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
+				_.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
 			}
 		}
 		async getTransportStats() {
 			return this.assertNotClosed(), this._pc.getStats();
 		}
-		async send({ track: n, streamId: r, encodings: a, codecOptions: s, headerExtensionOptions: u, codec: f }) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("send() [kind:%s, track.id:%s, streamId:%s]", n.kind, n.id, r), a && a.length > 1 && a.forEach((e, t) => {
+		async send({ track: t, streamId: n, encodings: r, codecOptions: a, headerExtensionOptions: o, codec: c }) {
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("send() [kind:%s, track.id:%s, streamId:%s]", t.kind, t.id, n), r && r.length > 1 && r.forEach((e, t) => {
 				e.rid = `r${t}`;
 			});
-			let p = this._remoteSdp.getNextMediaSectionIdx(), m = this._pc.addTransceiver(n, {
+			let u = this._remoteSdp.getNextMediaSectionIdx(), p = this._pc.addTransceiver(t, {
 				direction: "sendonly",
 				streams: [this._sendStream],
-				sendEncodings: a
-			}), h = await this._pc.createOffer(), g = t.parse(h.sdp);
-			g.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
-			let _ = [];
-			_.push({
+				sendEncodings: r
+			}), m = await this._pc.createOffer(), h = i.parse(m.sdp);
+			h.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
+			let g = [];
+			g.push({
 				uri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
-				kind: n.kind,
+				kind: t.kind,
 				direction: "sendonly"
 			});
-			let v = e.getLocalRtpCapabilities(g, _), y = this._getSendExtendedRtpCapabilities(v), b = i.getSendingRtpParameters(n.kind, y);
-			b.codecs = i.reduceCodecs(b.codecs, f);
-			let x = i.getSendingRemoteRtpParameters(n.kind, y);
-			x.codecs = i.reduceCodecs(x.codecs, f), this._transportReady || await this.setupTransport({
+			let v = e.getLocalRtpCapabilities(h, g), y = this._getSendExtendedRtpCapabilities(v), b = s.getSendingRtpParameters(t.kind, y);
+			b.codecs = s.reduceCodecs(b.codecs, c);
+			let x = s.getSendingRemoteRtpParameters(t.kind, y);
+			x.codecs = s.reduceCodecs(x.codecs, c), this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-				localSdpObject: g
+				localSdpObject: h
 			});
-			let S = !1, C = (0, o.parse)((a ?? [{}])[0].scalabilityMode), w;
-			a?.length === 1 && C.spatialLayers > 1 && b.codecs[0].mimeType.toLowerCase() === "video/vp9" && (d.debug("send() | enabling legacy simulcast for VP9 SVC"), S = !0, g = t.parse(h.sdp), w = g.media[p.idx], l.addLegacySimulcast({
+			let S = !1, C = (0, l.parse)((r ?? [{}])[0].scalabilityMode), w;
+			r?.length === 1 && C.spatialLayers > 1 && b.codecs[0].mimeType.toLowerCase() === "video/vp9" && (_.debug("send() | enabling legacy simulcast for VP9 SVC"), S = !0, h = i.parse(m.sdp), w = h.media[u.idx], f.addLegacySimulcast({
 				offerMediaObject: w,
 				numStreams: C.spatialLayers
-			}), h = {
+			}), m = {
 				type: "offer",
-				sdp: t.write(g)
-			}), d.debug("send() | calling pc.setLocalDescription() [offer:%o]", h), u?.absCaptureTime && (w = g.media[p.idx], c.addHeaderExtension({
+				sdp: i.write(h)
+			}), _.debug("send() | calling pc.setLocalDescription() [offer:%o]", m), o?.absCaptureTime && (w = h.media[u.idx], d.addHeaderExtension({
 				offerMediaObject: w,
 				headerExtensionUri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
 				headerExtensionId: x.headerExtensions.find((e) => e.uri === "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time").id
-			}), h = {
+			}), m = {
 				type: "offer",
-				sdp: t.write(g)
-			}), await this._pc.setLocalDescription(h);
-			let T = m.mid;
-			if (b.mid = T, g = t.parse(this._pc.localDescription.sdp), w = g.media[p.idx], b.rtcp.cname = c.getCname({ offerMediaObject: w }), b.msid = `${r ?? this._sendStream.id} ${n.id}`, !a) b.encodings = l.getRtpEncodings({
+				sdp: i.write(h)
+			}), await this._pc.setLocalDescription(m);
+			let T = p.mid;
+			if (b.mid = T, h = i.parse(this._pc.localDescription.sdp), w = h.media[u.idx], b.rtcp.cname = d.getCname({ offerMediaObject: w }), b.msid = `${n ?? this._sendStream.id} ${t.id}`, !r) b.encodings = f.getRtpEncodings({
 				offerMediaObject: w,
 				codecs: b.codecs
 			});
-			else if (a.length === 1) {
-				let e = l.getRtpEncodings({
+			else if (r.length === 1) {
+				let e = f.getRtpEncodings({
 					offerMediaObject: w,
 					codecs: b.codecs
 				});
-				Object.assign(e[0], a[0]), S && (e = [e[0]]), b.encodings = e;
-			} else b.encodings = a;
+				Object.assign(e[0], r[0]), S && (e = [e[0]]), b.encodings = e;
+			} else b.encodings = r;
 			if (b.encodings.length > 1 && (b.codecs[0].mimeType.toLowerCase() === "video/vp8" || b.codecs[0].mimeType.toLowerCase() === "video/h264")) for (let e of b.encodings) e.scalabilityMode ? e.scalabilityMode = `L1T${C.temporalLayers}` : e.scalabilityMode = "L1T3";
 			this._remoteSdp.send({
 				offerMediaObject: w,
-				reuseMid: p.reuseMid,
+				reuseMid: u.reuseMid,
 				offerRtpParameters: b,
 				answerRtpParameters: x,
-				codecOptions: s
+				codecOptions: a
 			});
 			let E = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			return d.debug("send() | calling pc.setRemoteDescription() [answer:%o]", E), await this._pc.setRemoteDescription(E), this._mapMidTransceiver.set(T, m), {
+			return _.debug("send() | calling pc.setRemoteDescription() [answer:%o]", E), await this._pc.setRemoteDescription(E), this._mapMidTransceiver.set(T, p), {
 				localId: T,
 				rtpParameters: b,
-				rtpSender: m.sender
+				rtpSender: p.sender
 			};
 		}
 		async stopSending(e) {
-			if (this.assertSendDirection(), d.debug("stopSending() [localId:%s]", e), this._closed) return;
+			if (this.assertSendDirection(), _.debug("stopSending() [localId:%s]", e), this._closed) return;
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			if (t.sender.replaceTrack(null), this._pc.removeTrack(t.sender), this._remoteSdp.closeMediaSection(t.mid)) try {
 				t.stop();
 			} catch {}
 			let n = await this._pc.createOffer();
-			d.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
+			_.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
 		}
 		async pauseSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("pauseSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("pauseSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "inactive", this._remoteSdp.pauseMediaSection(e);
 			let n = await this._pc.createOffer();
-			d.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async resumeSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("resumeSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("resumeSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (this._remoteSdp.resumeSendingMediaSection(e), !t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "sendonly";
 			let n = await this._pc.createOffer();
-			d.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async replaceTrack(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), t ? d.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : d.debug("replaceTrack() [localId:%s, no track]", e);
+			this.assertNotClosed(), this.assertSendDirection(), t ? _.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : _.debug("replaceTrack() [localId:%s, no track]", e);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			await n.sender.replaceTrack(t);
 		}
 		async setMaxSpatialLayer(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -4002,15 +4248,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				n <= t ? e.active = !0 : e.active = !1;
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async setRtpEncodingParameters(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -4021,12 +4267,12 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				};
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async getSenderStats(e) {
 			this.assertNotClosed(), this.assertSendDirection();
@@ -4034,92 +4280,92 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.sender.getStats();
 		}
-		async sendDataChannel({ ordered: e, maxPacketLifeTime: n, maxRetransmits: r, label: i, protocol: a }) {
+		async sendDataChannel({ sctpStreamParameters: e }) {
 			this.assertNotClosed(), this.assertSendDirection();
-			let o = {
+			let t = {
 				negotiated: !0,
 				id: this._nextSendSctpStreamId,
-				ordered: e,
-				maxPacketLifeTime: n,
-				maxRetransmits: r,
-				protocol: a
+				ordered: e.ordered,
+				maxPacketLifeTime: e.maxPacketLifeTime,
+				maxRetransmits: e.maxRetransmits,
+				protocol: e.protocol
 			};
-			d.debug("sendDataChannel() [options:%o]", o);
-			let s = this._pc.createDataChannel(i, o);
-			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % m.MIS, !this._hasDataChannelMediaSection) {
-				let e = await this._pc.createOffer(), n = t.parse(e.sdp), r = n.media.find((e) => e.type === "application");
+			_.debug("sendDataChannel() [options:%o]", t);
+			let n = this._pc.createDataChannel(e.label, t);
+			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % (this._pc.sctp?.maxChannels ?? 65536), !this._hasDataChannelMediaSection) {
+				let e = await this._pc.createOffer(), t = i.parse(e.sdp), n = t.media.find((e) => e.type === "application");
 				this._transportReady || await this.setupTransport({
 					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-					localSdpObject: n
-				}), d.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: r });
-				let i = {
+					localSdpObject: t
+				}), _.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: n });
+				let r = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", i), await this._pc.setRemoteDescription(i), this._hasDataChannelMediaSection = !0;
+				_.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._hasDataChannelMediaSection = !0;
 			}
 			return {
-				dataChannel: s,
+				dataChannel: n,
 				sctpStreamParameters: {
-					streamId: o.id,
-					ordered: o.ordered,
-					maxPacketLifeTime: o.maxPacketLifeTime,
-					maxRetransmits: o.maxRetransmits
+					streamId: t.id,
+					ordered: t.ordered,
+					maxPacketLifeTime: t.maxPacketLifeTime,
+					maxRetransmits: t.maxRetransmits
 				}
 			};
 		}
 		async receive(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let n = [], r = /* @__PURE__ */ new Map();
+			let t = [], n = /* @__PURE__ */ new Map();
 			for (let t of e) {
-				let { trackId: e, kind: n, rtpParameters: i, streamId: a } = t;
-				d.debug("receive() [trackId:%s, kind:%s]", e, n);
+				let { trackId: e, kind: r, rtpParameters: i, streamId: a } = t;
+				_.debug("receive() [trackId:%s, kind:%s]", e, r);
 				let o = i.mid ?? String(this._mapMidTransceiver.size);
-				r.set(e, o);
-				let { msidStreamId: s } = u.getMsidStreamIdAndTrackId(i.msid);
+				n.set(e, o);
+				let { msidStreamId: s } = m.getMsidStreamIdAndTrackId(i.msid);
 				this._remoteSdp.receive({
 					mid: o,
-					kind: n,
+					kind: r,
 					offerRtpParameters: i,
 					streamId: a ?? s ?? i.rtcp?.cname ?? "-",
 					trackId: e
 				});
 			}
-			let i = {
+			let r = {
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", i), await this._pc.setRemoteDescription(i);
-			let a = await this._pc.createAnswer(), o = t.parse(a.sdp);
+			_.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", r), await this._pc.setRemoteDescription(r);
+			let a = await this._pc.createAnswer(), o = i.parse(a.sdp);
 			for (let t of e) {
-				let { trackId: e, rtpParameters: n } = t, i = r.get(e), a = o.media.find((e) => String(e.mid) === i);
-				c.applyCodecParameters({
-					offerRtpParameters: n,
+				let { trackId: e, rtpParameters: r } = t, i = n.get(e), a = o.media.find((e) => String(e.mid) === i);
+				d.applyCodecParameters({
+					offerRtpParameters: r,
 					answerMediaObject: a
 				});
 			}
 			a = {
 				type: "answer",
-				sdp: t.write(o)
+				sdp: i.write(o)
 			}, this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
 				localSdpObject: o
-			}), d.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
-			for (let t of e) {
-				let { trackId: e } = t, i = r.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
-				if (a) this._mapMidTransceiver.set(i, a), n.push({
+			}), _.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
+			for (let r of e) {
+				let { trackId: e } = r, i = n.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
+				if (a) this._mapMidTransceiver.set(i, a), t.push({
 					localId: i,
 					track: a.receiver.track,
 					rtpReceiver: a.receiver
 				});
 				else throw Error("new RTCRtpTransceiver not found");
 			}
-			return n;
+			return t;
 		}
 		async stopReceiving(e) {
 			if (this.assertRecvDirection(), this._closed) return;
 			for (let t of e) {
-				d.debug("stopReceiving() [localId:%s]", t);
+				_.debug("stopReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				this._remoteSdp.closeMediaSection(e.mid);
@@ -4128,15 +4374,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 			for (let t of e) this._mapMidTransceiver.delete(t);
 		}
 		async pauseReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("pauseReceiving() [localId:%s]", t);
+				_.debug("pauseReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "inactive", this._remoteSdp.pauseMediaSection(t);
@@ -4145,14 +4391,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async resumeReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("resumeReceiving() [localId:%s]", t);
+				_.debug("resumeReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "recvonly", this._remoteSdp.resumeReceivingMediaSection(t);
@@ -4161,9 +4407,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async getReceiverStats(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
@@ -4171,42 +4417,44 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.receiver.getStats();
 		}
-		async receiveDataChannel({ sctpStreamParameters: e, label: n, protocol: r }) {
+		async receiveDataChannel({ maxMessageSize: e, sctpStreamParameters: t, label: n, protocol: r }) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let { streamId: i, ordered: a, maxPacketLifeTime: o, maxRetransmits: s } = e, c = {
+			let { streamId: a, ordered: o, maxPacketLifeTime: s, maxRetransmits: c } = t, l = {
 				negotiated: !0,
-				id: i,
-				ordered: a,
-				maxPacketLifeTime: o,
-				maxRetransmits: s,
+				id: a,
+				ordered: o,
+				maxPacketLifeTime: s,
+				maxRetransmits: c,
 				protocol: r
 			};
-			d.debug("receiveDataChannel() [options:%o]", c);
-			let l = this._pc.createDataChannel(n, c);
+			_.debug("receiveDataChannel() [options:%o]", l);
+			let u = this._pc.createDataChannel(n, l);
 			if (!this._hasDataChannelMediaSection) {
 				this._remoteSdp.receiveSctpAssociation();
-				let e = {
+				let t = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
-				let n = await this._pc.createAnswer();
-				if (!this._transportReady) {
-					let e = t.parse(n.sdp);
-					await this.setupTransport({
-						localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-						localSdpObject: e
-					});
-				}
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
+				_.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+				let n = await this._pc.createAnswer(), r = i.parse(n.sdp), a = r.media.find((e) => e.type === "application");
+				typeof e == "number" && (a.maxMessageSize = e), this._transportReady || await this.setupTransport({
+					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
+					localSdpObject: r
+				}), n = {
+					type: "answer",
+					sdp: i.write(r)
+				}, _.debug("receiveDataChannel() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
 			}
-			return { dataChannel: l };
+			return { dataChannel: u };
 		}
-		async setupTransport({ localDtlsRole: e, localSdpObject: n }) {
-			n ||= t.parse(this._pc.localDescription.sdp);
-			let r = c.extractDtlsParameters({ sdpObject: n });
-			r.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
-				this.safeEmit("@connect", { dtlsParameters: r }, e, t);
+		getDataChannelMaxMessageSize() {
+			return this._direction === "send" ? this._pc.sctp?.maxMessageSize : this._sctpMaxReceiveMessageSize;
+		}
+		async setupTransport({ localDtlsRole: e, localSdpObject: t }) {
+			t ||= i.parse(this._pc.localDescription.sdp);
+			let n = d.extractDtlsParameters({ sdpObject: t });
+			n.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
+				this.safeEmit("@connect", { dtlsParameters: n }, e, t);
 			}), this._transportReady = !0;
 		}
 		onIceGatheringStateChange = () => {
@@ -4239,7 +4487,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		};
 		assertNotClosed() {
-			if (this._closed) throw new a.InvalidStateError("method called in a closed handler");
+			if (this._closed) throw new c.InvalidStateError("method called in a closed handler");
 		}
 		assertSendDirection() {
 			if (this._direction !== "send") throw Error("method can just be called for handlers with \"send\" direction");
@@ -4249,14 +4497,45 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 	};
 })), re = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Firefox120 = void 0;
-	var t = N(), n = h(), r = p(), i = g(), a = b(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("Firefox120"), f = "Firefox120", m = {
-		OS: 16,
-		MIS: 2048
-	};
-	e.Firefox120 = class e extends n.EnhancedEventEmitter {
+	var i = r(N()), a = h(), o = p(), s = g(), c = r(b()), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("Firefox120"), v = "Firefox120";
+	e.Firefox120 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
+		_sctpMaxReceiveMessageSize;
 		_remoteSdp;
 		_getSendExtendedRtpCapabilities;
 		_pc;
@@ -4267,21 +4546,21 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_transportReady = !1;
 		static createFactory() {
 			return {
-				name: f,
+				name: v,
 				factory: (t) => new e(t),
-				getNativeRtpCapabilities: async ({ direction: n }) => {
-					d.debug("getNativeRtpCapabilities() [direction:%o]", n);
-					let r = new RTCPeerConnection({
+				getNativeRtpCapabilities: async ({ direction: t }) => {
+					_.debug("getNativeRtpCapabilities() [direction:%o]", t);
+					let n = new RTCPeerConnection({
 						iceServers: [],
 						iceTransportPolicy: "all",
 						bundlePolicy: "max-bundle",
 						rtcpMuxPolicy: "require"
-					}), i = document.createElement("canvas");
-					i.getContext("2d");
-					let a = i.captureStream().getVideoTracks()[0];
+					}), r = document.createElement("canvas");
+					r.getContext("2d");
+					let a = r.captureStream().getVideoTracks()[0];
 					try {
-						r.addTransceiver("audio", { direction: n }), r.addTransceiver(a, {
-							direction: n,
+						n.addTransceiver("audio", { direction: t }), n.addTransceiver(a, {
+							direction: t,
 							sendEncodings: [{
 								rid: "r0",
 								maxBitrate: 1e5
@@ -4290,58 +4569,57 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 								maxBitrate: 5e5
 							}]
 						});
-						let o = await r.createOffer();
+						let o = await n.createOffer();
 						try {
-							i.remove();
+							r.remove();
 						} catch {}
 						try {
 							a.stop();
 						} catch {}
 						try {
-							r.close();
+							n.close();
 						} catch {}
-						r = void 0;
-						let s = t.parse(o.sdp);
+						n = void 0;
+						let s = i.parse(o.sdp);
 						return e.getLocalRtpCapabilities(s);
 					} catch (e) {
 						try {
-							i.remove();
+							r.remove();
 						} catch {}
 						try {
 							a.stop();
 						} catch {}
 						try {
-							r?.close();
+							n?.close();
 						} catch {}
-						throw r = void 0, e;
+						throw n = void 0, e;
 					}
-				},
-				getNativeSctpCapabilities: async () => (d.debug("getNativeSctpCapabilities()"), { numStreams: m })
+				}
 			};
 		}
 		static getLocalRtpCapabilities(e) {
-			let t = c.extractRtpCapabilities({ sdpObject: e });
-			return a.validateAndNormalizeRtpCapabilities(t), t;
+			let t = d.extractRtpCapabilities({ sdpObject: e });
+			return c.validateAndNormalizeRtpCapabilities(t), t;
 		}
-		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: c, getSendExtendedRtpCapabilities: l }) {
-			super(), d.debug("constructor()"), this._direction = e, this._remoteSdp = new s.RemoteSdp({
+		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: s, getSendExtendedRtpCapabilities: c }) {
+			super(), _.debug("constructor()"), this._direction = e, this._sctpMaxReceiveMessageSize = i?.maxSendMessageSize, this._remoteSdp = new u.RemoteSdp({
 				iceParameters: t,
 				iceCandidates: n,
 				dtlsParameters: r,
 				sctpParameters: i
-			}), this._getSendExtendedRtpCapabilities = l, this._pc = new RTCPeerConnection({
+			}), this._getSendExtendedRtpCapabilities = c, this._pc = new RTCPeerConnection({
 				iceServers: a ?? [],
 				iceTransportPolicy: o ?? "all",
 				bundlePolicy: "max-bundle",
 				rtcpMuxPolicy: "require",
-				...c
-			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (d.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
+				...s
+			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (_.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
 		}
 		get name() {
-			return f;
+			return v;
 		}
 		close() {
-			if (d.debug("close()"), !this._closed) {
+			if (_.debug("close()"), !this._closed) {
 				this._closed = !0;
 				try {
 					this._pc.close();
@@ -4350,129 +4628,129 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		}
 		async updateIceServers(e) {
-			throw this.assertNotClosed(), new i.UnsupportedError("not supported");
+			throw this.assertNotClosed(), new s.UnsupportedError("not supported");
 		}
 		async restartIce(e) {
-			if (this.assertNotClosed(), d.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
+			if (this.assertNotClosed(), _.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
 				let e = await this._pc.createOffer({ iceRestart: !0 });
-				d.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
+				_.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
 				let t = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
 			} else {
 				let e = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
 				let t = await this._pc.createAnswer();
-				d.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
+				_.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
 			}
 		}
 		async getTransportStats() {
 			return this.assertNotClosed(), this._pc.getStats();
 		}
-		async send({ track: n, streamId: r, encodings: i, codecOptions: s, codec: u, onRtpSender: f }) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("send() [kind:%s, track.id:%s, streamId:%s]", n.kind, n.id, r), i && i.length > 1 && i.forEach((e, t) => {
+		async send({ track: t, streamId: n, encodings: r, codecOptions: a, codec: o, onRtpSender: s }) {
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("send() [kind:%s, track.id:%s, streamId:%s]", t.kind, t.id, n), r && r.length > 1 && r.forEach((e, t) => {
 				e.rid = `r${t}`;
 			});
-			let p = this._pc.addTransceiver(n, {
+			let u = this._pc.addTransceiver(t, {
 				direction: "sendonly",
 				streams: [this._sendStream],
-				sendEncodings: i
+				sendEncodings: r
 			});
-			f && f(p.sender);
-			let m = await this._pc.createOffer(), h = t.parse(m.sdp);
-			h.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
-			let g = e.getLocalRtpCapabilities(h), _ = this._getSendExtendedRtpCapabilities(g), v = a.getSendingRtpParameters(n.kind, _);
-			v.codecs = a.reduceCodecs(v.codecs, u);
-			let y = a.getSendingRemoteRtpParameters(n.kind, _);
-			y.codecs = a.reduceCodecs(y.codecs, u), this._transportReady || await this.setupTransport({
+			s && s(u.sender);
+			let p = await this._pc.createOffer(), m = i.parse(p.sdp);
+			m.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
+			let h = e.getLocalRtpCapabilities(m), g = this._getSendExtendedRtpCapabilities(h), v = c.getSendingRtpParameters(t.kind, g);
+			v.codecs = c.reduceCodecs(v.codecs, o);
+			let y = c.getSendingRemoteRtpParameters(t.kind, g);
+			y.codecs = c.reduceCodecs(y.codecs, o), this._transportReady || await this.setupTransport({
 				localDtlsRole: "client",
-				localSdpObject: h
+				localSdpObject: m
 			});
-			let b = (0, o.parse)((i ?? [{}])[0].scalabilityMode);
-			d.debug("send() | calling pc.setLocalDescription() [offer:%o]", m), await this._pc.setLocalDescription(m);
-			let x = p.mid;
-			v.mid = x, h = t.parse(this._pc.localDescription.sdp);
-			let S = h.media[h.media.length - 1];
-			if (v.rtcp.cname = c.getCname({ offerMediaObject: S }), v.msid = `${r ?? this._sendStream.id} ${n.id}`, !i) v.encodings = l.getRtpEncodings({
+			let b = (0, l.parse)((r ?? [{}])[0].scalabilityMode);
+			_.debug("send() | calling pc.setLocalDescription() [offer:%o]", p), await this._pc.setLocalDescription(p);
+			let x = u.mid;
+			v.mid = x, m = i.parse(this._pc.localDescription.sdp);
+			let S = m.media[m.media.length - 1];
+			if (v.rtcp.cname = d.getCname({ offerMediaObject: S }), v.msid = `${n ?? this._sendStream.id} ${t.id}`, !r) v.encodings = f.getRtpEncodings({
 				offerMediaObject: S,
 				codecs: v.codecs
 			});
-			else if (i.length === 1) {
-				let e = l.getRtpEncodings({
+			else if (r.length === 1) {
+				let e = f.getRtpEncodings({
 					offerMediaObject: S,
 					codecs: v.codecs
 				});
-				Object.assign(e[0], i[0]), v.encodings = e;
-			} else v.encodings = i;
+				Object.assign(e[0], r[0]), v.encodings = e;
+			} else v.encodings = r;
 			if (v.encodings.length > 1 && (v.codecs[0].mimeType.toLowerCase() === "video/vp8" || v.codecs[0].mimeType.toLowerCase() === "video/h264")) for (let e of v.encodings) e.scalabilityMode ? e.scalabilityMode = `L1T${b.temporalLayers}` : e.scalabilityMode = "L1T3";
 			this._remoteSdp.send({
 				offerMediaObject: S,
 				offerRtpParameters: v,
 				answerRtpParameters: y,
-				codecOptions: s
+				codecOptions: a
 			});
 			let C = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			return d.debug("send() | calling pc.setRemoteDescription() [answer:%o]", C), await this._pc.setRemoteDescription(C), this._mapMidTransceiver.set(x, p), {
+			return _.debug("send() | calling pc.setRemoteDescription() [answer:%o]", C), await this._pc.setRemoteDescription(C), this._mapMidTransceiver.set(x, u), {
 				localId: x,
 				rtpParameters: v,
-				rtpSender: p.sender
+				rtpSender: u.sender
 			};
 		}
 		async stopSending(e) {
-			if (this.assertSendDirection(), d.debug("stopSending() [localId:%s]", e), this._closed) return;
+			if (this.assertSendDirection(), _.debug("stopSending() [localId:%s]", e), this._closed) return;
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated transceiver not found");
 			t.sender.replaceTrack(null), this._pc.removeTrack(t.sender), this._remoteSdp.disableMediaSection(t.mid);
 			let n = await this._pc.createOffer();
-			d.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
+			_.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
 		}
 		async pauseSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("pauseSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("pauseSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "inactive", this._remoteSdp.pauseMediaSection(e);
 			let n = await this._pc.createOffer();
-			d.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async resumeSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("resumeSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("resumeSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "sendonly", this._remoteSdp.resumeSendingMediaSection(e);
 			let n = await this._pc.createOffer();
-			d.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async replaceTrack(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), t ? d.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : d.debug("replaceTrack() [localId:%s, no track]", e);
+			this.assertNotClosed(), this.assertSendDirection(), t ? _.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : _.debug("replaceTrack() [localId:%s, no track]", e);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			await n.sender.replaceTrack(t);
 		}
 		async setMaxSpatialLayer(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated transceiver not found");
 			let r = n.sender.getParameters();
@@ -4480,15 +4758,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				n <= t ? e.active = !0 : e.active = !1;
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async setRtpEncodingParameters(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -4499,12 +4777,12 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				};
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async getSenderStats(e) {
 			this.assertNotClosed(), this.assertSendDirection();
@@ -4512,100 +4790,100 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.sender.getStats();
 		}
-		async sendDataChannel({ ordered: e, maxPacketLifeTime: n, maxRetransmits: r, label: i, protocol: a }) {
+		async sendDataChannel({ sctpStreamParameters: e }) {
 			this.assertNotClosed(), this.assertSendDirection();
-			let o = {
+			let t = {
 				negotiated: !0,
 				id: this._nextSendSctpStreamId,
-				ordered: e,
-				maxPacketLifeTime: n,
-				maxRetransmits: r,
-				protocol: a
+				ordered: e.ordered,
+				maxPacketLifeTime: e.maxPacketLifeTime,
+				maxRetransmits: e.maxRetransmits,
+				protocol: e.protocol
 			};
-			d.debug("sendDataChannel() [options:%o]", o);
-			let s = this._pc.createDataChannel(i, o);
-			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % m.MIS, !this._hasDataChannelMediaSection) {
-				let e = await this._pc.createOffer(), n = t.parse(e.sdp), r = n.media.find((e) => e.type === "application");
+			_.debug("sendDataChannel() [options:%o]", t);
+			let n = this._pc.createDataChannel(e.label, t);
+			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % (this._pc.sctp?.maxChannels ?? 65536), !this._hasDataChannelMediaSection) {
+				let e = await this._pc.createOffer(), t = i.parse(e.sdp), n = t.media.find((e) => e.type === "application");
 				this._transportReady || await this.setupTransport({
 					localDtlsRole: "client",
-					localSdpObject: n
-				}), d.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: r });
-				let i = {
+					localSdpObject: t
+				}), _.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: n });
+				let r = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", i), await this._pc.setRemoteDescription(i), this._hasDataChannelMediaSection = !0;
+				_.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._hasDataChannelMediaSection = !0;
 			}
 			return {
-				dataChannel: s,
+				dataChannel: n,
 				sctpStreamParameters: {
-					streamId: o.id,
-					ordered: o.ordered,
-					maxPacketLifeTime: o.maxPacketLifeTime,
-					maxRetransmits: o.maxRetransmits
+					streamId: t.id,
+					ordered: t.ordered,
+					maxPacketLifeTime: t.maxPacketLifeTime,
+					maxRetransmits: t.maxRetransmits
 				}
 			};
 		}
 		async receive(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let n = [], r = /* @__PURE__ */ new Map();
+			let t = [], n = /* @__PURE__ */ new Map();
 			for (let t of e) {
-				let { trackId: e, kind: n, rtpParameters: i, streamId: a } = t;
-				d.debug("receive() [trackId:%s, kind:%s]", e, n);
+				let { trackId: e, kind: r, rtpParameters: i, streamId: a } = t;
+				_.debug("receive() [trackId:%s, kind:%s]", e, r);
 				let o = i.mid ?? String(this._mapMidTransceiver.size);
-				r.set(e, o);
-				let { msidStreamId: s } = u.getMsidStreamIdAndTrackId(i.msid);
+				n.set(e, o);
+				let { msidStreamId: s } = m.getMsidStreamIdAndTrackId(i.msid);
 				this._remoteSdp.receive({
 					mid: o,
-					kind: n,
+					kind: r,
 					offerRtpParameters: i,
 					streamId: a ?? s ?? i.rtcp?.cname ?? "-",
 					trackId: e
 				});
 			}
-			let i = {
+			let r = {
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", i), await this._pc.setRemoteDescription(i);
+			_.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", r), await this._pc.setRemoteDescription(r);
 			for (let t of e) {
-				let { trackId: e, onRtpReceiver: n } = t;
-				if (n) {
-					let t = r.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
+				let { trackId: e, onRtpReceiver: r } = t;
+				if (r) {
+					let t = n.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
 					if (!i) throw Error("transceiver not found");
-					n(i.receiver);
+					r(i.receiver);
 				}
 			}
-			let a = await this._pc.createAnswer(), o = t.parse(a.sdp);
-			for (let n of e) {
-				let { trackId: e, rtpParameters: i } = n, s = r.get(e), l = o.media.find((e) => String(e.mid) === s);
-				c.applyCodecParameters({
-					offerRtpParameters: i,
-					answerMediaObject: l
+			let a = await this._pc.createAnswer(), o = i.parse(a.sdp);
+			for (let t of e) {
+				let { trackId: e, rtpParameters: r } = t, s = n.get(e), c = o.media.find((e) => String(e.mid) === s);
+				d.applyCodecParameters({
+					offerRtpParameters: r,
+					answerMediaObject: c
 				}), a = {
 					type: "answer",
-					sdp: t.write(o)
+					sdp: i.write(o)
 				};
 			}
 			this._transportReady || await this.setupTransport({
 				localDtlsRole: "client",
 				localSdpObject: o
-			}), d.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
-			for (let t of e) {
-				let { trackId: e } = t, i = r.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
+			}), _.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
+			for (let r of e) {
+				let { trackId: e } = r, i = n.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
 				if (!a) throw Error("new RTCRtpTransceiver not found");
-				this._mapMidTransceiver.set(i, a), n.push({
+				this._mapMidTransceiver.set(i, a), t.push({
 					localId: i,
 					track: a.receiver.track,
 					rtpReceiver: a.receiver
 				});
 			}
-			return n;
+			return t;
 		}
 		async stopReceiving(e) {
 			if (this.assertRecvDirection(), this._closed) return;
 			for (let t of e) {
-				d.debug("stopReceiving() [localId:%s]", t);
+				_.debug("stopReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				this._remoteSdp.closeMediaSection(e.mid);
@@ -4614,15 +4892,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 			for (let t of e) this._mapMidTransceiver.delete(t);
 		}
 		async pauseReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("pauseReceiving() [localId:%s]", t);
+				_.debug("pauseReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "inactive", this._remoteSdp.pauseMediaSection(t);
@@ -4631,14 +4909,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async resumeReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("resumeReceiving() [localId:%s]", t);
+				_.debug("resumeReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "recvonly", this._remoteSdp.resumeReceivingMediaSection(t);
@@ -4647,9 +4925,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async getReceiverStats(e) {
 			this.assertRecvDirection();
@@ -4657,42 +4935,44 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.receiver.getStats();
 		}
-		async receiveDataChannel({ sctpStreamParameters: e, label: n, protocol: r }) {
+		async receiveDataChannel({ maxMessageSize: e, sctpStreamParameters: t, label: n, protocol: r }) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let { streamId: i, ordered: a, maxPacketLifeTime: o, maxRetransmits: s } = e, c = {
+			let { streamId: a, ordered: o, maxPacketLifeTime: s, maxRetransmits: c } = t, l = {
 				negotiated: !0,
-				id: i,
-				ordered: a,
-				maxPacketLifeTime: o,
-				maxRetransmits: s,
+				id: a,
+				ordered: o,
+				maxPacketLifeTime: s,
+				maxRetransmits: c,
 				protocol: r
 			};
-			d.debug("receiveDataChannel() [options:%o]", c);
-			let l = this._pc.createDataChannel(n, c);
+			_.debug("receiveDataChannel() [options:%o]", l);
+			let u = this._pc.createDataChannel(n, l);
 			if (!this._hasDataChannelMediaSection) {
 				this._remoteSdp.receiveSctpAssociation();
-				let e = {
+				let t = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
-				let n = await this._pc.createAnswer();
-				if (!this._transportReady) {
-					let e = t.parse(n.sdp);
-					await this.setupTransport({
-						localDtlsRole: "client",
-						localSdpObject: e
-					});
-				}
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
+				_.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+				let n = await this._pc.createAnswer(), r = i.parse(n.sdp), a = r.media.find((e) => e.type === "application");
+				typeof e == "number" && (a.maxMessageSize = e), this._transportReady || await this.setupTransport({
+					localDtlsRole: "client",
+					localSdpObject: r
+				}), n = {
+					type: "answer",
+					sdp: i.write(r)
+				}, _.debug("receiveDataChannel() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
 			}
-			return { dataChannel: l };
+			return { dataChannel: u };
 		}
-		async setupTransport({ localDtlsRole: e, localSdpObject: n }) {
-			n ||= t.parse(this._pc.localDescription.sdp);
-			let r = c.extractDtlsParameters({ sdpObject: n });
-			r.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
-				this.safeEmit("@connect", { dtlsParameters: r }, e, t);
+		getDataChannelMaxMessageSize() {
+			return this._direction === "send" ? this._pc.sctp?.maxMessageSize : this._sctpMaxReceiveMessageSize;
+		}
+		async setupTransport({ localDtlsRole: e, localSdpObject: t }) {
+			t ||= i.parse(this._pc.localDescription.sdp);
+			let n = d.extractDtlsParameters({ sdpObject: t });
+			n.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
+				this.safeEmit("@connect", { dtlsParameters: n }, e, t);
 			}), this._transportReady = !0;
 		}
 		onIceGatheringStateChange = () => {
@@ -4725,7 +5005,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		};
 		assertNotClosed() {
-			if (this._closed) throw new i.InvalidStateError("method called in a closed handler");
+			if (this._closed) throw new s.InvalidStateError("method called in a closed handler");
 		}
 		assertSendDirection() {
 			if (this._direction !== "send") throw Error("method can just be called for handlers with \"send\" direction");
@@ -4735,14 +5015,45 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 	};
 })), ie = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Safari12 = void 0;
-	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("Safari12"), f = "Safari12", m = {
-		OS: 1024,
-		MIS: 1024
-	};
-	e.Safari12 = class e extends n.EnhancedEventEmitter {
+	var i = r(N()), a = h(), o = p(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("Safari12"), v = "Safari12";
+	e.Safari12 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
+		_sctpMaxReceiveMessageSize;
 		_remoteSdp;
 		_getSendExtendedRtpCapabilities;
 		_forcedLocalDtlsRole;
@@ -4754,64 +5065,63 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_transportReady = !1;
 		static createFactory() {
 			return {
-				name: f,
+				name: v,
 				factory: (t) => new e(t),
-				getNativeRtpCapabilities: async ({ direction: n }) => {
-					d.debug("getNativeRtpCapabilities() [direction:%o]", n);
-					let r = new RTCPeerConnection({
+				getNativeRtpCapabilities: async ({ direction: t }) => {
+					_.debug("getNativeRtpCapabilities() [direction:%o]", t);
+					let n = new RTCPeerConnection({
 						iceServers: [],
 						iceTransportPolicy: "all",
 						bundlePolicy: "max-bundle",
 						rtcpMuxPolicy: "require"
 					});
 					try {
-						r.addTransceiver("audio", { direction: n }), r.addTransceiver("video", { direction: n });
-						let i = await r.createOffer();
+						n.addTransceiver("audio", { direction: t }), n.addTransceiver("video", { direction: t });
+						let r = await n.createOffer();
 						try {
-							r.close();
+							n.close();
 						} catch {}
-						r = void 0;
-						let a = t.parse(i.sdp);
+						n = void 0;
+						let a = i.parse(r.sdp);
 						return e.getLocalRtpCapabilities(a);
 					} catch (e) {
 						try {
-							r?.close();
+							n?.close();
 						} catch {}
-						throw r = void 0, e;
+						throw n = void 0, e;
 					}
-				},
-				getNativeSctpCapabilities: async () => (d.debug("getNativeSctpCapabilities()"), { numStreams: m })
+				}
 			};
 		}
 		static getLocalRtpCapabilities(e, t = []) {
-			let n = c.extractRtpCapabilities({ sdpObject: e });
-			i.validateAndNormalizeRtpCapabilities(n), u.addNackSupportForOpus(n);
-			for (let e of t) u.addHeaderExtensionSupport(n, e);
+			let n = d.extractRtpCapabilities({ sdpObject: e });
+			s.validateAndNormalizeRtpCapabilities(n), m.addNackSupportForOpus(n);
+			for (let e of t) m.addHeaderExtensionSupport(n, e);
 			return n;
 		}
-		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: c, getSendExtendedRtpCapabilities: l }) {
-			super(), d.debug("constructor()"), this._direction = e, this._remoteSdp = new s.RemoteSdp({
+		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: s, getSendExtendedRtpCapabilities: c }) {
+			super(), _.debug("constructor()"), this._direction = e, this._sctpMaxReceiveMessageSize = i?.maxSendMessageSize, this._remoteSdp = new u.RemoteSdp({
 				iceParameters: t,
 				iceCandidates: n,
 				dtlsParameters: r,
 				sctpParameters: i
-			}), this._getSendExtendedRtpCapabilities = l, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
+			}), this._getSendExtendedRtpCapabilities = c, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
 				iceServers: a ?? [],
 				iceTransportPolicy: o ?? "all",
 				bundlePolicy: "max-bundle",
 				rtcpMuxPolicy: "require",
-				...c
+				...s
 			}), this._pc.addEventListener("icegatheringstatechange", () => {
 				this.emit("@icegatheringstatechange", this._pc.iceGatheringState);
 			}), this._pc.addEventListener("icecandidateerror", (e) => {
 				this.emit("@icecandidateerror", e);
-			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (d.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
+			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (_.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
 		}
 		get name() {
-			return f;
+			return v;
 		}
 		close() {
-			if (d.debug("close()"), !this._closed) {
+			if (_.debug("close()"), !this._closed) {
 				this._closed = !0;
 				try {
 					this._pc.close();
@@ -4820,144 +5130,144 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		}
 		async updateIceServers(e) {
-			this.assertNotClosed(), d.debug("updateIceServers()");
+			this.assertNotClosed(), _.debug("updateIceServers()");
 			let t = this._pc.getConfiguration();
 			t.iceServers = e, this._pc.setConfiguration(t);
 		}
 		async restartIce(e) {
-			if (this.assertNotClosed(), d.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
+			if (this.assertNotClosed(), _.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
 				let e = await this._pc.createOffer({ iceRestart: !0 });
-				d.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
+				_.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
 				let t = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
 			} else {
 				let e = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
 				let t = await this._pc.createAnswer();
-				d.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
+				_.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
 			}
 		}
 		async getTransportStats() {
 			return this.assertNotClosed(), this._pc.getStats();
 		}
-		async send({ track: n, streamId: r, encodings: a, codecOptions: s, headerExtensionOptions: u, codec: f, onRtpSender: p }) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("send() [kind:%s, track.id:%s, streamId:%s]", n.kind, n.id, r);
-			let m = this._remoteSdp.getNextMediaSectionIdx(), h = this._pc.addTransceiver(n, {
+		async send({ track: t, streamId: n, encodings: r, codecOptions: a, headerExtensionOptions: o, codec: c, onRtpSender: u }) {
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("send() [kind:%s, track.id:%s, streamId:%s]", t.kind, t.id, n);
+			let p = this._remoteSdp.getNextMediaSectionIdx(), m = this._pc.addTransceiver(t, {
 				direction: "sendonly",
 				streams: [this._sendStream]
 			});
-			p && p(h.sender);
-			let g = await this._pc.createOffer(), _ = t.parse(g.sdp);
-			_.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
+			u && u(m.sender);
+			let h = await this._pc.createOffer(), g = i.parse(h.sdp);
+			g.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
 			let v = [];
 			v.push({
 				uri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
-				kind: n.kind,
+				kind: t.kind,
 				direction: "sendonly"
 			});
-			let y = e.getLocalRtpCapabilities(_, v), b = this._getSendExtendedRtpCapabilities(y), x = i.getSendingRtpParameters(n.kind, b);
-			x.codecs = i.reduceCodecs(x.codecs, f);
-			let S = i.getSendingRemoteRtpParameters(n.kind, b);
-			S.codecs = i.reduceCodecs(S.codecs, f);
+			let y = e.getLocalRtpCapabilities(g, v), b = this._getSendExtendedRtpCapabilities(y), x = s.getSendingRtpParameters(t.kind, b);
+			x.codecs = s.reduceCodecs(x.codecs, c);
+			let S = s.getSendingRemoteRtpParameters(t.kind, b);
+			S.codecs = s.reduceCodecs(S.codecs, c);
 			let C;
 			this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-				localSdpObject: _
+				localSdpObject: g
 			});
-			let w = (0, o.parse)((a ?? [{}])[0].scalabilityMode);
-			a && a.length > 1 && (d.debug("send() | enabling legacy simulcast"), _ = t.parse(g.sdp), C = _.media[m.idx], l.addLegacySimulcast({
+			let w = (0, l.parse)((r ?? [{}])[0].scalabilityMode);
+			r && r.length > 1 && (_.debug("send() | enabling legacy simulcast"), g = i.parse(h.sdp), C = g.media[p.idx], f.addLegacySimulcast({
 				offerMediaObject: C,
-				numStreams: a.length
-			}), g = {
+				numStreams: r.length
+			}), h = {
 				type: "offer",
-				sdp: t.write(_)
-			}), u?.absCaptureTime && (C = _.media[m.idx], c.addHeaderExtension({
+				sdp: i.write(g)
+			}), o?.absCaptureTime && (C = g.media[p.idx], d.addHeaderExtension({
 				offerMediaObject: C,
 				headerExtensionUri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
 				headerExtensionId: S.headerExtensions.find((e) => e.uri === "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time").id
-			}), g = {
+			}), h = {
 				type: "offer",
-				sdp: t.write(_)
-			}), d.debug("send() | calling pc.setLocalDescription() [offer:%o]", g), await this._pc.setLocalDescription(g);
-			let T = h.mid;
-			if (x.mid = T, _ = t.parse(this._pc.localDescription.sdp), C = _.media[m.idx], x.rtcp.cname = c.getCname({ offerMediaObject: C }), x.msid = `${r ?? this._sendStream.id} ${n.id}`, x.encodings = l.getRtpEncodings({
+				sdp: i.write(g)
+			}), _.debug("send() | calling pc.setLocalDescription() [offer:%o]", h), await this._pc.setLocalDescription(h);
+			let T = m.mid;
+			if (x.mid = T, g = i.parse(this._pc.localDescription.sdp), C = g.media[p.idx], x.rtcp.cname = d.getCname({ offerMediaObject: C }), x.msid = `${n ?? this._sendStream.id} ${t.id}`, x.encodings = f.getRtpEncodings({
 				offerMediaObject: C,
 				codecs: x.codecs
-			}), a) for (let e = 0; e < x.encodings.length; ++e) a[e] && Object.assign(x.encodings[e], a[e]);
+			}), r) for (let e = 0; e < x.encodings.length; ++e) r[e] && Object.assign(x.encodings[e], r[e]);
 			if (x.encodings.length > 1 && (x.codecs[0].mimeType.toLowerCase() === "video/vp8" || x.codecs[0].mimeType.toLowerCase() === "video/h264")) for (let e of x.encodings) e.scalabilityMode ? e.scalabilityMode = `L1T${w.temporalLayers}` : e.scalabilityMode = "L1T3";
 			this._remoteSdp.send({
 				offerMediaObject: C,
-				reuseMid: m.reuseMid,
+				reuseMid: p.reuseMid,
 				offerRtpParameters: x,
 				answerRtpParameters: S,
-				codecOptions: s
+				codecOptions: a
 			});
 			let E = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			return d.debug("send() | calling pc.setRemoteDescription() [answer:%o]", E), await this._pc.setRemoteDescription(E), this._mapMidTransceiver.set(T, h), {
+			return _.debug("send() | calling pc.setRemoteDescription() [answer:%o]", E), await this._pc.setRemoteDescription(E), this._mapMidTransceiver.set(T, m), {
 				localId: T,
 				rtpParameters: x,
-				rtpSender: h.sender
+				rtpSender: m.sender
 			};
 		}
 		async stopSending(e) {
 			if (this.assertSendDirection(), this._closed) return;
-			d.debug("stopSending() [localId:%s]", e);
+			_.debug("stopSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			if (t.sender.replaceTrack(null), this._pc.removeTrack(t.sender), this._remoteSdp.closeMediaSection(t.mid)) try {
 				t.stop();
 			} catch {}
 			let n = await this._pc.createOffer();
-			d.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
+			_.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
 		}
 		async pauseSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("pauseSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("pauseSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "inactive", this._remoteSdp.pauseMediaSection(e);
 			let n = await this._pc.createOffer();
-			d.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async resumeSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("resumeSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("resumeSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "sendonly", this._remoteSdp.resumeSendingMediaSection(e);
 			let n = await this._pc.createOffer();
-			d.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async replaceTrack(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), t ? d.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : d.debug("replaceTrack() [localId:%s, no track]", e);
+			this.assertNotClosed(), this.assertSendDirection(), t ? _.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : _.debug("replaceTrack() [localId:%s, no track]", e);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			await n.sender.replaceTrack(t);
 		}
 		async setMaxSpatialLayer(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -4965,15 +5275,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				n <= t ? e.active = !0 : e.active = !1;
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async setRtpEncodingParameters(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -4984,12 +5294,12 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				};
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async getSenderStats(e) {
 			this.assertNotClosed(), this.assertSendDirection();
@@ -4997,100 +5307,100 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.sender.getStats();
 		}
-		async sendDataChannel({ ordered: e, maxPacketLifeTime: n, maxRetransmits: r, label: i, protocol: a }) {
+		async sendDataChannel({ sctpStreamParameters: e }) {
 			this.assertNotClosed(), this.assertSendDirection();
-			let o = {
+			let t = {
 				negotiated: !0,
 				id: this._nextSendSctpStreamId,
-				ordered: e,
-				maxPacketLifeTime: n,
-				maxRetransmits: r,
-				protocol: a
+				ordered: e.ordered,
+				maxPacketLifeTime: e.maxPacketLifeTime,
+				maxRetransmits: e.maxRetransmits,
+				protocol: e.protocol
 			};
-			d.debug("sendDataChannel() [options:%o]", o);
-			let s = this._pc.createDataChannel(i, o);
-			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % m.MIS, !this._hasDataChannelMediaSection) {
-				let e = await this._pc.createOffer(), n = t.parse(e.sdp), r = n.media.find((e) => e.type === "application");
+			_.debug("sendDataChannel() [options:%o]", t);
+			let n = this._pc.createDataChannel(e.label, t);
+			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % (this._pc.sctp?.maxChannels ?? 65536), !this._hasDataChannelMediaSection) {
+				let e = await this._pc.createOffer(), t = i.parse(e.sdp), n = t.media.find((e) => e.type === "application");
 				this._transportReady || await this.setupTransport({
 					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-					localSdpObject: n
-				}), d.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: r });
-				let i = {
+					localSdpObject: t
+				}), _.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: n });
+				let r = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", i), await this._pc.setRemoteDescription(i), this._hasDataChannelMediaSection = !0;
+				_.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._hasDataChannelMediaSection = !0;
 			}
 			return {
-				dataChannel: s,
+				dataChannel: n,
 				sctpStreamParameters: {
-					streamId: o.id,
-					ordered: o.ordered,
-					maxPacketLifeTime: o.maxPacketLifeTime,
-					maxRetransmits: o.maxRetransmits
+					streamId: t.id,
+					ordered: t.ordered,
+					maxPacketLifeTime: t.maxPacketLifeTime,
+					maxRetransmits: t.maxRetransmits
 				}
 			};
 		}
 		async receive(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let n = [], r = /* @__PURE__ */ new Map();
+			let t = [], n = /* @__PURE__ */ new Map();
 			for (let t of e) {
-				let { trackId: e, kind: n, rtpParameters: i, streamId: a } = t;
-				d.debug("receive() [trackId:%s, kind:%s]", e, n);
+				let { trackId: e, kind: r, rtpParameters: i, streamId: a } = t;
+				_.debug("receive() [trackId:%s, kind:%s]", e, r);
 				let o = i.mid ?? String(this._mapMidTransceiver.size);
-				r.set(e, o);
-				let { msidStreamId: s } = u.getMsidStreamIdAndTrackId(i.msid);
+				n.set(e, o);
+				let { msidStreamId: s } = m.getMsidStreamIdAndTrackId(i.msid);
 				this._remoteSdp.receive({
 					mid: o,
-					kind: n,
+					kind: r,
 					offerRtpParameters: i,
 					streamId: a ?? s ?? i.rtcp?.cname ?? "-",
 					trackId: e
 				});
 			}
-			let i = {
+			let r = {
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", i), await this._pc.setRemoteDescription(i);
+			_.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", r), await this._pc.setRemoteDescription(r);
 			for (let t of e) {
-				let { trackId: e, onRtpReceiver: n } = t;
-				if (n) {
-					let t = r.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
+				let { trackId: e, onRtpReceiver: r } = t;
+				if (r) {
+					let t = n.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
 					if (!i) throw Error("transceiver not found");
-					n(i.receiver);
+					r(i.receiver);
 				}
 			}
-			let a = await this._pc.createAnswer(), o = t.parse(a.sdp);
+			let a = await this._pc.createAnswer(), o = i.parse(a.sdp);
 			for (let t of e) {
-				let { trackId: e, rtpParameters: n } = t, i = r.get(e), a = o.media.find((e) => String(e.mid) === i);
-				c.applyCodecParameters({
-					offerRtpParameters: n,
+				let { trackId: e, rtpParameters: r } = t, i = n.get(e), a = o.media.find((e) => String(e.mid) === i);
+				d.applyCodecParameters({
+					offerRtpParameters: r,
 					answerMediaObject: a
 				});
 			}
 			a = {
 				type: "answer",
-				sdp: t.write(o)
+				sdp: i.write(o)
 			}, this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
 				localSdpObject: o
-			}), d.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
-			for (let t of e) {
-				let { trackId: e } = t, i = r.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
+			}), _.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
+			for (let r of e) {
+				let { trackId: e } = r, i = n.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
 				if (!a) throw Error("new RTCRtpTransceiver not found");
-				this._mapMidTransceiver.set(i, a), n.push({
+				this._mapMidTransceiver.set(i, a), t.push({
 					localId: i,
 					track: a.receiver.track,
 					rtpReceiver: a.receiver
 				});
 			}
-			return n;
+			return t;
 		}
 		async stopReceiving(e) {
 			if (this.assertRecvDirection(), this._closed) return;
 			for (let t of e) {
-				d.debug("stopReceiving() [localId:%s]", t);
+				_.debug("stopReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				this._remoteSdp.closeMediaSection(e.mid);
@@ -5099,15 +5409,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 			for (let t of e) this._mapMidTransceiver.delete(t);
 		}
 		async pauseReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("pauseReceiving() [localId:%s]", t);
+				_.debug("pauseReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "inactive", this._remoteSdp.pauseMediaSection(t);
@@ -5116,14 +5426,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async resumeReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("resumeReceiving() [localId:%s]", t);
+				_.debug("resumeReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "recvonly", this._remoteSdp.resumeReceivingMediaSection(t);
@@ -5132,9 +5442,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async getReceiverStats(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
@@ -5142,42 +5452,44 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.receiver.getStats();
 		}
-		async receiveDataChannel({ sctpStreamParameters: e, label: n, protocol: r }) {
+		async receiveDataChannel({ maxMessageSize: e, sctpStreamParameters: t, label: n, protocol: r }) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let { streamId: i, ordered: a, maxPacketLifeTime: o, maxRetransmits: s } = e, c = {
+			let { streamId: a, ordered: o, maxPacketLifeTime: s, maxRetransmits: c } = t, l = {
 				negotiated: !0,
-				id: i,
-				ordered: a,
-				maxPacketLifeTime: o,
-				maxRetransmits: s,
+				id: a,
+				ordered: o,
+				maxPacketLifeTime: s,
+				maxRetransmits: c,
 				protocol: r
 			};
-			d.debug("receiveDataChannel() [options:%o]", c);
-			let l = this._pc.createDataChannel(n, c);
+			_.debug("receiveDataChannel() [options:%o]", l);
+			let u = this._pc.createDataChannel(n, l);
 			if (!this._hasDataChannelMediaSection) {
 				this._remoteSdp.receiveSctpAssociation();
-				let e = {
+				let t = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
-				let n = await this._pc.createAnswer();
-				if (!this._transportReady) {
-					let e = t.parse(n.sdp);
-					await this.setupTransport({
-						localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-						localSdpObject: e
-					});
-				}
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
+				_.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+				let n = await this._pc.createAnswer(), r = i.parse(n.sdp), a = r.media.find((e) => e.type === "application");
+				typeof e == "number" && (a.maxMessageSize = e), this._transportReady || await this.setupTransport({
+					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
+					localSdpObject: r
+				}), n = {
+					type: "answer",
+					sdp: i.write(r)
+				}, _.debug("receiveDataChannel() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
 			}
-			return { dataChannel: l };
+			return { dataChannel: u };
 		}
-		async setupTransport({ localDtlsRole: e, localSdpObject: n }) {
-			n ||= t.parse(this._pc.localDescription.sdp);
-			let r = c.extractDtlsParameters({ sdpObject: n });
-			r.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
-				this.safeEmit("@connect", { dtlsParameters: r }, e, t);
+		getDataChannelMaxMessageSize() {
+			return this._direction === "send" ? this._pc.sctp?.maxMessageSize : this._sctpMaxReceiveMessageSize;
+		}
+		async setupTransport({ localDtlsRole: e, localSdpObject: t }) {
+			t ||= i.parse(this._pc.localDescription.sdp);
+			let n = d.extractDtlsParameters({ sdpObject: t });
+			n.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
+				this.safeEmit("@connect", { dtlsParameters: n }, e, t);
 			}), this._transportReady = !0;
 		}
 		onIceGatheringStateChange = () => {
@@ -5210,7 +5522,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		};
 		assertNotClosed() {
-			if (this._closed) throw new a.InvalidStateError("method called in a closed handler");
+			if (this._closed) throw new c.InvalidStateError("method called in a closed handler");
 		}
 		assertSendDirection() {
 			if (this._direction !== "send") throw Error("method can just be called for handlers with \"send\" direction");
@@ -5220,14 +5532,45 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 	};
 })), ae = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.ReactNative106 = void 0;
-	var t = N(), n = h(), r = p(), i = b(), a = g(), o = P(), s = F(), c = I(), l = L(), u = R(), d = new r.Logger("ReactNative106"), f = "ReactNative106", m = {
-		OS: 1024,
-		MIS: 1024
-	};
-	e.ReactNative106 = class e extends n.EnhancedEventEmitter {
+	var i = r(N()), a = h(), o = p(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("ReactNative106"), v = "ReactNative106";
+	e.ReactNative106 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
+		_sctpMaxReceiveMessageSize;
 		_remoteSdp;
 		_getSendExtendedRtpCapabilities;
 		_forcedLocalDtlsRole;
@@ -5239,60 +5582,59 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_transportReady = !1;
 		static createFactory() {
 			return {
-				name: f,
+				name: v,
 				factory: (t) => new e(t),
-				getNativeRtpCapabilities: async ({ direction: n }) => {
-					d.debug("getNativeRtpCapabilities() [direction:%o]", n);
-					let r = new RTCPeerConnection({
+				getNativeRtpCapabilities: async ({ direction: t }) => {
+					_.debug("getNativeRtpCapabilities() [direction:%o]", t);
+					let n = new RTCPeerConnection({
 						iceServers: [],
 						iceTransportPolicy: "all",
 						bundlePolicy: "max-bundle",
 						rtcpMuxPolicy: "require"
 					});
 					try {
-						r.addTransceiver("audio", { direction: n }), r.addTransceiver("video", { direction: n });
-						let i = await r.createOffer();
+						n.addTransceiver("audio", { direction: t }), n.addTransceiver("video", { direction: t });
+						let r = await n.createOffer();
 						try {
-							r.close();
+							n.close();
 						} catch {}
-						r = void 0;
-						let a = t.parse(i.sdp);
+						n = void 0;
+						let a = i.parse(r.sdp);
 						return e.getLocalRtpCapabilities(a);
 					} catch (e) {
 						try {
-							r?.close();
+							n?.close();
 						} catch {}
-						throw r = void 0, e;
+						throw n = void 0, e;
 					}
-				},
-				getNativeSctpCapabilities: async () => (d.debug("getNativeSctpCapabilities()"), { numStreams: m })
+				}
 			};
 		}
 		static getLocalRtpCapabilities(e, t = []) {
-			let n = c.extractRtpCapabilities({ sdpObject: e });
-			i.validateAndNormalizeRtpCapabilities(n), u.addNackSupportForOpus(n);
-			for (let e of t) u.addHeaderExtensionSupport(n, e);
+			let n = d.extractRtpCapabilities({ sdpObject: e });
+			s.validateAndNormalizeRtpCapabilities(n), m.addNackSupportForOpus(n);
+			for (let e of t) m.addHeaderExtensionSupport(n, e);
 			return n;
 		}
-		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: c, getSendExtendedRtpCapabilities: l }) {
-			super(), d.debug("constructor()"), this._direction = e, this._remoteSdp = new s.RemoteSdp({
+		constructor({ direction: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: s, getSendExtendedRtpCapabilities: c }) {
+			super(), _.debug("constructor()"), this._direction = e, this._sctpMaxReceiveMessageSize = i?.maxSendMessageSize, this._remoteSdp = new u.RemoteSdp({
 				iceParameters: t,
 				iceCandidates: n,
 				dtlsParameters: r,
 				sctpParameters: i
-			}), this._getSendExtendedRtpCapabilities = l, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
+			}), this._getSendExtendedRtpCapabilities = c, r.role && r.role !== "auto" && (this._forcedLocalDtlsRole = r.role === "server" ? "client" : "server"), this._pc = new RTCPeerConnection({
 				iceServers: a ?? [],
 				iceTransportPolicy: o ?? "all",
 				bundlePolicy: "max-bundle",
 				rtcpMuxPolicy: "require",
-				...c
-			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (d.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
+				...s
+			}), this._pc.addEventListener("icegatheringstatechange", this.onIceGatheringStateChange), this._pc.addEventListener("icecandidateerror", this.onIceCandidateError), this._pc.connectionState ? this._pc.addEventListener("connectionstatechange", this.onConnectionStateChange) : (_.warn("run() | pc.connectionState not supported, using pc.iceConnectionState"), this._pc.addEventListener("iceconnectionstatechange", this.onIceConnectionStateChange));
 		}
 		get name() {
-			return f;
+			return v;
 		}
 		close() {
-			if (d.debug("close()"), !this._closed) {
+			if (_.debug("close()"), !this._closed) {
 				this._closed = !0, this._sendStream.release(!1);
 				try {
 					this._pc.close();
@@ -5301,152 +5643,152 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		}
 		async updateIceServers(e) {
-			this.assertNotClosed(), d.debug("updateIceServers()");
+			this.assertNotClosed(), _.debug("updateIceServers()");
 			let t = this._pc.getConfiguration();
 			t.iceServers = e, this._pc.setConfiguration(t);
 		}
 		async restartIce(e) {
-			if (this.assertNotClosed(), d.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
+			if (this.assertNotClosed(), _.debug("restartIce()"), this._remoteSdp.updateIceParameters(e), this._transportReady) if (this._direction === "send") {
 				let e = await this._pc.createOffer({ iceRestart: !0 });
-				d.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
+				_.debug("restartIce() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e);
 				let t = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [answer:%o]", t), await this._pc.setRemoteDescription(t);
 			} else {
 				let e = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
+				_.debug("restartIce() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
 				let t = await this._pc.createAnswer();
-				d.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
+				_.debug("restartIce() | calling pc.setLocalDescription() [answer:%o]", t), await this._pc.setLocalDescription(t);
 			}
 		}
 		async getTransportStats() {
 			return this.assertNotClosed(), this._pc.getStats();
 		}
-		async send({ track: n, streamId: r, encodings: a, codecOptions: s, headerExtensionOptions: u, codec: f, onRtpSender: p }) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("send() [kind:%s, track.id:%s, streamId:%s]", n.kind, n.id, r), a && a.length > 1 && a.forEach((e, t) => {
+		async send({ track: t, streamId: n, encodings: r, codecOptions: a, headerExtensionOptions: o, codec: c, onRtpSender: u }) {
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("send() [kind:%s, track.id:%s, streamId:%s]", t.kind, t.id, n), r && r.length > 1 && r.forEach((e, t) => {
 				e.rid = `r${t}`;
 			});
-			let m = this._remoteSdp.getNextMediaSectionIdx(), h = this._pc.addTransceiver(n, {
+			let p = this._remoteSdp.getNextMediaSectionIdx(), m = this._pc.addTransceiver(t, {
 				direction: "sendonly",
 				streams: [this._sendStream],
-				sendEncodings: a
+				sendEncodings: r
 			});
-			p && p(h.sender);
-			let g = await this._pc.createOffer(), _ = t.parse(g.sdp);
-			_.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
+			u && u(m.sender);
+			let h = await this._pc.createOffer(), g = i.parse(h.sdp);
+			g.extmapAllowMixed && this._remoteSdp.setSessionExtmapAllowMixed();
 			let v = [];
 			v.push({
 				uri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
-				kind: n.kind,
+				kind: t.kind,
 				direction: "sendonly"
 			});
-			let y = e.getLocalRtpCapabilities(_, v), b = this._getSendExtendedRtpCapabilities(y), x = i.getSendingRtpParameters(n.kind, b);
-			x.codecs = i.reduceCodecs(x.codecs, f);
-			let S = i.getSendingRemoteRtpParameters(n.kind, b);
-			S.codecs = i.reduceCodecs(S.codecs, f), this._transportReady || await this.setupTransport({
+			let y = e.getLocalRtpCapabilities(g, v), b = this._getSendExtendedRtpCapabilities(y), x = s.getSendingRtpParameters(t.kind, b);
+			x.codecs = s.reduceCodecs(x.codecs, c);
+			let S = s.getSendingRemoteRtpParameters(t.kind, b);
+			S.codecs = s.reduceCodecs(S.codecs, c), this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-				localSdpObject: _
+				localSdpObject: g
 			});
-			let C = !1, w = (0, o.parse)((a ?? [{}])[0].scalabilityMode), T;
-			a?.length === 1 && w.spatialLayers > 1 && x.codecs[0].mimeType.toLowerCase() === "video/vp9" && (d.debug("send() | enabling legacy simulcast for VP9 SVC"), C = !0, _ = t.parse(g.sdp), T = _.media[m.idx], l.addLegacySimulcast({
+			let C = !1, w = (0, l.parse)((r ?? [{}])[0].scalabilityMode), T;
+			r?.length === 1 && w.spatialLayers > 1 && x.codecs[0].mimeType.toLowerCase() === "video/vp9" && (_.debug("send() | enabling legacy simulcast for VP9 SVC"), C = !0, g = i.parse(h.sdp), T = g.media[p.idx], f.addLegacySimulcast({
 				offerMediaObject: T,
 				numStreams: w.spatialLayers
-			}), g = {
+			}), h = {
 				type: "offer",
-				sdp: t.write(_)
-			}), u?.absCaptureTime && (T = _.media[m.idx], c.addHeaderExtension({
+				sdp: i.write(g)
+			}), o?.absCaptureTime && (T = g.media[p.idx], d.addHeaderExtension({
 				offerMediaObject: T,
 				headerExtensionUri: "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time",
 				headerExtensionId: S.headerExtensions.find((e) => e.uri === "http://www.webrtc.org/experiments/rtp-hdrext/abs-capture-time").id
-			}), g = {
+			}), h = {
 				type: "offer",
-				sdp: t.write(_)
-			}), d.debug("send() | calling pc.setLocalDescription() [offer:%o]", g), await this._pc.setLocalDescription(g);
-			let E = h.mid ?? void 0;
-			if (E || d.warn("send() | missing transceiver.mid (bug in react-native-webrtc, using a workaround"), x.mid = E, _ = t.parse(this._pc.localDescription.sdp), T = _.media[m.idx], x.rtcp.cname = c.getCname({ offerMediaObject: T }), x.msid = `${r ?? this._sendStream.id} ${n.id}`, !a) x.encodings = l.getRtpEncodings({
+				sdp: i.write(g)
+			}), _.debug("send() | calling pc.setLocalDescription() [offer:%o]", h), await this._pc.setLocalDescription(h);
+			let E = m.mid ?? void 0;
+			if (E || _.warn("send() | missing transceiver.mid (bug in react-native-webrtc, using a workaround"), x.mid = E, g = i.parse(this._pc.localDescription.sdp), T = g.media[p.idx], x.rtcp.cname = d.getCname({ offerMediaObject: T }), x.msid = `${n ?? this._sendStream.id} ${t.id}`, !r) x.encodings = f.getRtpEncodings({
 				offerMediaObject: T,
 				codecs: x.codecs
 			});
-			else if (a.length === 1) {
-				let e = l.getRtpEncodings({
+			else if (r.length === 1) {
+				let e = f.getRtpEncodings({
 					offerMediaObject: T,
 					codecs: x.codecs
 				});
-				Object.assign(e[0], a[0]), C && (e = [e[0]]), x.encodings = e;
-			} else x.encodings = a;
+				Object.assign(e[0], r[0]), C && (e = [e[0]]), x.encodings = e;
+			} else x.encodings = r;
 			if (x.encodings.length > 1 && (x.codecs[0].mimeType.toLowerCase() === "video/vp8" || x.codecs[0].mimeType.toLowerCase() === "video/h264")) for (let e of x.encodings) e.scalabilityMode ? e.scalabilityMode = `L1T${w.temporalLayers}` : e.scalabilityMode = "L1T3";
 			this._remoteSdp.send({
 				offerMediaObject: T,
-				reuseMid: m.reuseMid,
+				reuseMid: p.reuseMid,
 				offerRtpParameters: x,
 				answerRtpParameters: S,
-				codecOptions: s
+				codecOptions: a
 			});
 			let D = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			return d.debug("send() | calling pc.setRemoteDescription() [answer:%o]", D), await this._pc.setRemoteDescription(D), E || (E = h.mid, x.mid = E), this._mapMidTransceiver.set(E, h), {
+			return _.debug("send() | calling pc.setRemoteDescription() [answer:%o]", D), await this._pc.setRemoteDescription(D), E || (E = m.mid, x.mid = E), this._mapMidTransceiver.set(E, m), {
 				localId: E,
 				rtpParameters: x,
-				rtpSender: h.sender
+				rtpSender: m.sender
 			};
 		}
 		async stopSending(e) {
 			if (this.assertSendDirection(), this._closed) return;
-			d.debug("stopSending() [localId:%s]", e);
+			_.debug("stopSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			if (t.sender.replaceTrack(null), this._pc.removeTrack(t.sender), this._remoteSdp.closeMediaSection(t.mid)) try {
 				t.stop();
 			} catch {}
 			let n = await this._pc.createOffer();
-			d.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
+			_.debug("stopSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._mapMidTransceiver.delete(e);
 		}
 		async pauseSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("pauseSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("pauseSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "inactive", this._remoteSdp.pauseMediaSection(e);
 			let n = await this._pc.createOffer();
-			d.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("pauseSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async resumeSending(e) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("resumeSending() [localId:%s]", e);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("resumeSending() [localId:%s]", e);
 			let t = this._mapMidTransceiver.get(e);
 			if (this._remoteSdp.resumeSendingMediaSection(e), !t) throw Error("associated RTCRtpTransceiver not found");
 			t.direction = "sendonly";
 			let n = await this._pc.createOffer();
-			d.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeSending() | calling pc.setLocalDescription() [offer:%o]", n), await this._pc.setLocalDescription(n);
 			let r = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
+			_.debug("resumeSending() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r);
 		}
 		async replaceTrack(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), t ? d.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : d.debug("replaceTrack() [localId:%s, no track]", e);
+			this.assertNotClosed(), this.assertSendDirection(), t ? _.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : _.debug("replaceTrack() [localId:%s, no track]", e);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			await n.sender.replaceTrack(t);
 		}
 		async setMaxSpatialLayer(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -5454,15 +5796,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				n <= t ? e.active = !0 : e.active = !1;
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setMaxSpatialLayer() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setMaxSpatialLayer() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async setRtpEncodingParameters(e, t) {
-			this.assertNotClosed(), this.assertSendDirection(), d.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
+			this.assertNotClosed(), this.assertSendDirection(), _.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
 			let n = this._mapMidTransceiver.get(e);
 			if (!n) throw Error("associated RTCRtpTransceiver not found");
 			let r = n.sender.getParameters();
@@ -5473,12 +5815,12 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				};
 			}), await n.sender.setParameters(r), this._remoteSdp.muxMediaSectionSimulcast(e, r.encodings);
 			let i = await this._pc.createOffer();
-			d.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
+			_.debug("setRtpEncodingParameters() | calling pc.setLocalDescription() [offer:%o]", i), await this._pc.setLocalDescription(i);
 			let a = {
 				type: "answer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
+			_.debug("setRtpEncodingParameters() | calling pc.setRemoteDescription() [answer:%o]", a), await this._pc.setRemoteDescription(a);
 		}
 		async getSenderStats(e) {
 			this.assertNotClosed(), this.assertSendDirection();
@@ -5486,100 +5828,100 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.sender.getStats();
 		}
-		async sendDataChannel({ ordered: e, maxPacketLifeTime: n, maxRetransmits: r, label: i, protocol: a }) {
+		async sendDataChannel({ sctpStreamParameters: e }) {
 			this.assertNotClosed(), this.assertSendDirection();
-			let o = {
+			let t = {
 				negotiated: !0,
 				id: this._nextSendSctpStreamId,
-				ordered: e,
-				maxPacketLifeTime: n,
-				maxRetransmits: r,
-				protocol: a
+				ordered: e.ordered,
+				maxPacketLifeTime: e.maxPacketLifeTime,
+				maxRetransmits: e.maxRetransmits,
+				protocol: e.protocol
 			};
-			d.debug("sendDataChannel() [options:%o]", o);
-			let s = this._pc.createDataChannel(i, o);
-			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % m.MIS, !this._hasDataChannelMediaSection) {
-				let e = await this._pc.createOffer(), n = t.parse(e.sdp), r = n.media.find((e) => e.type === "application");
+			_.debug("sendDataChannel() [options:%o]", t);
+			let n = this._pc.createDataChannel(e.label, t);
+			if (this._nextSendSctpStreamId = ++this._nextSendSctpStreamId % (this._pc.sctp?.maxChannels ?? 65536), !this._hasDataChannelMediaSection) {
+				let e = await this._pc.createOffer(), t = i.parse(e.sdp), n = t.media.find((e) => e.type === "application");
 				this._transportReady || await this.setupTransport({
 					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-					localSdpObject: n
-				}), d.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: r });
-				let i = {
+					localSdpObject: t
+				}), _.debug("sendDataChannel() | calling pc.setLocalDescription() [offer:%o]", e), await this._pc.setLocalDescription(e), this._remoteSdp.sendSctpAssociation({ offerMediaObject: n });
+				let r = {
 					type: "answer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", i), await this._pc.setRemoteDescription(i), this._hasDataChannelMediaSection = !0;
+				_.debug("sendDataChannel() | calling pc.setRemoteDescription() [answer:%o]", r), await this._pc.setRemoteDescription(r), this._hasDataChannelMediaSection = !0;
 			}
 			return {
-				dataChannel: s,
+				dataChannel: n,
 				sctpStreamParameters: {
-					streamId: o.id,
-					ordered: o.ordered,
-					maxPacketLifeTime: o.maxPacketLifeTime,
-					maxRetransmits: o.maxRetransmits
+					streamId: t.id,
+					ordered: t.ordered,
+					maxPacketLifeTime: t.maxPacketLifeTime,
+					maxRetransmits: t.maxRetransmits
 				}
 			};
 		}
 		async receive(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let n = [], r = /* @__PURE__ */ new Map();
+			let t = [], n = /* @__PURE__ */ new Map();
 			for (let t of e) {
-				let { trackId: e, kind: n, rtpParameters: i, streamId: a } = t;
-				d.debug("receive() [trackId:%s, kind:%s]", e, n);
+				let { trackId: e, kind: r, rtpParameters: i, streamId: a } = t;
+				_.debug("receive() [trackId:%s, kind:%s]", e, r);
 				let o = i.mid ?? String(this._mapMidTransceiver.size);
-				r.set(e, o);
-				let { msidStreamId: s } = u.getMsidStreamIdAndTrackId(i.msid);
+				n.set(e, o);
+				let { msidStreamId: s } = m.getMsidStreamIdAndTrackId(i.msid);
 				this._remoteSdp.receive({
 					mid: o,
-					kind: n,
+					kind: r,
 					offerRtpParameters: i,
 					streamId: a ?? s ?? i.rtcp?.cname ?? "-",
 					trackId: e
 				});
 			}
-			let i = {
+			let r = {
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", i), await this._pc.setRemoteDescription(i);
+			_.debug("receive() | calling pc.setRemoteDescription() [offer:%o]", r), await this._pc.setRemoteDescription(r);
 			for (let t of e) {
-				let { trackId: e, onRtpReceiver: n } = t;
-				if (n) {
-					let t = r.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
+				let { trackId: e, onRtpReceiver: r } = t;
+				if (r) {
+					let t = n.get(e), i = this._pc.getTransceivers().find((e) => e.mid === t);
 					if (!i) throw Error("transceiver not found");
-					n(i.receiver);
+					r(i.receiver);
 				}
 			}
-			let a = await this._pc.createAnswer(), o = t.parse(a.sdp);
+			let a = await this._pc.createAnswer(), o = i.parse(a.sdp);
 			for (let t of e) {
-				let { trackId: e, rtpParameters: n } = t, i = r.get(e), a = o.media.find((e) => String(e.mid) === i);
-				c.applyCodecParameters({
-					offerRtpParameters: n,
+				let { trackId: e, rtpParameters: r } = t, i = n.get(e), a = o.media.find((e) => String(e.mid) === i);
+				d.applyCodecParameters({
+					offerRtpParameters: r,
 					answerMediaObject: a
 				});
 			}
 			a = {
 				type: "answer",
-				sdp: t.write(o)
+				sdp: i.write(o)
 			}, this._transportReady || await this.setupTransport({
 				localDtlsRole: this._forcedLocalDtlsRole ?? "client",
 				localSdpObject: o
-			}), d.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
-			for (let t of e) {
-				let { trackId: e } = t, i = r.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
-				if (a) this._mapMidTransceiver.set(i, a), n.push({
+			}), _.debug("receive() | calling pc.setLocalDescription() [answer:%o]", a), await this._pc.setLocalDescription(a);
+			for (let r of e) {
+				let { trackId: e } = r, i = n.get(e), a = this._pc.getTransceivers().find((e) => e.mid === i);
+				if (a) this._mapMidTransceiver.set(i, a), t.push({
 					localId: i,
 					track: a.receiver.track,
 					rtpReceiver: a.receiver
 				});
 				else throw Error("new RTCRtpTransceiver not found");
 			}
-			return n;
+			return t;
 		}
 		async stopReceiving(e) {
 			if (this.assertRecvDirection(), this._closed) return;
 			for (let t of e) {
-				d.debug("stopReceiving() [localId:%s]", t);
+				_.debug("stopReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				this._remoteSdp.closeMediaSection(e.mid);
@@ -5588,15 +5930,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("stopReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("stopReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 			for (let t of e) this._mapMidTransceiver.delete(t);
 		}
 		async pauseReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("pauseReceiving() [localId:%s]", t);
+				_.debug("pauseReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "inactive", this._remoteSdp.pauseMediaSection(t);
@@ -5605,14 +5947,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("pauseReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("pauseReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async resumeReceiving(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
 			for (let t of e) {
-				d.debug("resumeReceiving() [localId:%s]", t);
+				_.debug("resumeReceiving() [localId:%s]", t);
 				let e = this._mapMidTransceiver.get(t);
 				if (!e) throw Error("associated RTCRtpTransceiver not found");
 				e.direction = "recvonly", this._remoteSdp.resumeReceivingMediaSection(t);
@@ -5621,9 +5963,9 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "offer",
 				sdp: this._remoteSdp.getSdp()
 			};
-			d.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+			_.debug("resumeReceiving() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
 			let n = await this._pc.createAnswer();
-			d.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
+			_.debug("resumeReceiving() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n);
 		}
 		async getReceiverStats(e) {
 			this.assertNotClosed(), this.assertRecvDirection();
@@ -5631,42 +5973,44 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (!t) throw Error("associated RTCRtpTransceiver not found");
 			return t.receiver.getStats();
 		}
-		async receiveDataChannel({ sctpStreamParameters: e, label: n, protocol: r }) {
+		async receiveDataChannel({ maxMessageSize: e, sctpStreamParameters: t, label: n, protocol: r }) {
 			this.assertNotClosed(), this.assertRecvDirection();
-			let { streamId: i, ordered: a, maxPacketLifeTime: o, maxRetransmits: s } = e, c = {
+			let { streamId: a, ordered: o, maxPacketLifeTime: s, maxRetransmits: c } = t, l = {
 				negotiated: !0,
-				id: i,
-				ordered: a,
-				maxPacketLifeTime: o,
-				maxRetransmits: s,
+				id: a,
+				ordered: o,
+				maxPacketLifeTime: s,
+				maxRetransmits: c,
 				protocol: r
 			};
-			d.debug("receiveDataChannel() [options:%o]", c);
-			let l = this._pc.createDataChannel(n, c);
+			_.debug("receiveDataChannel() [options:%o]", l);
+			let u = this._pc.createDataChannel(n, l);
 			if (!this._hasDataChannelMediaSection) {
 				this._remoteSdp.receiveSctpAssociation();
-				let e = {
+				let t = {
 					type: "offer",
 					sdp: this._remoteSdp.getSdp()
 				};
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", e), await this._pc.setRemoteDescription(e);
-				let n = await this._pc.createAnswer();
-				if (!this._transportReady) {
-					let e = t.parse(n.sdp);
-					await this.setupTransport({
-						localDtlsRole: this._forcedLocalDtlsRole ?? "client",
-						localSdpObject: e
-					});
-				}
-				d.debug("receiveDataChannel() | calling pc.setRemoteDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
+				_.debug("receiveDataChannel() | calling pc.setRemoteDescription() [offer:%o]", t), await this._pc.setRemoteDescription(t);
+				let n = await this._pc.createAnswer(), r = i.parse(n.sdp), a = r.media.find((e) => e.type === "application");
+				typeof e == "number" && (a.maxMessageSize = e), this._transportReady || await this.setupTransport({
+					localDtlsRole: this._forcedLocalDtlsRole ?? "client",
+					localSdpObject: r
+				}), n = {
+					type: "answer",
+					sdp: i.write(r)
+				}, _.debug("receiveDataChannel() | calling pc.setLocalDescription() [answer:%o]", n), await this._pc.setLocalDescription(n), this._hasDataChannelMediaSection = !0;
 			}
-			return { dataChannel: l };
+			return { dataChannel: u };
 		}
-		async setupTransport({ localDtlsRole: e, localSdpObject: n }) {
-			n ||= t.parse(this._pc.localDescription.sdp);
-			let r = c.extractDtlsParameters({ sdpObject: n });
-			r.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
-				this.safeEmit("@connect", { dtlsParameters: r }, e, t);
+		getDataChannelMaxMessageSize() {
+			return this._direction === "send" ? this._pc.sctp?.maxMessageSize : this._sctpMaxReceiveMessageSize;
+		}
+		async setupTransport({ localDtlsRole: e, localSdpObject: t }) {
+			t ||= i.parse(this._pc.localDescription.sdp);
+			let n = d.extractDtlsParameters({ sdpObject: t });
+			n.role = e, this._remoteSdp.updateDtlsRole(e === "client" ? "server" : "client"), await new Promise((e, t) => {
+				this.safeEmit("@connect", { dtlsParameters: n }, e, t);
 			}), this._transportReady = !0;
 		}
 		onIceGatheringStateChange = () => {
@@ -5699,7 +6043,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			}
 		};
 		assertNotClosed() {
-			if (this._closed) throw new a.InvalidStateError("method called in a closed handler");
+			if (this._closed) throw new c.InvalidStateError("method called in a closed handler");
 		}
 		assertSendDirection() {
 			if (this._direction !== "send") throw Error("method can just be called for handlers with \"send\" direction");
@@ -5709,13 +6053,46 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 	};
 })), oe = /* @__PURE__ */ o(((e) => {
-	Object.defineProperty(e, "__esModule", { value: !0 }), e.Device = void 0, e.detectDevice = m, e.detectDeviceAsync = v;
-	var t = p(), n = h(), r = g(), i = _(), a = b(), o = k(), s = te(), c = ne(), l = re(), u = ie(), d = ae(), f = new t.Logger("Device");
-	function m(e, t) {
-		return f.debug("detectDevice()"), !e && typeof navigator == "object" && (e = navigator.userAgent), !t && typeof navigator == "object" && (t = navigator.userAgentData), y(e, t);
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
+	Object.defineProperty(e, "__esModule", { value: !0 }), e.Device = void 0, e.detectDevice = x, e.detectDeviceAsync = S;
+	var i = p(), a = h(), o = g(), s = r(_()), c = r(b()), l = k(), u = te(), d = ne(), f = re(), m = ie(), v = ae(), y = new i.Logger("Device");
+	function x(e, t) {
+		return y.debug("detectDevice()"), !e && typeof navigator == "object" && (e = navigator.userAgent), !t && typeof navigator == "object" && (t = navigator.userAgentData), C(e, t);
 	}
-	async function v(e, t) {
-		return f.debug("detectDeviceAsync()"), !e && typeof navigator == "object" && (e = navigator.userAgent), !t && typeof navigator == "object" && (t = navigator.userAgentData), y(e, t);
+	async function S(e, t) {
+		return y.debug("detectDeviceAsync()"), !e && typeof navigator == "object" && (e = navigator.userAgent), !t && typeof navigator == "object" && (t = navigator.userAgentData), C(e, t);
 	}
 	e.Device = class e {
 		_handlerFactory;
@@ -5728,38 +6105,37 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			audio: !1,
 			video: !1
 		};
-		_sctpCapabilities;
-		_observer = new n.EnhancedEventEmitter();
+		_observer = new a.EnhancedEventEmitter();
 		static async factory({ handlerName: t, handlerFactory: n } = {}) {
-			if (f.debug("factory()"), t && n) throw TypeError("just one of handlerName or handlerInterface can be given");
-			if (!t && !n && (t = await v(), !t)) throw new r.UnsupportedError("device not supported");
+			if (y.debug("factory()"), t && n) throw TypeError("just one of handlerName or handlerInterface can be given");
+			if (!t && !n && (t = await S(), !t)) throw new o.UnsupportedError("device not supported");
 			return new e({
 				handlerName: t,
 				handlerFactory: n
 			});
 		}
 		constructor({ handlerName: e, handlerFactory: t } = {}) {
-			if (f.debug("constructor()"), e && t) throw TypeError("just one of handlerName or handlerInterface can be given");
+			if (y.debug("constructor()"), e && t) throw TypeError("just one of handlerName or handlerInterface can be given");
 			if (t) this._handlerFactory = t;
 			else {
-				if (e) f.debug("constructor() | handler given: %s", e);
-				else if (e = m(), e) f.debug("constructor() | detected handler: %s", e);
-				else throw new r.UnsupportedError("device not supported");
+				if (e) y.debug("constructor() | handler given: %s", e);
+				else if (e = x(), e) y.debug("constructor() | detected handler: %s", e);
+				else throw new o.UnsupportedError("device not supported");
 				switch (e) {
 					case "Chrome111":
-						this._handlerFactory = s.Chrome111.createFactory();
+						this._handlerFactory = u.Chrome111.createFactory();
 						break;
 					case "Chrome74":
-						this._handlerFactory = c.Chrome74.createFactory();
+						this._handlerFactory = d.Chrome74.createFactory();
 						break;
 					case "Firefox120":
-						this._handlerFactory = l.Firefox120.createFactory();
+						this._handlerFactory = f.Firefox120.createFactory();
 						break;
 					case "Safari12":
-						this._handlerFactory = u.Safari12.createFactory();
+						this._handlerFactory = m.Safari12.createFactory();
 						break;
 					case "ReactNative106":
-						this._handlerFactory = d.ReactNative106.createFactory();
+						this._handlerFactory = v.ReactNative106.createFactory();
 						break;
 					default: throw TypeError(`unknown handlerName "${e}"`);
 				}
@@ -5776,40 +6152,36 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return this.recvRtpCapabilities;
 		}
 		get recvRtpCapabilities() {
-			if (!this._loaded) throw new r.InvalidStateError("not loaded");
+			if (!this._loaded) throw new o.InvalidStateError("not loaded");
 			return this._recvRtpCapabilities;
 		}
 		get sendRtpCapabilities() {
-			if (!this._loaded) throw new r.InvalidStateError("not loaded");
+			if (!this._loaded) throw new o.InvalidStateError("not loaded");
 			return this._sendRtpCapabilities;
-		}
-		get sctpCapabilities() {
-			if (!this._loaded) throw new r.InvalidStateError("not loaded");
-			return this._sctpCapabilities;
 		}
 		get observer() {
 			return this._observer;
 		}
 		async load({ routerRtpCapabilities: e, preferLocalCodecsOrder: t = !1 }) {
-			if (f.debug("load() [routerRtpCapabilities:%o]", e), this._loaded) throw new r.InvalidStateError("already loaded");
-			let n = i.clone(e);
-			a.validateAndNormalizeRtpCapabilities(n);
-			let { getNativeRtpCapabilities: o, getNativeSctpCapabilities: s } = this._handlerFactory, c = i.clone(await o({ direction: "recvonly" }));
-			f.debug("load() | got native receiving RTP capabilities:%o", c), a.validateAndNormalizeRtpCapabilities(c);
-			let l = i.clone(await o({ direction: "sendonly" }));
-			f.debug("load() | got native sending RTP capabilities:%o", l), a.validateAndNormalizeRtpCapabilities(l), this._getSendExtendedRtpCapabilities = (e) => i.clone(a.getExtendedRtpCapabilities(e, n, t));
-			let u = a.getExtendedRtpCapabilities(c, n, !1);
-			this._recvRtpCapabilities = a.getRecvRtpCapabilities(u), f.debug("load() | got receiving RTP capabilities:%o", this._recvRtpCapabilities), a.validateAndNormalizeRtpCapabilities(this._recvRtpCapabilities);
-			let d = a.getExtendedRtpCapabilities(l, n, t);
-			this._sendRtpCapabilities = a.getSendRtpCapabilities(d), f.debug("load() | got sending RTP capabilities:%o", this._sendRtpCapabilities), a.validateAndNormalizeRtpCapabilities(this._sendRtpCapabilities), this._canProduceByKind.audio = a.canSend("audio", this._sendRtpCapabilities), this._canProduceByKind.video = a.canSend("video", this._sendRtpCapabilities), this._sctpCapabilities = await s(), a.validateSctpCapabilities(this._sctpCapabilities), f.debug("load() | got native SCTP capabilities:%o", this._sctpCapabilities), f.debug("load() succeeded"), this._loaded = !0;
+			if (y.debug("load() [routerRtpCapabilities:%o]", e), this._loaded) throw new o.InvalidStateError("already loaded");
+			let n = s.clone(e);
+			c.validateAndNormalizeRtpCapabilities(n);
+			let { getNativeRtpCapabilities: r } = this._handlerFactory, i = s.clone(await r({ direction: "recvonly" }));
+			y.debug("load() | got native receiving RTP capabilities:%o", i), c.validateAndNormalizeRtpCapabilities(i);
+			let a = s.clone(await r({ direction: "sendonly" }));
+			y.debug("load() | got native sending RTP capabilities:%o", a), c.validateAndNormalizeRtpCapabilities(a), this._getSendExtendedRtpCapabilities = (e) => s.clone(c.getExtendedRtpCapabilities(e, n, t));
+			let l = c.getExtendedRtpCapabilities(i, n, !1);
+			this._recvRtpCapabilities = c.getRecvRtpCapabilities(l), y.debug("load() | got receiving RTP capabilities:%o", this._recvRtpCapabilities), c.validateAndNormalizeRtpCapabilities(this._recvRtpCapabilities);
+			let u = c.getExtendedRtpCapabilities(a, n, t);
+			this._sendRtpCapabilities = c.getSendRtpCapabilities(u), y.debug("load() | got sending RTP capabilities:%o", this._sendRtpCapabilities), c.validateAndNormalizeRtpCapabilities(this._sendRtpCapabilities), this._canProduceByKind.audio = c.canSend("audio", this._sendRtpCapabilities), this._canProduceByKind.video = c.canSend("video", this._sendRtpCapabilities), y.debug("load() succeeded"), this._loaded = !0;
 		}
 		canProduce(e) {
-			if (!this._loaded) throw new r.InvalidStateError("not loaded");
+			if (!this._loaded) throw new o.InvalidStateError("not loaded");
 			if (e !== "audio" && e !== "video") throw TypeError(`invalid kind "${e}"`);
 			return this._canProduceByKind[e];
 		}
 		createSendTransport({ id: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: s, appData: c }) {
-			return f.debug("createSendTransport()"), this.createTransport({
+			return y.debug("createSendTransport()"), this.createTransport({
 				direction: "send",
 				id: e,
 				iceParameters: t,
@@ -5823,7 +6195,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		}
 		createRecvTransport({ id: e, iceParameters: t, iceCandidates: n, dtlsParameters: r, sctpParameters: i, iceServers: a, iceTransportPolicy: o, additionalSettings: s, appData: c }) {
-			return f.debug("createRecvTransport()"), this.createTransport({
+			return y.debug("createRecvTransport()"), this.createTransport({
 				direction: "recv",
 				id: e,
 				iceParameters: t,
@@ -5836,23 +6208,23 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				appData: c
 			});
 		}
-		createTransport({ direction: e, id: t, iceParameters: n, iceCandidates: i, dtlsParameters: a, sctpParameters: s, iceServers: c, iceTransportPolicy: l, additionalSettings: u, appData: d }) {
-			if (!this._loaded) throw new r.InvalidStateError("not loaded");
+		createTransport({ direction: e, id: t, iceParameters: n, iceCandidates: r, dtlsParameters: i, sctpParameters: a, iceServers: s, iceTransportPolicy: c, additionalSettings: u, appData: d }) {
+			if (!this._loaded) throw new o.InvalidStateError("not loaded");
 			if (typeof t != "string") throw TypeError("missing id");
 			if (typeof n != "object") throw TypeError("missing iceParameters");
-			if (!Array.isArray(i)) throw TypeError("missing iceCandidates");
-			if (typeof a != "object") throw TypeError("missing dtlsParameters");
-			if (s && typeof s != "object") throw TypeError("wrong sctpParameters");
+			if (!Array.isArray(r)) throw TypeError("missing iceCandidates");
+			if (typeof i != "object") throw TypeError("missing dtlsParameters");
+			if (a && typeof a != "object") throw TypeError("wrong sctpParameters");
 			if (d && typeof d != "object") throw TypeError("if given, appData must be an object");
-			let f = new o.Transport({
+			let f = new l.Transport({
 				direction: e,
 				id: t,
 				iceParameters: n,
-				iceCandidates: i,
-				dtlsParameters: a,
-				sctpParameters: s,
-				iceServers: c,
-				iceTransportPolicy: l,
+				iceCandidates: r,
+				dtlsParameters: i,
+				sctpParameters: a,
+				iceServers: s,
+				iceTransportPolicy: c,
 				additionalSettings: u,
 				appData: d,
 				handlerFactory: this._handlerFactory,
@@ -5863,120 +6235,120 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return this._observer.safeEmit("newtransport", f), f;
 		}
 	};
-	function y(e, t) {
-		f.debug("detectDeviceImpl() [userAgent:\"%s\", userAgentData:%o]", e, t);
-		let n = x(e, t);
+	function C(e, t) {
+		y.debug("detectDeviceImpl() [userAgent:\"%s\", userAgentData:%o]", e, t);
+		let n = w(e, t);
 		if (n) {
-			if (n >= 111) return f.debug("detectDeviceImpl() | using Chrome111 handler"), "Chrome111";
-			if (n >= 74) return f.debug("detectDeviceImpl() | using Chrome74 handler"), "Chrome74";
-			f.warn("detectDeviceImpl() | unsupported Chromium based browser/version");
+			if (n >= 111) return y.debug("detectDeviceImpl() | using Chrome111 handler"), "Chrome111";
+			if (n >= 74) return y.debug("detectDeviceImpl() | using Chrome74 handler"), "Chrome74";
+			y.warn("detectDeviceImpl() | unsupported Chromium based browser/version");
 			return;
 		}
-		let r = S(e);
+		let r = T(e);
 		if (r) {
-			if (r >= 120) return f.debug("detectDeviceImpl() | using Firefox120 handler"), "Firefox120";
-			f.warn("detectDeviceImpl() | unsupported Firefox browser/version");
+			if (r >= 120) return y.debug("detectDeviceImpl() | using Firefox120 handler"), "Firefox120";
+			y.warn("detectDeviceImpl() | unsupported Firefox browser/version");
 			return;
 		}
-		let i = C(e);
+		let i = E(e);
 		if (i) {
-			if (i >= 605) return f.debug("detectDeviceImpl() | using Safari12 handler"), "Safari12";
-			f.warn("detectDeviceImpl() | unsupported desktop Safari browser/version");
+			if (i >= 605) return y.debug("detectDeviceImpl() | using Safari12 handler"), "Safari12";
+			y.warn("detectDeviceImpl() | unsupported desktop Safari browser/version");
 			return;
 		}
-		let a = w(e);
+		let a = D(e);
 		if (a) {
-			if (a >= 605) return f.debug("detectDeviceImpl() | using Safari12 handler"), "Safari12";
-			f.warn("detectDeviceImpl() | unsupported iOS Safari based browser/version");
+			if (a >= 605) return y.debug("detectDeviceImpl() | using Safari12 handler"), "Safari12";
+			y.warn("detectDeviceImpl() | unsupported iOS Safari based browser/version");
 			return;
 		}
-		if (E()) {
-			if (typeof RTCPeerConnection < "u" && typeof RTCRtpTransceiver < "u") return f.debug("detectDeviceImpl() | using ReactNative106 handler"), "ReactNative106";
-			f.warn("detectDeviceImpl() | unsupported react-native-webrtc version without RTCPeerConnection or RTCRtpTransceiver, forgot to call registerGlobals() on it?");
+		if (A()) {
+			if (typeof RTCPeerConnection < "u" && typeof RTCRtpTransceiver < "u") return y.debug("detectDeviceImpl() | using ReactNative106 handler"), "ReactNative106";
+			y.warn("detectDeviceImpl() | unsupported react-native-webrtc version without RTCPeerConnection or RTCRtpTransceiver, forgot to call registerGlobals() on it?");
 			return;
 		}
-		f.warn("detectDeviceImpl() | device not supported [userAgent:\"%s\", userAgentData:%o]", e, t);
+		y.warn("detectDeviceImpl() | device not supported [userAgent:\"%s\", userAgentData:%o]", e, t);
 	}
-	function x(e, t) {
-		if (f.debug("getChromiumMajorVersion()"), T(e, t)) {
-			f.debug("getChromiumMajorVersion() | this is iOS => undefined");
+	function w(e, t) {
+		if (y.debug("getChromiumMajorVersion()"), O(e, t)) {
+			y.debug("getChromiumMajorVersion() | this is iOS => undefined");
 			return;
 		}
-		if (E()) {
-			f.debug("getChromiumMajorVersion() | this is React-Native => undefined");
+		if (A()) {
+			y.debug("getChromiumMajorVersion() | this is React-Native => undefined");
 			return;
 		}
 		if (t) {
-			let e = (t.brands ?? []).find((e) => e.brand === "Chromium");
+			let e = (Array.isArray(t.brands) ? t.brands : []).find((e) => e.brand === "Chromium");
 			if (e) {
 				let t = Number(e.version);
-				return f.debug(`getChromiumMajorVersion() | Chromium major version based on NavigatorUAData => ${t}`), t;
+				return y.debug(`getChromiumMajorVersion() | Chromium major version based on NavigatorUAData => ${t}`), t;
 			}
 		}
 		let n = e?.match(/\b(?:Chrome|Chromium)\/(\w+)/i);
 		if (n?.[1]) {
 			let e = Number(n[1]);
-			return f.debug(`getChromiumMajorVersion() | Chromium major version based on User-Agent => ${e}`), e;
+			return y.debug(`getChromiumMajorVersion() | Chromium major version based on User-Agent => ${e}`), e;
 		}
-		f.debug("getChromiumMajorVersion() | this is not Chromium => undefined");
+		y.debug("getChromiumMajorVersion() | this is not Chromium => undefined");
 	}
-	function S(e) {
-		if (f.debug("getFirefoxMajorVersion()"), T(e)) {
-			f.debug("getFirefoxMajorVersion() | this is iOS => undefined");
+	function T(e) {
+		if (y.debug("getFirefoxMajorVersion()"), O(e)) {
+			y.debug("getFirefoxMajorVersion() | this is iOS => undefined");
 			return;
 		}
-		if (E()) {
-			f.debug("getFirefoxMajorVersion() | this is React-Native => undefined");
+		if (A()) {
+			y.debug("getFirefoxMajorVersion() | this is React-Native => undefined");
 			return;
 		}
 		let t = e?.match(/\bFirefox\/(\w+)/i);
 		if (t?.[1]) {
 			let e = Number(t[1]);
-			return f.debug(`getFirefoxMajorVersion() | Firefox major version based on User-Agent => ${e}`), e;
+			return y.debug(`getFirefoxMajorVersion() | Firefox major version based on User-Agent => ${e}`), e;
 		}
-		f.debug("getFirefoxMajorVersion() | this is not Firefox => undefined");
+		y.debug("getFirefoxMajorVersion() | this is not Firefox => undefined");
 	}
-	function C(e) {
-		if (f.debug("getMacOSWebKitMajorVersion()"), T(e)) {
-			f.debug("getMacOSWebKitMajorVersion() | this is iOS => undefined");
+	function E(e) {
+		if (y.debug("getMacOSWebKitMajorVersion()"), O(e)) {
+			y.debug("getMacOSWebKitMajorVersion() | this is iOS => undefined");
 			return;
 		}
-		if (E()) {
-			f.debug("getMacOSWebKitMajorVersion() | this is React-Native => undefined");
+		if (A()) {
+			y.debug("getMacOSWebKitMajorVersion() | this is React-Native => undefined");
 			return;
 		}
 		if (!(e && /\bSafari\b/i.test(e) && !/\bChrome\b/i.test(e) && !/\bChromium\b/i.test(e) && !/\bFirefox\b/i.test(e))) {
-			f.debug("getMacOSWebKitMajorVersion() | this is not Safari => undefined");
+			y.debug("getMacOSWebKitMajorVersion() | this is not Safari => undefined");
 			return;
 		}
 		let t = e.match(/AppleWebKit\/(\w+)/i);
 		if (t?.[1]) {
 			let e = Number(t[1]);
-			return f.debug(`getMacOSWebKitMajorVersion() | WebKit major version based on User-Agent => ${e}`), e;
+			return y.debug(`getMacOSWebKitMajorVersion() | WebKit major version based on User-Agent => ${e}`), e;
 		}
-		f.debug("getMacOSWebKitMajorVersion() | this is not WebKit => undefined");
+		y.debug("getMacOSWebKitMajorVersion() | this is not WebKit => undefined");
 	}
-	function w(e) {
-		if (f.debug("getIOSWebKitMajorVersion()"), !T(e)) {
-			f.debug("getIOSWebKitMajorVersion() | this is not iOS => undefined");
+	function D(e) {
+		if (y.debug("getIOSWebKitMajorVersion()"), !O(e)) {
+			y.debug("getIOSWebKitMajorVersion() | this is not iOS => undefined");
 			return;
 		}
-		if (E()) {
-			f.debug("getIOSWebKitMajorVersion() | this is React-Native => undefined");
+		if (A()) {
+			y.debug("getIOSWebKitMajorVersion() | this is React-Native => undefined");
 			return;
 		}
 		let t = e?.match(/AppleWebKit\/(\w+)/i);
 		if (t?.[1]) {
 			let e = Number(t[1]);
-			return f.debug(`getIOSWebKitMajorVersion() | WebKit major version based on User-Agent => ${e}`), e;
+			return y.debug(`getIOSWebKitMajorVersion() | WebKit major version based on User-Agent => ${e}`), e;
 		}
-		f.debug("getIOSWebKitMajorVersion() | this is not WebKit => undefined");
+		y.debug("getIOSWebKitMajorVersion() | this is not WebKit => undefined");
 	}
-	function T(e, t) {
-		return f.debug("isIOS()"), t?.platform === "iOS" ? (f.debug("isIOS() | this is iOS based on NavigatorUAData.platform => true"), !0) : t?.platform ? (f.debug("isIOS() | this is not iOS based on NavigatorUAData.platform => false"), !1) : e && /iPad|iPhone|iPod/.test(e) ? (f.debug("isIOS() | this is iOS based on User-Agent => true"), !0) : typeof navigator == "object" && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1 ? (f.debug("isIOS() | this is iPadOS 13+ based on User-Agent => true"), !0) : (f.debug("isIOS() | this is not iOS => false"), !1);
+	function O(e, t) {
+		return y.debug("isIOS()"), t?.platform === "iOS" ? (y.debug("isIOS() | this is iOS based on NavigatorUAData.platform => true"), !0) : t?.platform ? (y.debug("isIOS() | this is not iOS based on NavigatorUAData.platform => false"), !1) : e && /iPad|iPhone|iPod/.test(e) ? (y.debug("isIOS() | this is iOS based on User-Agent => true"), !0) : typeof navigator == "object" && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1 ? (y.debug("isIOS() | this is iPadOS 13+ based on User-Agent => true"), !0) : (y.debug("isIOS() | this is not iOS => false"), !1);
 	}
-	function E() {
-		return f.debug("isReactNative()"), typeof navigator == "object" && navigator.product === "ReactNative" ? (f.debug("isReactNative() | this is React-Native based on navigator.product"), !0) : (f.debug("isReactNative() | this is not React-Native => false"), !1);
+	function A() {
+		return y.debug("isReactNative()"), typeof navigator == "object" && navigator.product === "ReactNative" ? (y.debug("isReactNative() | this is React-Native based on navigator.product"), !0) : (y.debug("isReactNative() | this is not React-Native => false"), !1);
 	}
 })), se = /* @__PURE__ */ o(((e) => {
 	for (var t = 256, n = [], r; t--;) n[t] = (t + 256).toString(16).substring(1);
@@ -6219,38 +6591,70 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 	};
 })), pe = /* @__PURE__ */ o(((e) => {
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeHandler = void 0;
-	var t = de(), n = h(), r = p(), i = _(), a = b(), o = g(), s = fe(), c = new r.Logger("FakeHandler"), l = "FakeHandler";
-	e.FakeHandler = class e extends n.EnhancedEventEmitter {
+	var i = de(), a = h(), o = p(), s = r(_()), c = r(b()), l = g(), u = fe(), d = new o.Logger("FakeHandler"), f = "FakeHandler";
+	e.FakeHandler = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_fakeParameters;
 		_getSendExtendedRtpCapabilities;
-		_cname = `CNAME-${i.generateRandomNumber()}`;
-		_defaultSendStreamId = `${i.generateRandomNumber()}`;
+		_cname = `CNAME-${s.generateRandomNumber()}`;
+		_defaultSendStreamId = `${s.generateRandomNumber()}`;
 		_transportReady = !1;
 		_nextLocalId = 1;
 		_tracks = /* @__PURE__ */ new Map();
 		_nextSctpStreamId = 0;
 		static createFactory(t) {
 			return {
-				name: l,
+				name: f,
 				factory: (n) => new e(n, t),
-				getNativeRtpCapabilities: async ({ direction: n }) => (c.debug("getNativeRtpCapabilities() [direction:%o]", n), e.getLocalRtpCapabilities(t)),
-				getNativeSctpCapabilities: async () => (c.debug("getNativeSctpCapabilities()"), t.generateNativeSctpCapabilities())
+				getNativeRtpCapabilities: async ({ direction: n }) => (d.debug("getNativeRtpCapabilities() [direction:%o]", n), e.getLocalRtpCapabilities(t))
 			};
 		}
 		static getLocalRtpCapabilities(e) {
 			let t = e.generateNativeRtpCapabilities();
-			return a.validateAndNormalizeRtpCapabilities(t), t;
+			return c.validateAndNormalizeRtpCapabilities(t), t;
 		}
 		constructor({ getSendExtendedRtpCapabilities: e }, t) {
-			super(), c.debug("constructor()"), this._getSendExtendedRtpCapabilities = e, this._fakeParameters = t;
+			super(), d.debug("constructor()"), this._getSendExtendedRtpCapabilities = e, this._fakeParameters = t;
 		}
 		get name() {
-			return l;
+			return f;
 		}
 		close() {
-			c.debug("close()"), !this._closed && (this._closed = !0, super.close());
+			d.debug("close()"), !this._closed && (this._closed = !0, super.close());
 		}
 		setIceGatheringState(e) {
 			this.emit("@icegatheringstatechange", e);
@@ -6259,34 +6663,34 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this.emit("@connectionstatechange", e);
 		}
 		async updateIceServers(e) {
-			this.assertNotClosed(), c.debug("updateIceServers()");
+			this.assertNotClosed(), d.debug("updateIceServers()");
 		}
 		async restartIce(e) {
-			this.assertNotClosed(), c.debug("restartIce()");
+			this.assertNotClosed(), d.debug("restartIce()");
 		}
 		async getTransportStats() {
 			return this.assertNotClosed(), /* @__PURE__ */ new Map();
 		}
-		async send({ track: t, streamId: n, encodings: r, codecOptions: o, codec: s }) {
-			this.assertNotClosed(), c.debug("send() [kind:%s, track.id:%s]", t.kind, t.id), this._transportReady || await this.setupTransport({ localDtlsRole: "server" });
-			let l = e.getLocalRtpCapabilities(this._fakeParameters), u = this._getSendExtendedRtpCapabilities(l), d = a.getSendingRtpParameters(t.kind, u);
-			d.codecs = a.reduceCodecs(d.codecs, s);
-			let f = d.codecs.some((e) => /.+\/rtx$/i.test(e.mimeType));
-			d.mid = `mid-${i.generateRandomNumber()}`, d.msid = `${n ?? "-"} ${t.id}`, r ||= [{}];
-			for (let e of r) e.ssrc = i.generateRandomNumber(), f && (e.rtx = { ssrc: i.generateRandomNumber() });
-			d.encodings = r, d.rtcp = {
+		async send({ track: t, streamId: n, encodings: r, codecOptions: i, codec: a }) {
+			this.assertNotClosed(), d.debug("send() [kind:%s, track.id:%s]", t.kind, t.id), this._transportReady || await this.setupTransport({ localDtlsRole: "server" });
+			let o = e.getLocalRtpCapabilities(this._fakeParameters), l = this._getSendExtendedRtpCapabilities(o), u = c.getSendingRtpParameters(t.kind, l);
+			u.codecs = c.reduceCodecs(u.codecs, a);
+			let f = u.codecs.some((e) => /.+\/rtx$/i.test(e.mimeType));
+			u.mid = `mid-${s.generateRandomNumber()}`, u.msid = `${n ?? "-"} ${t.id}`, r ||= [{}];
+			for (let e of r) e.ssrc = s.generateRandomNumber(), f && (e.rtx = { ssrc: s.generateRandomNumber() });
+			u.encodings = r, u.rtcp = {
 				cname: this._cname,
 				reducedSize: !0,
 				mux: !0
-			}, d.msid = `${n ?? this._defaultSendStreamId} ${t.id}`;
+			}, u.msid = `${n ?? this._defaultSendStreamId} ${t.id}`;
 			let p = this._nextLocalId++;
 			return this._tracks.set(p, t), {
 				localId: String(p),
-				rtpParameters: d
+				rtpParameters: u
 			};
 		}
 		async stopSending(e) {
-			if (c.debug("stopSending() [localId:%s]", e), !this._closed) {
+			if (d.debug("stopSending() [localId:%s]", e), !this._closed) {
 				if (!this._tracks.has(Number(e))) throw Error("local track not found");
 				this._tracks.delete(Number(e));
 			}
@@ -6298,51 +6702,51 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this.assertNotClosed();
 		}
 		async replaceTrack(e, t) {
-			this.assertNotClosed(), t ? c.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : c.debug("replaceTrack() [localId:%s, no track]", e), this._tracks.delete(Number(e)), this._tracks.set(Number(e), t);
+			this.assertNotClosed(), t ? d.debug("replaceTrack() [localId:%s, track.id:%s]", e, t.id) : d.debug("replaceTrack() [localId:%s, no track]", e), this._tracks.delete(Number(e)), this._tracks.set(Number(e), t);
 		}
 		async setMaxSpatialLayer(e, t) {
-			this.assertNotClosed(), c.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
+			this.assertNotClosed(), d.debug("setMaxSpatialLayer() [localId:%s, spatialLayer:%s]", e, t);
 		}
 		async setRtpEncodingParameters(e, t) {
-			this.assertNotClosed(), c.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
+			this.assertNotClosed(), d.debug("setRtpEncodingParameters() [localId:%s, params:%o]", e, t);
 		}
 		async getSenderStats(e) {
 			return this.assertNotClosed(), /* @__PURE__ */ new Map();
 		}
-		async sendDataChannel({ ordered: e, maxPacketLifeTime: t, maxRetransmits: n, label: r, protocol: i }) {
-			return this.assertNotClosed(), this._transportReady || await this.setupTransport({ localDtlsRole: "server" }), c.debug("sendDataChannel()"), {
-				dataChannel: new u({
+		async sendDataChannel({ sctpStreamParameters: e }) {
+			return this.assertNotClosed(), this._transportReady || await this.setupTransport({ localDtlsRole: "server" }), d.debug("sendDataChannel()"), {
+				dataChannel: new m({
 					id: this._nextSctpStreamId++,
-					ordered: e,
-					maxPacketLifeTime: t,
-					maxRetransmits: n,
-					label: r,
-					protocol: i
+					ordered: e.ordered,
+					maxPacketLifeTime: e.maxPacketLifeTime,
+					maxRetransmits: e.maxRetransmits,
+					label: e.label,
+					protocol: e.protocol
 				}),
 				sctpStreamParameters: {
 					streamId: this._nextSctpStreamId,
-					ordered: e,
-					maxPacketLifeTime: t,
-					maxRetransmits: n
+					ordered: e.ordered,
+					maxPacketLifeTime: e.maxPacketLifeTime,
+					maxRetransmits: e.maxRetransmits
 				}
 			};
 		}
 		async receive(e) {
 			this.assertNotClosed();
-			let n = [];
-			for (let r of e) {
-				let { trackId: e, kind: i } = r;
-				this._transportReady || await this.setupTransport({ localDtlsRole: "client" }), c.debug("receive() [trackId:%s, kind:%s]", e, i);
-				let a = this._nextLocalId++, o = new t.FakeMediaStreamTrack({ kind: i });
-				this._tracks.set(a, o), n.push({
+			let t = [];
+			for (let n of e) {
+				let { trackId: e, kind: r } = n;
+				this._transportReady || await this.setupTransport({ localDtlsRole: "client" }), d.debug("receive() [trackId:%s, kind:%s]", e, r);
+				let a = this._nextLocalId++, o = new i.FakeMediaStreamTrack({ kind: r });
+				this._tracks.set(a, o), t.push({
 					localId: String(a),
 					track: o
 				});
 			}
-			return n;
+			return t;
 		}
 		async stopReceiving(e) {
-			if (!this._closed) for (let t of e) c.debug("stopReceiving() [localId:%s]", t), this._tracks.delete(Number(t));
+			if (!this._closed) for (let t of e) d.debug("stopReceiving() [localId:%s]", t), this._tracks.delete(Number(t));
 		}
 		async pauseReceiving(e) {
 			this.assertNotClosed();
@@ -6354,7 +6758,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return this.assertNotClosed(), /* @__PURE__ */ new Map();
 		}
 		async receiveDataChannel({ sctpStreamParameters: e, label: t, protocol: n }) {
-			return this.assertNotClosed(), this._transportReady || await this.setupTransport({ localDtlsRole: "client" }), c.debug("receiveDataChannel()"), { dataChannel: new u({
+			return this.assertNotClosed(), this._transportReady || await this.setupTransport({ localDtlsRole: "client" }), d.debug("receiveDataChannel()"), { dataChannel: new m({
 				id: e.streamId,
 				ordered: e.ordered,
 				maxPacketLifeTime: e.maxPacketLifeTime,
@@ -6363,15 +6767,18 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				protocol: n
 			}) };
 		}
+		getDataChannelMaxMessageSize() {
+			return 5e5;
+		}
 		async setupTransport({ localDtlsRole: e, localSdpObject: t }) {
-			let n = i.clone(this._fakeParameters.generateLocalDtlsParameters());
+			let n = s.clone(this._fakeParameters.generateLocalDtlsParameters());
 			e && (n.role = e), this.emit("@connectionstatechange", "connecting"), await new Promise((e, t) => this.emit("@connect", { dtlsParameters: n }, e, t)), this._transportReady = !0;
 		}
 		assertNotClosed() {
-			if (this._closed) throw new o.InvalidStateError("method called in a closed handler");
+			if (this._closed) throw new l.InvalidStateError("method called in a closed handler");
 		}
 	};
-	var u = class extends s.FakeEventTarget {
+	var m = class extends u.FakeEventTarget {
 		_id;
 		_negotiated = !0;
 		_ordered;
@@ -6390,7 +6797,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		_onbufferedamountlow = null;
 		_onerror = null;
 		constructor({ id: e, ordered: t = !0, maxPacketLifeTime: n = null, maxRetransmits: r = null, label: i = "", protocol: a = "" }) {
-			super(), c.debug(`constructor() [id:${e}, ordered:${t}, maxPacketLifeTime:${n}, maxRetransmits:${r}, label:${i}, protocol:${a}`), this._id = e, this._ordered = t, this._maxPacketLifeTime = n, this._maxRetransmits = r, this._label = i, this._protocol = a;
+			super(), d.debug(`constructor() [id:${e}, ordered:${t}, maxPacketLifeTime:${n}, maxRetransmits:${r}, label:${i}, protocol:${a}`), this._id = e, this._ordered = t, this._maxPacketLifeTime = n, this._maxRetransmits = r, this._label = i, this._protocol = a;
 		}
 		get id() {
 			return this._id;
@@ -6477,17 +6884,50 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			["closing", "closed"].includes(this._readyState) || (this._readyState = "closed");
 		}
 		send(e) {
-			if (this._readyState !== "open") throw new o.InvalidStateError("not open");
+			if (this._readyState !== "open") throw new l.InvalidStateError("not open");
 		}
 	};
 })), me = /* @__PURE__ */ o(((e) => {
-	Object.defineProperty(e, "__esModule", { value: !0 }), e.generateRouterRtpCapabilities = r, e.generateNativeRtpCapabilities = i, e.generateNativeSctpCapabilities = a, e.generateLocalDtlsParameters = o, e.generateTransportRemoteParameters = s, e.generateProducerRemoteParameters = c, e.generateConsumerRemoteParameters = l, e.generateDataProducerRemoteParameters = u, e.generateDataConsumerRemoteParameters = d;
-	var t = _();
-	function n() {
-		return String(t.generateRandomNumber());
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})();
+	Object.defineProperty(e, "__esModule", { value: !0 }), e.generateRouterRtpCapabilities = o, e.generateNativeRtpCapabilities = s, e.generateLocalDtlsParameters = c, e.generateTransportRemoteParameters = l, e.generateProducerRemoteParameters = u, e.generateConsumerRemoteParameters = d, e.generateDataProducerRemoteParameters = f, e.generateDataConsumerRemoteParameters = p;
+	var i = r(_());
+	function a() {
+		return String(i.generateRandomNumber());
 	}
-	function r() {
-		return t.deepFreeze({
+	function o() {
+		return i.deepFreeze({
 			codecs: [
 				{
 					mimeType: "audio/opus",
@@ -6674,7 +7114,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			]
 		});
 	}
-	function i() {
+	function s() {
 		return {
 			codecs: [
 				{
@@ -6855,14 +7295,8 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			]
 		};
 	}
-	function a() {
-		return t.deepFreeze({ numStreams: {
-			OS: 2048,
-			MIS: 2048
-		} });
-	}
-	function o() {
-		return t.deepFreeze({
+	function c() {
+		return i.deepFreeze({
 			fingerprints: [{
 				algorithm: "sha-256",
 				value: "82:5A:68:3D:36:C3:0A:DE:AF:E7:32:43:D2:88:83:57:AC:2D:65:E5:80:C4:B6:FB:AF:1A:A0:21:9F:6D:0C:AD"
@@ -6870,15 +7304,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			role: "auto"
 		});
 	}
-	function s() {
+	function l() {
 		return {
-			id: n(),
-			iceParameters: t.deepFreeze({
+			id: a(),
+			iceParameters: i.deepFreeze({
 				iceLite: !0,
 				password: "yku5ej8nvfaor28lvtrabcx0wkrpkztz",
 				usernameFragment: "h3hk1iz6qqlnqlne"
 			}),
-			iceCandidates: t.deepFreeze([{
+			iceCandidates: i.deepFreeze([{
 				foundation: "udpcandidate",
 				address: "9.9.9.9",
 				ip: "9.9.9.9",
@@ -6897,7 +7331,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				type: "host",
 				tcpType: "passive"
 			}]),
-			dtlsParameters: t.deepFreeze({
+			dtlsParameters: i.deepFreeze({
 				fingerprints: [
 					{
 						algorithm: "sha-256",
@@ -6914,24 +7348,23 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				],
 				role: "auto"
 			}),
-			sctpParameters: t.deepFreeze({
+			sctpParameters: i.deepFreeze({
 				port: 5e3,
-				OS: 2048,
-				MIS: 2048,
-				maxMessageSize: 2e6
+				maxSendMessageSize: 5e4,
+				maxReceiveMessageSize: 5e4
 			})
 		};
 	}
-	function c() {
-		return t.deepFreeze({ id: n() });
+	function u() {
+		return i.deepFreeze({ id: a() });
 	}
-	function l({ id: e, codecMimeType: r } = {}) {
-		switch (r) {
+	function d({ id: e, codecMimeType: t } = {}) {
+		switch (t) {
 			case "audio/opus": return {
-				id: e ?? n(),
-				producerId: n(),
+				id: e ?? a(),
+				producerId: a(),
 				kind: "audio",
-				rtpParameters: t.deepFreeze({
+				rtpParameters: i.deepFreeze({
 					codecs: [{
 						mimeType: "audio/opus",
 						payloadType: 100,
@@ -6966,10 +7399,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				})
 			};
 			case "audio/ISAC": return {
-				id: e ?? n(),
-				producerId: n(),
+				id: e ?? a(),
+				producerId: a(),
 				kind: "audio",
-				rtpParameters: t.deepFreeze({
+				rtpParameters: i.deepFreeze({
 					codecs: [{
 						mimeType: "audio/ISAC",
 						payloadType: 111,
@@ -6994,10 +7427,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				})
 			};
 			case "video/VP8": return {
-				id: e ?? n(),
-				producerId: n(),
+				id: e ?? a(),
+				producerId: a(),
 				kind: "video",
-				rtpParameters: t.deepFreeze({
+				rtpParameters: i.deepFreeze({
 					codecs: [{
 						mimeType: "video/VP8",
 						payloadType: 101,
@@ -7057,10 +7490,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				})
 			};
 			case "video/H264": return {
-				id: e ?? n(),
-				producerId: n(),
+				id: e ?? a(),
+				producerId: a(),
 				kind: "video",
-				rtpParameters: t.deepFreeze({
+				rtpParameters: i.deepFreeze({
 					codecs: [{
 						mimeType: "video/H264",
 						payloadType: 103,
@@ -7123,17 +7556,17 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 					}
 				})
 			};
-			default: throw TypeError(`unknown codecMimeType '${r}'`);
+			default: throw TypeError(`unknown codecMimeType '${t}'`);
 		}
 	}
-	function u() {
-		return t.deepFreeze({ id: n() });
+	function f() {
+		return i.deepFreeze({ id: a() });
 	}
-	function d({ id: e } = {}) {
+	function p({ id: e } = {}) {
 		return {
-			id: e ?? n(),
-			dataProducerId: n(),
-			sctpStreamParameters: t.deepFreeze({
+			id: e ?? a(),
+			dataProducerId: a(),
+			sctpStreamParameters: i.deepFreeze({
 				streamId: 666,
 				maxPacketLifeTime: 5e3,
 				maxRetransmits: void 0
@@ -7141,40 +7574,75 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	}
 })), z = /* @__PURE__ */ o(((e) => {
-	Object.defineProperty(e, "__esModule", { value: !0 }), e.debug = e.testFakeParameters = e.FakeHandler = e.enhancedEvents = e.ortc = e.parseScalabilityMode = e.detectDeviceAsync = e.detectDevice = e.Device = e.version = e.types = void 0, e.debug = d().default, e.types = f(), e.version = "3.18.7";
-	var t = oe();
+	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
+		r === void 0 && (r = n);
+		var i = Object.getOwnPropertyDescriptor(t, n);
+		(!i || ("get" in i ? !t.__esModule : i.writable || i.configurable)) && (i = {
+			enumerable: !0,
+			get: function() {
+				return t[n];
+			}
+		}), Object.defineProperty(e, r, i);
+	}) : (function(e, t, n, r) {
+		r === void 0 && (r = n), e[r] = t[n];
+	})), n = e && e.__setModuleDefault || (Object.create ? (function(e, t) {
+		Object.defineProperty(e, "default", {
+			enumerable: !0,
+			value: t
+		});
+	}) : function(e, t) {
+		e.default = t;
+	}), r = e && e.__importStar || (function() {
+		var e = function(t) {
+			return e = Object.getOwnPropertyNames || function(e) {
+				var t = [];
+				for (var n in e) Object.prototype.hasOwnProperty.call(e, n) && (t[t.length] = n);
+				return t;
+			}, e(t);
+		};
+		return function(r) {
+			if (r && r.__esModule) return r;
+			var i = {};
+			if (r != null) for (var a = e(r), o = 0; o < a.length; o++) a[o] !== "default" && t(i, r, a[o]);
+			return n(i, r), i;
+		};
+	})(), i = e && e.__importDefault || function(e) {
+		return e && e.__esModule ? e : { default: e };
+	};
+	Object.defineProperty(e, "__esModule", { value: !0 }), e.debug = e.testFakeParameters = e.FakeHandler = e.enhancedEvents = e.ortc = e.parseScalabilityMode = e.detectDeviceAsync = e.detectDevice = e.Device = e.version = e.types = void 0, e.debug = i(d()).default, e.types = r(f()), e.version = "3.21.0";
+	var a = oe();
 	Object.defineProperty(e, "Device", {
 		enumerable: !0,
 		get: function() {
-			return t.Device;
+			return a.Device;
 		}
 	}), Object.defineProperty(e, "detectDevice", {
 		enumerable: !0,
 		get: function() {
-			return t.detectDevice;
+			return a.detectDevice;
 		}
 	}), Object.defineProperty(e, "detectDeviceAsync", {
 		enumerable: !0,
 		get: function() {
-			return t.detectDeviceAsync;
+			return a.detectDeviceAsync;
 		}
 	});
-	var n = P();
+	var o = P();
 	Object.defineProperty(e, "parseScalabilityMode", {
 		enumerable: !0,
 		get: function() {
-			return n.parse;
+			return o.parse;
 		}
-	}), e.ortc = b(), e.enhancedEvents = h();
-	var r = pe();
+	}), e.ortc = r(b()), e.enhancedEvents = r(h());
+	var s = pe();
 	Object.defineProperty(e, "FakeHandler", {
 		enumerable: !0,
 		get: function() {
-			return r.FakeHandler;
+			return s.FakeHandler;
 		}
-	}), e.testFakeParameters = me();
+	}), e.testFakeParameters = r(me());
 })), B = /* @__PURE__ */ c(z()), V = null, H = null, U = null, W = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Map(), K = null, q = null;
-Y();
+ve();
 var he = [{
 	urls: "turn:relay17.expressturn.com:3478?transport=tcp",
 	username: "...",
@@ -7185,24 +7653,28 @@ var he = [{
 	credential: "..."
 }];
 console.log(B);
-function J() {
+function ge() {
 	let e = Notification.permission;
 	(e === "default" || e === "granted") && new Notification("Internet disconected!", { body: "You have been disconnected from the internet." });
 }
-var ge = () => {
+function J() {
+	let e = Notification.permission;
+	(e === "default" || e === "granted") && new Notification("Connected to the Internet !", { body: "You have been reconnected from the internet." });
+}
+var _e = () => {
 	window.addEventListener("offline", async () => {
 		K && await K.invokeMethodAsync("OnOffline");
 	}), window.addEventListener("online", async () => {
 		K && (await K.invokeMethodAsync("OnOnline"), J());
 	});
 };
-function Y() {
+function ve() {
 	Notification.requestPermission().then().catch((e) => console.error(" error requesting notification permission: ", e));
 }
-function _e(e) {}
-function ve(e) {}
-function ye() {}
-function X(e) {
+function ye(e) {}
+function be(e) {}
+function xe() {}
+function Y(e) {
 	if (typeof e == "string") return e;
 	let t = e.name, n = e.message || "";
 	switch (t) {
@@ -7219,17 +7691,17 @@ function X(e) {
 		default: return n || `Media error: ${t || "unknown"}`;
 	}
 }
-function be(e) {
+function Se(e) {
 	let t = document.getElementById("videoElement");
 	t != null && (t.srcObject = e, t.play());
 }
 window.addEventListener("beforeunload", async function(e) {
 	await K.invokeMethodAsync("OnBeforePageUnload") && (e.preventDefault(), e.returnValue = "");
 });
-async function xe(e = !0, t = !0) {
+async function Ce(e = !0, t = !0) {
 	try {
 		var n = await navigator.mediaDevices.getUserMedia({
-			video: t === !1 ? !1 : {
+			video: t !== !1 && {
 				width: { ideal: 1920 },
 				height: { ideal: 1080 },
 				frameRate: {
@@ -7245,12 +7717,12 @@ async function xe(e = !0, t = !0) {
 		for (var r of n.getVideoTracks()) r.onended += async () => {
 			await K.invokeMethodAsync("OnScreenVideoTrackEnded");
 		};
-		await $(n), await K.invokeMethodAsync("LoadUserStream", n);
+		await Z(n), await K.invokeMethodAsync("LoadUserStream", n);
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", X(e), "camera | mic");
+		await K.invokeMethodAsync("OnDeviceError", Y(e), "camera | mic");
 	}
 }
-async function Se() {
+async function we() {
 	try {
 		var e = await navigator.mediaDevices.getDisplayMedia({
 			video: {
@@ -7265,43 +7737,46 @@ async function Se() {
 		for (var t of e.getVideoTracks()) t.onended += async () => {
 			await K.invokeMethodAsync("OnScreenVideoTrackEnded"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", t.id);
 		}, await K.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(t));
-		await $(e), await K.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
+		await Z(e), await K.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", X(e), "screen"), await K.invokeMethodAsync("SetFailedScreenShareState");
+		await K.invokeMethodAsync("OnDeviceError", Y(e), "screen"), await K.invokeMethodAsync("SetFailedScreenShareState");
 	}
 }
-function Ce(e) {}
-function we() {
+function Te(e) {}
+function Ee() {
 	return W.has("video");
 }
-function Te() {
+function De() {
 	return W.has("audio");
 }
-function Ee(e, t) {
+function Oe(e) {
+	return !!document.getElementById(`video-${e}`);
+}
+function ke(e, t) {
 	if (e) for (var n of e.getAudioTracks()) n.enabled = t;
 }
-function De(e) {
+function Ae(e) {
 	if (e) for (var t of e.getAudioTracks()) t.enabled = !t.enabled;
 }
-function Oe(e) {
+function je(e) {
 	if (e) for (var t of e.getVideoTracks()) t.enabled = !t.enabled;
 }
-async function ke(e, t) {
+async function Me(e, t) {
 	if (e) for (var n of e.getVideoTracks()) n.enabled = t;
 }
-async function Ae() {
+async function Ne() {
 	if (W.has("video")) {
 		var e = W.get("video");
 		for (let [t, n] of e.entries()) n.close(), e.delete(t);
 	}
 }
-async function je() {
+async function Pe() {
 	if (W.has("audio")) {
 		var e = W.get("audio");
 		for (let [t, n] of e.entries()) n.close(), e.delete(t);
 	}
 }
-async function Me(e) {
+async function Fe(e) {
 	if (console.log("new track to be swaped ", e), !e || e.readyState === "ended") {
 		console.warn("Track is ended or invalid");
 		return;
@@ -7309,10 +7784,14 @@ async function Me(e) {
 	let t = W.get("video").entries().next().value;
 	if (t) {
 		let [n, r] = t;
-		return console.log(n, r), await r.replaceTrack({ track: e }), !0;
+		if (console.log(n, r), r.closed) {
+			console.warn("Producer is already closed."), await ct(track);
+			return;
+		}
+		return await r.replaceTrack({ track: e }), !0;
 	}
 }
-async function Ne(e, t, n = null, r = null) {
+async function Ie(e, t, n = null, r = null) {
 	console.log(r, n, e, t);
 	var i = new MediaStream();
 	try {
@@ -7338,7 +7817,7 @@ async function Ne(e, t, n = null, r = null) {
 		}, t.removeTrack(o);
 		await K.invokeMethodAsync("SetAudioState", !0);
 	} catch (e) {
-		console.log(e, X(e)), await K.invokeMethodAsync("OnDeviceError", X(e), "microphone"), await K.invokeMethodAsync("SetAudioState", !1);
+		console.log(e, Y(e)), await K.invokeMethodAsync("OnDeviceError", Y(e), "microphone"), await K.invokeMethodAsync("SetAudioState", !1);
 	}
 	try {
 		var s = {
@@ -7357,58 +7836,85 @@ async function Ne(e, t, n = null, r = null) {
 		for (var o of e.getVideoTracks()) await K.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
 			await K.invokeMethodAsync("OnCloseCameraJS"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
 		}, e.removeTrack(o);
-		await $(i), await K.invokeMethodAsync("SetVideoState", !0);
+		await Z(i), await K.invokeMethodAsync("SetVideoState", !0);
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", X(e), "camera"), await K.invokeMethodAsync("SetVideoState", !1);
+		await K.invokeMethodAsync("OnDeviceError", Y(e), "camera"), await K.invokeMethodAsync("SetVideoState", !1);
 	}
 	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(K)), i;
 }
-async function Pe(e, t, n = null, r = null) {
-	let i = {
-		audio: e ? n ? {
-			deviceId: { exact: n },
-			echoCancellation: !0,
-			noiseSuppression: !0,
-			autoGainControl: !0
-		} : !0 : !1,
-		video: t ? r ? {
-			deviceId: { exact: r },
-			width: { ideal: 1920 },
-			height: { ideal: 1080 },
-			frameRate: { max: 60 }
-		} : {
-			width: { ideal: 1920 },
-			height: { ideal: 1080 },
-			frameRate: {
-				ideal: 30,
-				max: 60
-			}
-		} : !1
-	};
+async function Le(e, t, n = null, r = null) {
+	console.log(r, n, e, t);
+	var i = new MediaStream();
 	try {
-		return await navigator.mediaDevices.getUserMedia(i);
+		var a = {
+			audio: !0,
+			video: !1
+		};
+		a = n && n != "" ? {
+			audio: e ? {
+				deviceId: { exact: n },
+				echoCancellation: !0,
+				noiseSuppression: !0,
+				autoGainControl: !0
+			} : !1,
+			video: !1
+		} : {
+			audio: e,
+			video: !1
+		}, console.log(a);
+		let t = await navigator.mediaDevices.getUserMedia(a);
+		for (var o of t.getAudioTracks()) i.addTrack(o), await K.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), o.onended = async () => {
+			await K.invokeMethodAsync("OnUserTrackDisposed", "audio", o.id);
+		}, t.removeTrack(o);
 	} catch (e) {
-		console.error("Media error", e), await K.invokeMethodAsync("OnDeviceError", X(e), "camera");
+		console.log(e, Y(e)), await K.invokeMethodAsync("OnDeviceError", Y(e), "microphone");
 	}
+	try {
+		var s = {
+			video: t ? {
+				deviceId: r && r != "" ? { exact: r } : void 0,
+				width: { ideal: 1920 },
+				height: { ideal: 1080 },
+				frameRate: {
+					ideal: 30,
+					max: 60
+				}
+			} : !1,
+			audio: !1
+		};
+		let e = await navigator.mediaDevices.getUserMedia(s);
+		for (var o of e.getVideoTracks()) await K.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
+			await K.invokeMethodAsync("OnCloseCameraJS"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
+		}, e.removeTrack(o);
+		await Z(i);
+	} catch (e) {
+		await K.invokeMethodAsync("OnDeviceError", Y(e), "camera");
+	}
+	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(K)), i;
 }
-async function Fe(e, t) {
+async function Re(e, t) {
 	return null;
 }
-function Ie(e, t) {
+function ze(e, t) {
 	t.srcObject = new MediaStream([e]), t.autoplay = !0;
 }
-function Le(e) {
+function Be(e) {
 	let t = document.createElement("audio");
 	t.srcObject = new MediaStream([e]), t.autoplay = !0, document.body.appendChild(t);
 }
-function Re(e) {
+function Ve(e) {
 	e && e.stop();
 }
-function ze(e, t) {
+function He(e) {
+	e && e.getTracks().forEach((e) => {
+		e.stop();
+	});
+}
+function Ue(e, t) {
 	var n = document.getElementById(`video-${t}`);
 	n && (n.srcObject = e, n.muted = !0, n.autoplay = !0);
 }
-function Be(e, t) {
+function We(e, t) {
 	var n = document.getElementById(`video-${t}`);
 	if (n) {
 		var r = new MediaStream([e]);
@@ -7417,37 +7923,37 @@ function Be(e, t) {
 		}, n.srcObject = r, n.autoplay = !0;
 	}
 }
-function Ve(e, t) {
+function Ge(e, t) {
 	var n = `audio-${t}`, r = document.getElementById(n);
 	r || (r = document.createElement("audio"), r.id = n, document.body.appendChild(r));
 	var i = new MediaStream([e]);
 	r.srcObject = i, r.playsInline = !0, r.muted = !1, r.autoplay = !0;
 }
-function He(e, t, n) {
+function Ke(e, t, n) {
 	e && (t && (t.srcObject = null), n && (n.srcObject = null), e.close());
 }
-async function Z(e) {
+async function qe(e) {
 	e && (e.track, e.close());
 }
-function Ue(e) {}
-function We(e) {
+function Je(e) {}
+function Ye(e) {
 	K = e;
 }
-async function Ge() {
+async function Xe() {
 	console.log(B), V = new B.Device(), console.log("Device : ", V);
 }
-function Ke() {
+function Ze() {
 	U &&= (U.close(), null), H &&= (H.close(), null);
 }
-async function qe(e) {
+async function Qe(e) {
 	if (console.log("Executing Device load ", V), !V) throw Error("Device not created");
 	let t = JSON.parse(e);
 	console.log("loading rtp capabilities ", t), await V.load({ routerRtpCapabilities: t }), console.log("loaded router rtp capabilities");
 }
-function Je() {
+function $e() {
 	return V ? JSON.stringify(V.rtpCapabilities) : null;
 }
-async function Q() {
+async function X() {
 	q && (H = V.createSendTransport(q), H.on("connectionstatechange", async (e) => {
 		switch (console.log("Send transport state : ", e), e) {
 			case "disconnected":
@@ -7477,7 +7983,7 @@ async function Q() {
 		}
 	}), await K.invokeMethodAsync("SetSenderTransportAvailability", !0));
 }
-async function Ye(e) {
+async function et(e) {
 	if (!V) throw Error("Device not loaded");
 	let t = JSON.parse(e);
 	return t.iceServers = he, console.log(t, V.loaded), q = t, H = V.createSendTransport(t), console.log(H), H.on("connectionstatechange", async (e) => {
@@ -7509,7 +8015,7 @@ async function Ye(e) {
 		}
 	}), await K.invokeMethodAsync("SetSenderTransportAvailability", !0), H.id;
 }
-async function Xe(e) {
+async function tt(e) {
 	if (!V) throw Error("Device not loaded");
 	console.log("Creating Recv Transport");
 	let t = JSON.parse(e);
@@ -7522,7 +8028,7 @@ async function Xe(e) {
 		}
 	}), await K.invokeMethodAsync("SetReceiverTransportAvailability", !0), U.id;
 }
-async function Ze() {
+async function nt() {
 	for (var e of (await navigator.mediaDevices.getUserMedia({
 		audio: !1,
 		video: {
@@ -7537,47 +8043,52 @@ async function Ze() {
 		await K.invokeMethodAsync("OnCloseCameraJS");
 	};
 }
-async function Qe() {
-	var e = navigator.mediaDevices.getUserMedia({
-		audio: {
-			echoCancellation: !0,
-			noiseSuppression: !0,
-			autoGainControl: !0
-		},
-		video: !1
-	});
-	for (var t in (await e).getAudioTracks()) await K.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(t));
+async function rt() {
+	try {
+		var e = navigator.mediaDevices.getUserMedia({
+			audio: {
+				echoCancellation: !0,
+				noiseSuppression: !0,
+				autoGainControl: !0
+			},
+			video: !1
+		});
+	} catch {}
+	for (var t of (await e).getAudioTracks()) console.log(DotNet), await K.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(t));
 	return e;
 }
-async function $e() {
+async function it() {
 	var e = await navigator.mediaDevices.getDisplayMedia();
-	return await $(e), e;
+	return await Z(e), e;
 }
-async function et(e) {
+async function at(e) {
 	if (!H) throw Error("SendTransport not created");
 	if (console.log("aa", e.getAudioTracks()), e.getAudioTracks().length < 1) return;
 	var t = e.getAudioTracks()[0];
-	H.closed && Q();
+	H.closed && X();
 	let n = await H.produce({ track: t });
-	console.log("producing audio....."), W.has("audio") ? W.get("audio").set(n.id, n) : W.set("audio", new Map([[n.id, n]]));
+	console.log("producing audio....."), W.has("audio") ? W.get("audio").set(n.id, n) : W.set("audio", /* @__PURE__ */ new Map([[n.id, n]]));
 }
-async function $(e) {
+async function Z(e) {
 	var t = e.getVideoTracks()[0];
 	if (!t) return;
 	let n = t.getSettings();
 	console.log(n), await K.invokeMethodAsync("SetUserResolution", n.width, n.height);
 }
-function tt(e) {
+function ot(e) {
 	window.location.assign(e);
 }
-async function nt(e) {
-	if (!H) throw Error("SendTransport not created");
+async function st(e) {
+	if (!H || H.closed) {
+		await K.invokeMethodAsync("RequestNewSendTransport");
+		return;
+	}
 	if (console.log(e, e.getVideoTracks().length), e.getVideoTracks().length < 1) {
 		console.log("return null in ProduceVideo");
 		return;
 	}
 	var t = e.getVideoTracks()[0];
-	console.log(11), console.log("closed ?", H.closed), H.closed && Q();
+	console.log(11), console.log("closed ?", H.closed), H.closed && X();
 	let n = await H.produce({
 		track: t,
 		encodings: [
@@ -7609,11 +8120,10 @@ async function nt(e) {
 	});
 	console.log(22), console.log("producer ,", n), n.on("close", () => {
 		W.delete("video");
-	}), W.has("video") ? W.get("video").set(n.id, n) : W.set("video", new Map([[n.id, n]])), await K.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
+	}), W.has("video") ? W.get("video").set(n.id, n) : W.set("video", /* @__PURE__ */ new Map([[n.id, n]])), await K.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
 }
-async function rt(e) {
-	if (!H) return await K.invokeMethodAsync("");
-	console.log(e), console.log(11), H.closed && Q();
+async function ct(e) {
+	console.log(e), console.log(11), H.closed && X();
 	let t = await H.produce({
 		track: e,
 		encodings: [{
@@ -7636,60 +8146,60 @@ async function rt(e) {
 	});
 	console.log(22), console.log("producer ,", t), t.on("close", () => {
 		console.log("a producer has been closed"), W.delete("video");
-	}), W.has("video") ? W.get("video").set(t.id, t) : W.set("video", new Map([[t.id, t]])), await K.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
+	}), W.has("video") ? W.get("video").set(t.id, t) : W.set("video", /* @__PURE__ */ new Map([[t.id, t]])), await K.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
 }
-async function it(e) {
+async function lt(e) {
 	if (!H) throw Error("SendTransport not created");
-	console.log(e), console.log(11);
+	if (console.log(e), console.log(11), e.readyState !== "live") return;
 	let t = await H.produce({ track: e });
 	if (console.log(22), console.log("producer ,", t), t.on("close", () => {
 		W.delete("audio");
-	}), !W.has("audio")) W.set("audio", new Map([[t.id, t]]));
+	}), !W.has("audio")) W.set("audio", /* @__PURE__ */ new Map([[t.id, t]]));
 	else {
 		W.get("audio").set(t.id, t);
 		for (var [n, r] of W.get("audio").entries()) console.log("audio producer :", r, "track to be swapped:", e), r.replaceTrack(e);
 	}
 	console.log("returning audio producer id");
 }
-function at() {
+function ut() {
 	if (W.has("video")) {
 		var e = W.get("video");
 		for (let [t, n] of e.entries()) console.log(" pausing video producers..."), n.pause();
 	}
 }
-function ot() {
+function dt() {
 	if (W.has("video")) {
 		var e = W.get("video");
 		for (let [t, n] of e.entries()) console.log(" resuming video producers..."), n.resume();
 	}
 }
-function st() {
+function ft() {
 	if (W.has("audio")) {
 		var e = W.get("audio");
 		for (let [t, n] of e.entries()) console.log(" resuming audio producers..."), n.resume();
 	}
 }
-function ct() {
+function pt() {
 	if (W.has("audio")) {
 		var e = W.get("audio");
 		for (let [t, n] of e.entries()) console.log(" pausing audio producers..."), n.pause();
 	}
 }
-async function lt() {
+async function Q() {
 	if (W) {
 		for (let [e, t] of W.entries()) for (let [e, n] of t.entries()) try {
-			await Z(n);
+			await qe(n);
 		} catch (t) {
 			console.warn("Error closing producer", e, t);
 		}
 		W.clear(), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
 	}
 }
-async function ut(e) {
+async function mt(e) {
 	var t = null;
 	W.has("video") && W.get("video").has(e) && (t = W.get("video").get(e)), W.has("audio") && W.get("audio").has(e) && (t = W.get("audio").get(e)), t && (t.close(), W.delete(e)), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
 }
-function dt(e) {
+function ht(e) {
 	if (W.has("audio")) {
 		var t = W.get("audio");
 		if (t.size > 0) {
@@ -7698,7 +8208,7 @@ function dt(e) {
 		}
 	}
 }
-function ft(e) {
+function gt(e) {
 	if (W.has("video")) {
 		var t = W.get("video");
 		if (t.size > 0) {
@@ -7707,7 +8217,7 @@ function ft(e) {
 		}
 	}
 }
-async function pt(e, t, n, r, i) {
+async function _t(e, t, n, r, i) {
 	if (console.log("creating client consumer"), !U) throw Error("RecvTransport not created");
 	console.log("creating consumer..");
 	let a = JSON.parse(i);
@@ -7732,17 +8242,17 @@ async function pt(e, t, n, r, i) {
 		};
 	}, await K.invokeMethodAsync("AddMemberTrack", e, t, n, r, DotNet.createJSObjectReference(o.track)), console.log(124);
 }
-function mt() {
+function vt() {
 	location.reload();
 }
-async function ht() {
+async function yt() {
 	try {
 		H &&= (await H.close(), null), U &&= (await U.close(), null);
 	} catch (e) {
 		console.warn("Error closing transports", e);
 	}
 }
-function gt() {
+function $() {
 	if (G) {
 		for (let [e, t] of G.entries()) try {
 			t.close();
@@ -7752,24 +8262,24 @@ function gt() {
 		G.clear();
 	}
 }
-async function _t() {
-	await lt(), gt(), await ht();
+async function bt() {
+	await Q(), $(), await yt();
 }
-async function vt(e) {
+async function xt(e) {
 	await K.invokeMethodAsync("ResumeConsumer", { consumerId: e });
 }
-function yt(e) {
+function St(e) {
 	let t = G.get(e);
 	t && (t.close(), G.delete(e));
 }
-function bt() {
+function Ct() {
 	return H?.id || null;
 }
-function xt() {
+function wt() {
 	return U?.id || null;
 }
-function St() {
+function Tt() {
 	return V !== null && V.loaded;
 }
 //#endregion
-export { Le as AttachAudioTrack, Ve as AttachMemberAudioTrack, Be as AttachMemberVideoTrack, ze as AttachUserStream, Ie as AttachVideoTrack, gt as CloseAllConsumers, lt as CloseAllProducers, Ke as CloseAllTransports, je as CloseAudioProducers, yt as CloseConsumer, ut as CloseProducer, Re as CloseTrack, ht as CloseTransports, Ae as CloseVideoProducers, Fe as CombineStreams, pt as CreateConsumer, Ge as CreateDevice, Xe as CreateRecvTransport, Ye as CreateSendTransport, St as GetDeviceLoaded, xt as GetRecvTransportId, Je as GetRtpCapabilities, bt as GetSendTransportId, $ as GetUserStreamResolution, Te as HasAudioProducer, we as HasVideoProducer, _e as InitializePageReference, _t as LeaveMeetingCleanup, Ze as LoadCamera, qe as LoadDeviceRtpCapabilities, Ue as LoadMeetingRoom, We as LoadMeetingRoomService, Qe as LoadMic, J as NotifyDisconnected, Ne as OpenMediaStream, $e as OpenScreen, Pe as OpenUserMediaStream, ct as PauseAudioProducer, at as PauseVideoProducer, et as ProduceAudio, it as ProduceAudioTrack, nt as ProduceVideo, rt as ProduceVideoTrack, ve as RecordingUploadFunction, tt as RedirectToUrl, ge as RegisterNetworkEvents, mt as ReloadPage, Y as RequestNotificationPermission, st as ResumeAudioProducer, vt as ResumeConsumer, ot as ResumeVideoProducer, be as ShowWaitingRoomStream, ye as StartRecording, Se as StartScreenShare, xe as StartUserMedia, He as StopConsumerObject, Z as StopProducerObject, Ce as SwapVideoProducerTrack, Me as SwapVideoTracks, dt as ToggleAudioProducer, Ee as ToggleAudioTracks, De as ToggleStreamAudio, Oe as ToggleStreamVideo, ft as ToggleVideoProducer, ke as ToggleVideoTracks };
+export { Be as AttachAudioTrack, Ge as AttachMemberAudioTrack, We as AttachMemberVideoTrack, Ue as AttachUserStream, ze as AttachVideoTrack, $ as CloseAllConsumers, Q as CloseAllProducers, Ze as CloseAllTransports, Pe as CloseAudioProducers, St as CloseConsumer, mt as CloseProducer, He as CloseStream, Ve as CloseTrack, yt as CloseTransports, Ne as CloseVideoProducers, Re as CombineStreams, _t as CreateConsumer, Xe as CreateDevice, tt as CreateRecvTransport, et as CreateSendTransport, Tt as GetDeviceLoaded, wt as GetRecvTransportId, $e as GetRtpCapabilities, Ct as GetSendTransportId, Z as GetUserStreamResolution, De as HasAudioProducer, Oe as HasMemberVideoElement, Ee as HasVideoProducer, ye as InitializePageReference, bt as LeaveMeetingCleanup, nt as LoadCamera, Qe as LoadDeviceRtpCapabilities, Je as LoadMeetingRoom, Ye as LoadMeetingRoomService, rt as LoadMic, ge as NotifyDisconnected, J as NotifyReconnected, Ie as OpenMediaStream, Le as OpenMediaStreamWithoutOffset, it as OpenScreen, pt as PauseAudioProducer, ut as PauseVideoProducer, at as ProduceAudio, lt as ProduceAudioTrack, st as ProduceVideo, ct as ProduceVideoTrack, be as RecordingUploadFunction, ot as RedirectToUrl, _e as RegisterNetworkEvents, vt as ReloadPage, ve as RequestNotificationPermission, ft as ResumeAudioProducer, xt as ResumeConsumer, dt as ResumeVideoProducer, Se as ShowWaitingRoomStream, xe as StartRecording, we as StartScreenShare, Ce as StartUserMedia, Ke as StopConsumerObject, qe as StopProducerObject, Te as SwapVideoProducerTrack, Fe as SwapVideoTracks, ht as ToggleAudioProducer, ke as ToggleAudioTracks, Ae as ToggleStreamAudio, je as ToggleStreamVideo, gt as ToggleVideoProducer, Me as ToggleVideoTracks };

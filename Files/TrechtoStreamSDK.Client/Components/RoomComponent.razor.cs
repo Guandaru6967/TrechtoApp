@@ -205,6 +205,7 @@ namespace TrechtoStreamSDK.Client.Components
                     }
                     
                     public ParticipantModel? SelectedParticipant { get; set; } = new ParticipantModel();
+
                     public MeetingParticipantEntity? SelectedMember => ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == SelectedParticipant.ParticipantId);
                     
                     ChatComponent? MeetingChatComponent { get; set; }
@@ -315,11 +316,8 @@ namespace TrechtoStreamSDK.Client.Components
                                         participant!.Screen = true;
                                         await ToggleView(participantid);
                                         MemberPresenting = participantid;
-                                     /*   try
-                                        {
-                                                  await RecordService!.PresentPeerStream(participantid);
-                                        }
-                                        catch { }*/
+                                        await RecordService!.PresentPeerStream(participantid);
+                                        
                                         return;
                               }
                               if (participantid != SelectedParticipant!.ParticipantId)
@@ -398,11 +396,23 @@ namespace TrechtoStreamSDK.Client.Components
 
                     public async Task LeaveMeeting()
                     {
-                              await MeetingService.LeaveMeeting();
                               if (RecordService!.IsCurrentlyRecording)
                               {
-                                        await RecordService.StopRecordingSession();
+                                        MeetingService.IsLeavingMeeting = true;
+
+                                        try
+                                        {
+                                                  await RecordService.StopRecordingSession();
+                                        }
+                                        catch
+                                        {
+                                                  AppLog.Log("Error stopping recording session");
+                                        }
                               }
+
+                                        await MeetingService.LeaveMeeting();
+
+                              
                     }
                     
                     private void MeetingService_OnMemberTrackReady(object? sender, ParticipantTrackReadyArgs e)

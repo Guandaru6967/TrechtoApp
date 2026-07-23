@@ -3,7 +3,7 @@ using Microsoft.JSInterop;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
 using StreamingSDK.Domain.Entities;
 using System.Buffers.Text;
-
+using System.Text.Json;
 using System.Threading.Tasks;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Client.Services.EventArguments;
@@ -49,21 +49,36 @@ namespace TrechtoStreamSDK.Client.Components
 
                     public async Task ToggleAudio()
                     {
-                              
+                          /*    if(MeetingService.MicAudioTrack is null)
+                              {
+                                        await MeetingService.OpenMic();
+                              }*/
+
+                              AppLog.Log($"Audio objects A : MicAudioTrack {JsonSerializer.Serialize(MeetingService.MicAudioTrack)}  {JsonSerializer.Serialize(MeetingService.CameraStream)}");
                               //await 
                               if (ViewModel.MeetingParticipant.Mic) 
                               {
-                                        await MeetingService.PauseAudioProducers();
+                                    /*    if (await MeetingService.HasAudioProducer())
+                                        {*/
+                                                  await MeetingService.PauseAudioProducers();
+                                   //     }
                               }
-                              else 
+                              else
                               {
-                                        await MeetingService.ResumeAudioProducers();
+                                       /* if (await MeetingService.HasAudioProducer())
+                                        {*/
+                                                  await MeetingService.ResumeAudioProducers();
+                                      //  }
                               }
                               ViewModel.MeetingParticipant.Mic =!ViewModel.MeetingParticipant.Mic;
                               var participant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == ViewModel.MeetingParticipant.Id);
-                              if(MeetingService.MicAudioTrack is null && MeetingService.CameraStream is null) 
+                              if(MeetingService.MicAudioTrack is null) 
                               {
                                         await MeetingService.OpenMic();
+                              }
+                              if(MeetingService.MicAudioTrack is null && MeetingService.CameraStream is null) 
+                              {
+                                       
                                         if(await MeetingService.HasAudioProducer())
                                         {
                                                   if (MeetingService.MicAudioTrack is not null)
@@ -85,9 +100,28 @@ namespace TrechtoStreamSDK.Client.Components
                               {
                                         member.Mic = ViewModel.MeetingParticipant.Mic;
                               }
+                             
+                              AppLog.Log($"Audio objects   B : MicAudioTrack {JsonSerializer.Serialize(MeetingService.MicAudioTrack)}  {JsonSerializer.Serialize(MeetingService.CameraStream)} {await MeetingService.HasAudioProducer()}");
+                             /*
+                              * If the Audio producer does not exists create one and produce the audio
+                              */
+                              if(ViewModel.MeetingParticipant.Mic) 
+                              {
+                                        if (await MeetingService.HasAudioProducer() == false)
+                                        {
+                                                  if (MeetingService.MicAudioTrack is not null)
+                                                  {
+                                                            await MeetingService.ProduceAudioTrack(MeetingService.MicAudioTrack);
+                                                  }
+                                        }
+
+                              }
+                              //if the mic track is null device not supporting 
                               await MeetingService.ToggleAudioTracks(ViewModel.MeetingParticipant.Mic);
+
                               //OnStreamToggle?.Invoke(this, new EventArgs());
                               await MeetingService.InvokeToggleMemberStream();
+                          
                               await InvokeAsync(StateHasChanged);
                     }
 
@@ -205,6 +239,7 @@ namespace TrechtoStreamSDK.Client.Components
                     }
                     
                     public ParticipantModel? SelectedParticipant { get; set; } = new ParticipantModel();
+
                     public MeetingParticipantEntity? SelectedMember => ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == SelectedParticipant.ParticipantId);
                     
                     ChatComponent? MeetingChatComponent { get; set; }
@@ -316,7 +351,6 @@ namespace TrechtoStreamSDK.Client.Components
                                         await ToggleView(participantid);
                                         MemberPresenting = participantid;
                                         await RecordService!.PresentPeerStream(participantid);
-                                        
                                         return;
                               }
                               if (participantid != SelectedParticipant!.ParticipantId)
@@ -330,16 +364,37 @@ namespace TrechtoStreamSDK.Client.Components
                                         
                               }
                     }
-
+                   
                     private async void MeetingServiceOnMemberPresenting(object? sender, ParticipantPresentingArgs e)
                     {
+                              bool PresentationSucc = false;
                               if (e.ToggleAction)
                               {
                                         try
                                         {
+                                                  AppLog.Log(131);
                                                   await OnPresent(e.ParticipantId);
+                                                  PresentationSucc = true;
+                                              /*    */
+                                                  AppLog.Log(132);
                                         }
-                                        catch { }
+                                        catch 
+                                        {
+
+                                        }
+                                        if (await MeetingService.HasMemberVideoElement(e.ParticipantId) ==false) 
+                                        {
+                                                  AppLog.Log("Member presenting has not been loaded! ");
+                                                  new System.Threading.Timer(async _ =>
+                                                  {
+                                                            AppLog.Log("Executing spotlightmode since failed presenting first time. ");
+                                                            await SetSpotlightMode();
+                                                  }, null, TimeSpan.FromSeconds(3), Timeout.InfiniteTimeSpan);
+                                        }
+                                        else 
+                                        {
+                                                  AppLog.Log("Member presenting has  been loaded !");
+                                        }
                               }
                               else 
                               {
@@ -347,6 +402,7 @@ namespace TrechtoStreamSDK.Client.Components
                                         MemberPresenting= string.Empty;
                                         var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == e.ParticipantId);
                                         participant!.Screen = false;
+                                        await InvokeAsync(StateHasChanged);
                               }
                     }
                     
@@ -357,8 +413,8 @@ namespace TrechtoStreamSDK.Client.Components
 
                     public async Task ToggleScreenShare() 
                     {
-
-                              if (MeetingService.ScreenVideoTrack is null)
+                              AppLog.Log($"Sharing video HasVideoProducer : {await MeetingService.HasVideoProducer()}");
+                              if (ViewModel.MeetingParticipant.Screen ==false)
                               {
                                         //await MeetingService.DisableCamera();
                                         /*if (ViewModel.MeetingParticipant.Camera == false) 
@@ -366,19 +422,22 @@ namespace TrechtoStreamSDK.Client.Components
                                                   ViewModel.MeetingParticipant.Camera = true;
                                                   await MeetingService.InvokeToggleMemberStream();
                                         }*/
-                                        ViewModel.MeetingParticipant.Screen = true;
-                                        ViewModel.MeetingParticipant.Camera = false;
-                                        await MeetingService.SwapTracks("screen");
-                                        await MeetingService.ResumeVideoProducers();
+                                  
+                                                  ViewModel.MeetingParticipant.Screen = true;
+                                                  ViewModel.MeetingParticipant.Camera = false;
+                                                  await MeetingService.SwapTracks("screen");
+                                                  await MeetingService.ResumeVideoProducers();
+                                   
 
                               }
                               else 
                               {
+                                        await MeetingService.InvokeMemberPresenting(false);
                                         await MeetingService.PauseVideoProducers();
 
                                         await MeetingService.CloseScreenVideoTrack();
                                         //ViewModel.MeetingParticipant.Camera = false;
-                                        await MeetingService.InvokeMemberPresenting(false);
+                                    
                                         //await MeetingService.InvokeToggleMemberStream();
 
                                       if(MeetingService.CameraVideoTrack is not null) 
@@ -395,11 +454,23 @@ namespace TrechtoStreamSDK.Client.Components
 
                     public async Task LeaveMeeting()
                     {
-                              await MeetingService.LeaveMeeting();
                               if (RecordService!.IsCurrentlyRecording)
                               {
-                                        await RecordService.StopRecordingSession();
+                                        MeetingService.IsLeavingMeeting = true;
+
+                                        try
+                                        {
+                                                  await RecordService.StopRecordingSession();
+                                        }
+                                        catch
+                                        {
+                                                  AppLog.Log("Error stopping recording session");
+                                        }
                               }
+
+                                        await MeetingService.LeaveMeeting();
+
+                              
                     }
                     
                     private void MeetingService_OnMemberTrackReady(object? sender, ParticipantTrackReadyArgs e)

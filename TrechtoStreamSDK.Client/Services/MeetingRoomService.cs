@@ -5,6 +5,7 @@ using StreamingSDK.Application.MediaSfuDefinitions.Requests;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
 using StreamingSDK.Application.RequestSchema;
 using StreamingSDK.Application.ResponseSchema;
+using StreamingSDK.Application.Service;
 using StreamingSDK.Domain.Entities;
 using StreamingSDK.Domain.IService;
 using System.Diagnostics.CodeAnalysis;
@@ -29,7 +30,7 @@ namespace TrechtoStreamSDK.Client.Services
                     public List<ChatMessageEntity> Messages { get; set; } = new List<ChatMessageEntity>();
                     public MeetingSession MeetingSession { get; set; } = new MeetingSession() { };
                     public MeetingParticipantEntity Participant { get; set; } = new MeetingParticipantEntity();
-               
+                    public bool IsLeavingMeeting { get; set; } = false;
                     public string BaseUrl { get; set; } = string.Empty;
                     HubConnection? connection;
                     MeetingViewModel? MeetingVM { get; set; }
@@ -105,6 +106,7 @@ namespace TrechtoStreamSDK.Client.Services
                     }
 
                     string RouterRtpCapabilites = string.Empty;
+
                     bool IsDeviceLoaded { get; set; } = false;
 
                     bool SendTransportAvailable { get; set; } = false;
@@ -134,6 +136,7 @@ namespace TrechtoStreamSDK.Client.Services
 
                               OnMeetingLoaded?.Invoke(this,  EventArgs.Empty);
                     }
+
                     public void SetupHandlers() 
                     {
                               connection.On<ClientConsumerRtpResponse>(ClientMethods.ReceiveConsumerParameters, async response => 
@@ -219,11 +222,9 @@ namespace TrechtoStreamSDK.Client.Services
                                                   await GetMeeting(string.Empty, MeetingVM.MeetingParticipant.Id);
                                                   
                                                   await JoinMeeting(string.Empty , MeetingVM.MeetingParticipant.Id);
-
+                                                  await OpenMedia(offset: false);
                                                   if (MeetingVM.MeetingParticipant.Mic|| MeetingVM.MeetingParticipant.Camera) 
                                                   {
-                                                            await OpenMedia();
-
                                                             if (MeetingVM.MeetingParticipant.Camera == false) 
                                                             {
                                                                        await JSModule!.InvokeVoidAsync("ToggleStreamVideo", CameraStream);
@@ -232,9 +233,14 @@ namespace TrechtoStreamSDK.Client.Services
                                                             {
                                                                       await JSModule!.InvokeVoidAsync("ToggleStreamAudio", CameraStream);
                                                             }
-
+                                     
+                                                  
                                                   }
-
+                                                  await ToggleAudioTracks(MeetingVM.MeetingParticipant.Mic);
+                                                  if (CameraVideoTrack is not null)
+                                                  {
+                                                            await ToggleVideoTracks(MeetingVM.MeetingParticipant.Camera);
+                                                  }
                                                   RouterRtpCapabilites = string.Empty;
                                                   SendTransportAvailable = false;
                                                   RecvTransportAvailable = false;
@@ -271,6 +277,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         if (MeetingVM.Meeting.IsHostFirstProtocol) 
                                         {
                                                   AppLog.Log($"Is host left : {MeetingVM.Meeting.HostId == response.ParticipantId} {response.ParticipantId} {MeetingVM.Meeting.HostId}");
+                                                  await CloseStreamsAndTracks();
                                                   if (MeetingVM.Meeting.HostId == response.ParticipantId)
                                                   {
 
@@ -329,6 +336,8 @@ namespace TrechtoStreamSDK.Client.Services
                                                                                 await     track.TrackJSObject.DisposeAsync();
                                                                       }
                                                                       MeetingVM.MemberTracks.Remove(track);
+                                                                     
+
                                                             }
                                                  
                                                   }
@@ -415,8 +424,13 @@ namespace TrechtoStreamSDK.Client.Services
                               connection.On<MemberScreenPresentResponse>(ClientMethods.ReceiveMemberPresent, response => 
                               {
                                         var participant = MeetingVM!.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
-                                        participant.Screen = response.Action;
-                                   
+                                        participant!.Screen = response.Action;
+
+                                       var member= MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
+                                        if(member is not null) 
+                                        {
+                                                  member.IsVideoEnabled = participant.Screen || participant.Camera;
+                                        }
                                         //participant.Camera = false;
                                         OnMemberPresenting?.Invoke(this, new ParticipantPresentingArgs() { ToggleAction=response.Action,ParticipantId=response.ParticipantId});
                               });
@@ -538,9 +552,14 @@ namespace TrechtoStreamSDK.Client.Services
                                                   //  (ViewModel.Meeting.IsHostFirstProtocol && ViewModel.JoinedParticipants.Any(x => x.Id == ViewModel.Meeting.HostId) == false && ViewModel.Meeting.HostId != ViewModel.MeetingParticipant.Id)
                                          OnMeetingLoaded.Invoke(this, EventArgs.Empty);
                               });
-                              
+                              bool SessionLoading = false;
                               connection.On<JoinMeetingResponse>(ClientMethods.JoinSuccess, async response =>
                               {
+                                        if (SessionLoading == true) 
+                                        {
+                                                  return;
+                                        }
+                                        SessionLoading = true;
                                         AppLog.Log($"Meeting Joined: {JsonSerializer.Serialize(response)}");
                                         if (MeetingVM!.Meeting.IsHostFirstProtocol)
                                         {
@@ -596,9 +615,10 @@ namespace TrechtoStreamSDK.Client.Services
                                                   var presenter = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Screen);
                                                   OnMemberPresenting?.Invoke(this, new ParticipantPresentingArgs { ToggleAction = true, ParticipantId = presenter.Id });
                                         }
+                                        SessionLoading = false;
                               });
                     }
-               
+
                     public async Task RefreshMeetingPage() 
                     {
                               await JSModule!.InvokeVoidAsync("ReloadPage");
@@ -630,16 +650,17 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               // await GetMeeting(string.Empty,MeetingVM.MeetingParticipant.Id);
                               //await JoinMeeting(string.Empty,MeetingVM.MeetingParticipant.Id);
+
                               await CloseStreamsAndTracks();
                               MeetingVM!.MemberTracks.Clear();
                               AppLog.Log($"Reconnect camera 1 : {CameraVideoTrack}");
                               AppLog.Log($"Reconnect screen 1 : {ScreenVideoTrack}");
                               AppLog.Log($"Opened screen {JsonSerializer.Serialize(MeetingVM.MemberTracks.Where(x => x.ParticipantId == MeetingVM.MeetingParticipant.Id).ToList())}");
-                              if (MeetingVM.MeetingParticipant.Camera || MeetingVM.MeetingParticipant.Mic) 
+                              if (MeetingVM.MeetingParticipant.Camera || MeetingVM.MeetingParticipant.Mic)
                               {
                                         AppLog.Log("Opening Media");
                                         await OpenMedia();
-                                        if (MeetingVM.MeetingParticipant.Camera == false) 
+                                        if (MeetingVM.MeetingParticipant.Camera == false)
                                         {
                                                   await JSModule!.InvokeVoidAsync("ToggleStreamVideo", CameraStream);
                                         }
@@ -652,7 +673,7 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         AppLog.Log("Opening screen");
                                         await OpenScreen();
-                                      //  AppLog.Log($"Opened screen {JsonSerializer.Serialize(MeetingVM.MemberTracks.Where(x=>x.ParticipantId==MeetingVM.MeetingParticipant.Id).ToList())}");
+                                        //  AppLog.Log($"Opened screen {JsonSerializer.Serialize(MeetingVM.MemberTracks.Where(x=>x.ParticipantId==MeetingVM.MeetingParticipant.Id).ToList())}");
                               }
                               AppLog.Log($"Reconnect camera : {CameraVideoTrack}");
                               AppLog.Log($"Reconnect screen : {ScreenVideoTrack}");
@@ -686,12 +707,15 @@ namespace TrechtoStreamSDK.Client.Services
 
                               OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
 
+                          
 
                     }
+
                     public async Task SwapTracks(string mode = "")
                     {
 
                               IJSObjectReference track = null;
+                             
                               if (mode=="screen")
                               {
                                         //await CloseCameraVideoTrack();
@@ -733,7 +757,6 @@ namespace TrechtoStreamSDK.Client.Services
                                         } 
                     
                     }
-                  
                     public async Task ConnectChat() 
                     {
                               if (MeetingVM!.MeetingParticipant.Id == MeetingVM.Meeting.HostId) 
@@ -749,6 +772,7 @@ namespace TrechtoStreamSDK.Client.Services
                                        }
                                        );
                     }
+
                     public async Task ConnectionClosed(Exception e) 
                     {
 
@@ -764,9 +788,10 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task ConnectionReconnecting(Exception e) 
                     {
+                              await NotifyMeetingDisconnect();
                               OnReconnecting?.Invoke(this, EventArgs.Empty);
                     }
-                    
+
                     public async Task RequestMediaRecvTransport() 
                     {
                               await connection!.InvokeAsync("CreateParticipantTransport", new  ParticipantTransportRequest
@@ -899,7 +924,9 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         await Redirect();
                               }
-                              
+                              IsLeavingMeeting = false;
+
+
                     }
 
                     public async Task Redirect() 
@@ -962,7 +989,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         await ScreenVideoTrack.DisposeAsync();
                                         ScreenVideoTrack = null;
                               }
-
+                              
                               if (ScreenAudioTrack is not null)
                               {
                                         await CloseTrack(ScreenAudioTrack);
@@ -971,11 +998,13 @@ namespace TrechtoStreamSDK.Client.Services
                               }
                               if (CameraStream is not null)
                               {
+                                        await CloseCameraStream();
                                         await CameraStream.DisposeAsync();
                                         CameraStream = null;
                               }
                               if(ScreenStream is not null) 
                               {
+                                        await CloseScreenStream();
                                         await ScreenStream.DisposeAsync();
                                         ScreenStream = null;
                               }
@@ -991,14 +1020,14 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task OpenScreen()
                     {
-                              ScreenStream = await GetScreenShareMediaAsync();
+                              await GetScreenShareMediaAsync();
                               OnScreenStreamReady.Invoke(this, new ParticipantStreamArgs {Stream=ScreenStream });
                               
                     }
-
-                    public async Task OpenMedia() 
+                    
+                    public async Task OpenMedia(bool offset = true) 
                     {
-                              await GetUserMediaAsync(MeetingVM.AudioDeviceId, MeetingVM.VideoDeviceId);
+                              await GetUserMediaAsync(MeetingVM.AudioDeviceId, MeetingVM.VideoDeviceId, offset: offset);
                               if (CameraStream is not null)
                               {
                                         OnUserStreamReady?.Invoke(this, new ParticipantStreamArgs { Stream = CameraStream });

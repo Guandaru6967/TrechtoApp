@@ -36,13 +36,13 @@ namespace TrechtoStreamSDK.Client.Pages
                     {
                               await base.OnParametersSetAsync();
 #if DEBUG
-                              BaseUrl = "https://gonad-overboard-unexposed.ngrok-free.dev/";// "http://localhost:5181/";
-                              RecordService!.SetBaseUrl(BaseUrl);
+                              BaseUrl = "https://cz3f8n7k-5181.euw.devtunnels.ms/";// "http://localhost:5181/";
 #elif RELEASE
                               BaseUrl = "https://trechtostreamapp-csc5cvfnfqeseqhw.southindia-01.azurewebsites.net/";
-                              RecordService.SetBaseUrl(BaseUrl);
+
                               //BaseUrl = "https://82a6-105-163-2-133.ngrok-free.app/";
 #endif
+                              RecordService.SetBaseUrl(BaseUrl);
                               if (BaseUrl != string.Empty)
                               {
                                         MeetingService.BaseUrl = BaseUrl;
@@ -110,10 +110,10 @@ namespace TrechtoStreamSDK.Client.Pages
                                         AppLog.Log();
                                         //Remove for exported component and Ensure its there for Azure hosted
 
-/*#if RELEASE
+#if RELEASE
                                         ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
 
-#endif*/
+#endif
 
 #if DEBUG
                                         ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;

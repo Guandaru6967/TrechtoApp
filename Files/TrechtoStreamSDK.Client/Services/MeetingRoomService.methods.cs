@@ -44,6 +44,7 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task InvokeCreateSendTransport()
                     {
+                              AppLog.Log("Creating participant transport...");
                               await connection!.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest { IsReceiver = false, MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
                     }
                     public async Task InvokeGetRouterRtpCapabilites() 

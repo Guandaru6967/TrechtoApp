@@ -60,7 +60,7 @@ namespace TrechtoStreamSDK.Hubs
        
                     protected void RecordSessionComplete(string userid)
                     {
-                              logger.LogInformation($"{userid} : Recordings : {JsonSerializer.Serialize(RecordSingleton.RecordingSession)}");
+                              AppLog.Log($"{userid} : Recordings meeting ids: {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x=>x.MeetingId).ToList()) } userids \n {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())}");
                               if (RecordSingleton.RecordingSession.Where(x => x.UserId == userid).Any())
                               {
                                         var recordSession = RecordSingleton.RecordingSession.Where(x => x.UserId == userid).FirstOrDefault();

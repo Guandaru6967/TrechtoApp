@@ -31,12 +31,20 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task ProduceVideoTrack(IJSObjectReference track) 
                     {
-                              await JSModule.InvokeVoidAsync("ProduceVideoTrack",track); 
+                              try
+                              {
+                                        await JSModule.InvokeVoidAsync("ProduceVideoTrack", track);
+                              }
+                              catch { }
                     }
 
                     public async Task ProduceAudioTrack(IJSObjectReference track)
                     {
-                              await JSModule.InvokeVoidAsync("ProduceAudioTrack", track);
+                              if (track is not null)
+                              {
+
+                                        await JSModule.InvokeVoidAsync("ProduceAudioTrack", track);
+                              }
                     }
                     public async Task CloseDevice() 
                     {
@@ -52,6 +60,7 @@ namespace TrechtoStreamSDK.Client.Services
                          
                     }
                   
+               
 
                     public async Task CreateDeviceAsync()
                     {
@@ -76,12 +85,12 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task LoadDeviceAsync(string rtpCapabilities)
                     {
-                              await JSModule.InvokeVoidAsync("LoadDeviceRtpCapabilities", rtpCapabilities);
+                              await JSModule!.InvokeVoidAsync("LoadDeviceRtpCapabilities", rtpCapabilities);
                     }
 
                     public async Task<string> CreateSendTransportAsync(string options)
                     {
-                              return await JSModule.InvokeAsync<string>("CreateSendTransport", options);
+                              return await JSModule!.InvokeAsync<string>("CreateSendTransport", options);
                     }
 
                     public async Task ShowUserStream(string participantid)
@@ -105,17 +114,21 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task ShowAllMembersStream() 
                     {
-                              foreach (var participant in MeetingVM!.MemberTracks)
+                              try
                               {
-                                        if (participant.Kind == "audio") 
+                                        foreach (var participant in MeetingVM!.MemberTracks)
                                         {
-                                                  await ShowMemberAudioTrack(participant.TrackJSObject, participant.ParticipantId);
-                                        }
-                                        else if (participant.Kind == "video") 
-                                        {
-                                                  await ShowMemberVideoTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                  if (participant.Kind == "audio")
+                                                  {
+                                                            await ShowMemberAudioTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                  }
+                                                  else if (participant.Kind == "video")
+                                                  {
+                                                            await ShowMemberVideoTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                  }
                                         }
                               }
+                              catch { }
                     }
                     public async Task<string?> GetRtpCapabilites() 
                     {
@@ -160,6 +173,10 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule!.InvokeVoidAsync("PauseAudioProducer");
                     }
+                    public async Task NotifyMeetingDisconnect() 
+                    {
+                              await JSModule!.InvokeVoidAsync("NotifyDisconnected");
+                    }
                     public async Task RegisterNetworkEvents() 
                     {
                               await JSModule!.InvokeVoidAsync("RegisterNetworkEvents");
@@ -167,6 +184,10 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task ResumeAudioProducers()
                     {
                               await JSModule!.InvokeVoidAsync("ResumeAudioProducer");
+                    }
+                    public async Task<bool> HasMemberVideoElement(string participantid) 
+                    {
+                              return await JSModule!.InvokeAsync<bool>("HasMemberVideoElement", participantid);
                     }
                     public async Task PauseVideoProducers()
                     {
@@ -180,7 +201,7 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule!.InvokeVoidAsync("ToggleAudioTracks", CameraStream,action);
                     }
-                    public async Task  GetUserMediaAsync(string audiodevice,string videodevice) 
+                    public async Task  GetUserMediaAsync(string audiodevice,string videodevice,bool offset=true) 
                     {
                               if(JSModule is null) 
                               {
@@ -191,9 +212,16 @@ namespace TrechtoStreamSDK.Client.Services
                                         await CameraStream.DisposeAsync();
                                         CameraStream = null;
                               }
-                              CameraStream = await JSModule.InvokeAsync<IJSInProcessObjectReference?>("OpenMediaStream", MeetingVM.MeetingParticipant.Mic, MeetingVM.MeetingParticipant.Camera,audiodevice,  videodevice);
-                              //Console.WriteLine($"stream : {stream}");
-                               
+                              if (offset)
+                              {
+                                        CameraStream = await JSModule.InvokeAsync<IJSInProcessObjectReference?>("OpenMediaStream", MeetingVM.MeetingParticipant.Mic, MeetingVM.MeetingParticipant.Camera, audiodevice, videodevice);
+                                        //Console.WriteLine($"stream : {stream}");
+                              }
+                              else 
+                              {
+                                        CameraStream = await JSModule.InvokeAsync<IJSInProcessObjectReference?>("OpenMediaStreamWithoutOffset", true,true,audiodevice, videodevice);
+
+                              }
                     }
                
                     public async Task  GetUserMediaAsync(bool audio, bool video)
@@ -231,9 +259,22 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule!.InvokeVoidAsync("ToggleAudioProducer", action);
                     }
+                    public async Task CloseCameraStream() 
+                    {
+                              await JSModule!.InvokeVoidAsync("CloseStream", CameraStream);
+                    }
+                    public async Task CloseScreenStream()
+                    {
+                              await JSModule!.InvokeVoidAsync("CloseStream", ScreenStream);
+                    }
                     public async Task<IJSObjectReference> OpenMic() 
                     {
-                              return await JSModule!.InvokeAsync<IJSObjectReference>("LoadMic");
+                       /*       try
+                              {*/
+                                        return await JSModule!.InvokeAsync<IJSObjectReference>("LoadMic");
+                             /* }
+                              catch { return null; }*/
+                            
                     }
                     public async Task  OpenCamera() 
                     {

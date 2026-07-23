@@ -98,6 +98,10 @@ app.UseWebAssemblyDebugging();
 app.MapSwagger("/openapi/{documentName}.json");
 app.MapScalarApiReference("documentation", options => options.WithTitle("Trechto StreamSDK API Documentation"));
 
+/*#if RELEASE
+app.UseForwardedHeaders();
+#endif*/
+
 app.UseWebSockets();
 app.Use(async (context, next) =>
 {

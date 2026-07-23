@@ -29,9 +29,19 @@ export function NotifyDisconnected() {
    body: "You have been disconnected from the internet."
   });
 
- }
+	}
 }
 
+export function NotifyReconnected() {
+ let notif_permission = Notification.permission;
+ if (notif_permission === "default" || notif_permission === "granted") {
+
+  var notif = new Notification("Connected to the Internet !", {
+   body: "You have been reconnected from the internet."
+  });
+
+ }
+}
 export const RegisterNetworkEvents = () => {
  window.addEventListener("offline", async () => {
   if (MeetingRoomService) {
@@ -41,7 +51,7 @@ export const RegisterNetworkEvents = () => {
  window.addEventListener("online", async () => {
   if (MeetingRoomService) {
    await MeetingRoomService.invokeMethodAsync("OnOnline");
-   NotifyDisconnected();
+   NotifyReconnected();
   }
  });
 
@@ -184,6 +194,14 @@ export function HasVideoProducer() {
 export function HasAudioProducer() {
  return Producers.has("audio");
 }
+export function HasMemberVideoElement(participantid)
+{
+ var element = document.getElementById(`video-${participantid}`);
+ if (element) {
+  return true;
+ }
+ else { return false; }
+}
 
 export function ToggleAudioTracks(stream, action) {
  if (stream) {
@@ -246,11 +264,17 @@ export async function SwapVideoTracks(newTrack) {
   console.warn("Track is ended or invalid");
   return;
  }
+
  var videoproducers = Producers.get("video");
  const firstEntry = videoproducers.entries().next().value;
  if (firstEntry) {
   const [producerid, producer] = firstEntry;
   console.log(producerid, producer);
+  if (producer.closed) {
+   console.warn("Producer is already closed.");
+   await ProduceVideoTrack(track);
+   return;
+  }
   await producer.replaceTrack({ track: newTrack });
   return true;
  }
@@ -330,27 +354,78 @@ export async function OpenMediaStream(audioenabled, videoenabled, audioDeviceId 
  return stream;
 }
 
-export async function OpenUserMediaStream(audioEnabled, videoEnabled, audioDeviceId = null, videoDeviceId = null) {
- const constraints = {
-  audio: audioEnabled
-   ? (audioDeviceId
-    ? { deviceId: { exact: audioDeviceId }, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-    : true)
-   : false,
-  video: videoEnabled
-   ? (videoDeviceId
-    ? { deviceId: { exact: videoDeviceId }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { max: 60 } }
-    : { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60 } })
-   : false
- };
+export async function OpenMediaStreamWithoutOffset(audioenabled, videoenabled, audioDeviceId = null, videoDeviceId = null) {
+	console.log(videoDeviceId, audioDeviceId, audioenabled, videoenabled);
+	var stream = new MediaStream();
+	try {
+		var audio_constraints = { audio: true, video: false };
+		if (audioDeviceId && audioDeviceId != "") {
+			audio_constraints = {
+				audio: audioenabled ? {
+					deviceId: { exact: audioDeviceId },
+					echoCancellation: true,
+					noiseSuppression: true,
+					autoGainControl: true
 
- try {
-  const stream = await navigator.mediaDevices.getUserMedia(constraints);
-  return stream; // This becomes an IJSObjectReference in Blazor
- } catch (err) {
-  console.error("Media error", err);
-  await MeetingRoomService.invokeMethodAsync("OnDeviceError", parseMediaError(err), "camera"); // Blazor can catch this in C#
- }
+				} : false, video: false
+			};
+		}
+		else {
+			audio_constraints = {
+				audio: audioenabled, video: false
+			};
+		}
+		console.log(audio_constraints);
+		const audiostream = await navigator.mediaDevices.getUserMedia(audio_constraints);
+		for (var track of audiostream.getAudioTracks()) {
+			stream.addTrack(track);
+			await MeetingRoomService.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(track));
+			track.onended = async () => {
+				await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "audio", track.id);
+			}
+			audiostream.removeTrack(track);
+		}
+		//await MeetingRoomService.invokeMethodAsync("SetAudioState", true);
+	}
+	catch (err) {
+		console.log(err, parseMediaError(err));
+		await MeetingRoomService.invokeMethodAsync("OnDeviceError", parseMediaError(err), "microphone");
+	//	await MeetingRoomService.invokeMethodAsync("SetAudioState", false);
+	}
+	try {
+		var video_constraints =
+		{
+			video: videoenabled ? {
+				deviceId: videoDeviceId && videoDeviceId != "" ? { exact: videoDeviceId } : undefined,
+				width: { ideal: 1920 },   // try Full HD
+				height: { ideal: 1080 },
+				frameRate: { ideal: 30, max: 60 }
+			} : false,
+			audio: false
+		}
+		const videostream = await navigator.mediaDevices.getUserMedia(video_constraints);
+		for (var track of videostream.getVideoTracks()) {
+			await MeetingRoomService.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
+			stream.addTrack(track);
+			track.onended = async () => {
+				await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS");
+				await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
+			}
+			videostream.removeTrack(track);
+		}
+		await GetUserStreamResolution(stream);
+		//await MeetingRoomService.invokeMethodAsync("SetVideoState", true);
+	}
+	catch (err) {
+		await MeetingRoomService.invokeMethodAsync("OnDeviceError", parseMediaError(err), "camera");
+		//await MeetingRoomService.invokeMethodAsync("SetVideoState", false);
+	}
+	if (stream.getVideoTracks().length > 0 || stream.getAudioTracks().length > 0) {
+		console.log(stream);
+		console.log(MeetingRoomService);
+		//eturn stream;// MeetingRoomService.invokeMethodAsync("LoadUserStream", stream);
+	}
+	return stream;
 }
 
 export async function CombineStreams(firststream, secondstream) { return null; }
@@ -372,6 +447,15 @@ export function CloseTrack(track) {
  if (track) {
   track.stop();
  }
+}
+
+export function CloseStream(stream)
+{
+ if (!stream) return;
+
+ stream.getTracks().forEach(track => {
+  track.stop();
+ });
 }
 
 export function AttachUserStream(stream, participantid) {
@@ -465,7 +549,10 @@ export function CloseAllTransports()
 export async function LoadDeviceRtpCapabilities(routerRtpCapabilities) {
  console.log("Executing Device load ", Device);
  if (!Device) throw new Error("Device not created");
+	//console.log(1111222);
+	//console.log(routerRtpCapabilities);
  const rtpCapabilities = JSON.parse(routerRtpCapabilities);
+
  console.log("loading rtp capabilities ", rtpCapabilities);
  await Device.load({ routerRtpCapabilities: rtpCapabilities });
  console.log("loaded router rtp capabilities");
@@ -607,14 +694,19 @@ export async function LoadCamera() {
 }
 
 export async function LoadMic() {
- var stream = navigator.mediaDevices.getUserMedia({
-  audio: {
-   echoCancellation: true,
-   noiseSuppression: true,
-   autoGainControl: true
-  }, video: false
- });
- for (var track in (await stream).getAudioTracks()) {
+ try {
+  var stream = navigator.mediaDevices.getUserMedia({
+   audio: {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true
+   }, video: false
+  });
+ }
+ catch { }
+ for (var track of (await stream).getAudioTracks())
+ {
+  console.log(DotNet);
   await MeetingRoomService.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(track));
  }
  return stream;
@@ -664,13 +756,18 @@ export function RedirectToUrl(url) {
 
 }
 
-export async function ProduceVideo(stream) {
- if (!SendTransport) throw new Error("SendTransport not created");
+export async function ProduceVideo(stream)
+{
+ if (!SendTransport || SendTransport.closed) {
+  await MeetingRoomService.invokeMethodAsync("RequestNewSendTransport");
+  return;
+ }
  console.log(stream, stream.getVideoTracks().length);
  if (stream.getVideoTracks().length < 1) {
   console.log("return null in ProduceVideo");
   return;
  }
+
  var track = stream.getVideoTracks()[0];
  console.log(11);
  var encodings = [
@@ -715,7 +812,7 @@ export async function ProduceVideo(stream) {
 }
 
 export async function ProduceVideoTrack(track) {
- if (!SendTransport) return await MeetingRoomService.invokeMethodAsync("");
+// if (!SendTransport) return await MeetingRoomService.invokeMethodAsync("");
  console.log(track);
 
  console.log(11);
@@ -771,6 +868,10 @@ export async function ProduceAudioTrack(track) {
  console.log(track);
 
  console.log(11);
+ if (track.readyState !== "live")
+ {
+  return;
+ }
  const producer = await SendTransport.produce({
   track
   /*  encodings: [

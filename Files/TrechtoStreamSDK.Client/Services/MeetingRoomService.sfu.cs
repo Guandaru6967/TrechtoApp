@@ -31,7 +31,11 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task ProduceVideoTrack(IJSObjectReference track) 
                     {
-                              await JSModule.InvokeVoidAsync("ProduceVideoTrack",track); 
+                              try
+                              {
+                                        await JSModule.InvokeVoidAsync("ProduceVideoTrack", track);
+                              }
+                              catch { }
                     }
 
                     public async Task ProduceAudioTrack(IJSObjectReference track)
@@ -105,17 +109,21 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task ShowAllMembersStream() 
                     {
-                              foreach (var participant in MeetingVM!.MemberTracks)
+                              try
                               {
-                                        if (participant.Kind == "audio") 
+                                        foreach (var participant in MeetingVM!.MemberTracks)
                                         {
-                                                  await ShowMemberAudioTrack(participant.TrackJSObject, participant.ParticipantId);
-                                        }
-                                        else if (participant.Kind == "video") 
-                                        {
-                                                  await ShowMemberVideoTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                  if (participant.Kind == "audio")
+                                                  {
+                                                            await ShowMemberAudioTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                  }
+                                                  else if (participant.Kind == "video")
+                                                  {
+                                                            await ShowMemberVideoTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                  }
                                         }
                               }
+                              catch { }
                     }
                     public async Task<string?> GetRtpCapabilites() 
                     {
@@ -230,6 +238,14 @@ namespace TrechtoStreamSDK.Client.Services
                     public async Task ToggleAudioProducer(bool action)
                     {
                               await JSModule!.InvokeVoidAsync("ToggleAudioProducer", action);
+                    }
+                    public async Task CloseCameraStream() 
+                    {
+                              await JSModule!.InvokeVoidAsync("CloseStream", CameraStream);
+                    }
+                    public async Task CloseScreenStream()
+                    {
+                              await JSModule!.InvokeVoidAsync("CloseStream", ScreenStream);
                     }
                     public async Task<IJSObjectReference> OpenMic() 
                     {

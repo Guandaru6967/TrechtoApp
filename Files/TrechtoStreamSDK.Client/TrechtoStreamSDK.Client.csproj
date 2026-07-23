@@ -3,13 +3,23 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <PublishTrimmed>False</PublishTrimmed>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="package.json">
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </None>
+
+    <None Update="package-lock.json">
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+  <!--ItemGroup>
     <Content Include="Pages\MeetingSessionComponent.razor.js">
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-  </ItemGroup>
+  </ItemGroup-->
 
   <!--ItemGroup>
     <BlazorWebAssemblyLazyLoad Include="System.Private.Xml.wasm" />

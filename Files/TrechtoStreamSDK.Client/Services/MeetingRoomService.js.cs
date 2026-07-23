@@ -82,7 +82,7 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               MeetingVM.MeetingParticipant.Camera = state;
                               await InvokeToggleMemberStream();
-                              Console.WriteLine($"Meeting Camera state {state}");
+                              AppLog.Log($"Meeting Camera state {state}");
                               
                     }
                     [JSInvokable]
@@ -98,16 +98,20 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task AddMemberTrack(string participantid, string kind, string consumerid, string producerid, IJSObjectReference track)
                     {
-                              Console.WriteLine($"Adding member track  {track is null} of type {kind} {track}  participantid  : {participantid} participants : {JsonSerializer.Serialize(MeetingVM!.Participants.Select(x=>x.ParticipantId).ToList())} {JsonSerializer.Serialize(MeetingVM!.Participants.Where(x => x.ParticipantId==participantid).ToList())} ");
+                              AppLog.Log($"Adding member track  {track is null} of type {kind} {track}  participantid  : {participantid} participants : {JsonSerializer.Serialize(MeetingVM!.Participants.Select(x=>x.ParticipantId).ToList())} {JsonSerializer.Serialize(MeetingVM!.Participants.Where(x => x.ParticipantId==participantid).ToList())} ");
                               var participant = MeetingVM.Participants.Where(x => x.ParticipantId == participantid).FirstOrDefault();
-                              Console.WriteLine($" Participant : {JsonSerializer.Serialize(participant)}");
+                              AppLog.Log($" Participant : {JsonSerializer.Serialize(participant)}");
                               participant.Connecting = false;
                               if(participant is  null) 
                               {
                                       //  throw new Exception("Participant is null .....");
                                         return;
                               }
-                              if (participant.ProducerTracks.AudioProducerId == producerid || participant.ProducerTracks.SecondaryAudioProducerId == producerid || participant.ProducerTracks.VideoProducerId == producerid)
+                              if(participant.ProducerTracks is null) 
+                              {
+                                        return;
+                              }
+                              if (participant!.ProducerTracks!.AudioProducerId == producerid || participant!.ProducerTracks!.SecondaryAudioProducerId == producerid || participant!.ProducerTracks!.VideoProducerId == producerid)
                               {
                                         participant.Connected = true;
 
@@ -116,7 +120,7 @@ namespace TrechtoStreamSDK.Client.Services
                               OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs { Kind = kind, ParticipantId = participantid, Track = track });
                               MeetingVM.IsJoining = MeetingVM.Participants.All(x => x.Connected);
                               OnMeetingLoaded?.Invoke(this, new EventArgs());
-                              Console.WriteLine($"IsJoinedMeeting  :{kind} isjoining : {MeetingVM.IsJoining}"  );
+                              AppLog.Log($"IsJoinedMeeting  :{kind} isjoining : {MeetingVM.IsJoining}"  );
                     }
                     [JSInvokable]
                     public async Task OnTrackDisposed(string participantid,string kind,string trackid) 
@@ -138,7 +142,7 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task ForwardDTLSParams(bool isreceiver, string dtlsparams)
                     {
-                              Console.WriteLine($"Forwarding DTLS paramerters  {isreceiver} ");
+                              AppLog.Log($"Forwarding DTLS paramerters  {isreceiver} ");
 
                               await connection.InvokeAsync("ForwardDTLSParamaters", new DtlsParametersRequest
                               {
@@ -151,25 +155,25 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task OnProducerPause(string participantid)
                     {
-                              Console.WriteLine($"{participantid} has been paused");
+                              AppLog.Log($"{participantid} has been paused");
                               OnMemberTrackPause?.Invoke(this, new EventArgs { });
                     }
                     [JSInvokable]
                     public async Task OnProducerResume(string participantid)
                     {
-                              Console.WriteLine($"{participantid} has been resumed");
+                              AppLog.Log($"{participantid} has been resumed");
                               OnMemberTrackResume?.Invoke(this, new EventArgs { });
                     }
                     [JSInvokable]
                     public async Task LoadScreenStream(IJSObjectReference stream) 
                     {
-                              Console.WriteLine("Loaded ScreenStream");
+                              AppLog.Log("Loaded ScreenStream");
                               ScreenStream = stream;
                     }
                     [JSInvokable]
                     public async Task LoadUserStream(IJSObjectReference stream)
                     {
-                              Console.WriteLine("Loaded CameraStream");
+                              AppLog.Log("Loaded CameraStream");
                               CameraStream = stream;
                     }
                     [JSInvokable]

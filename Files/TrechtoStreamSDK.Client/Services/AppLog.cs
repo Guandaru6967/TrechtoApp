@@ -11,13 +11,15 @@ namespace TrechtoStreamSDK.Client.Services
           }
           public partial class AppLog
           {
-#if DEBUG
+/*#if DEBUG
 
                     static AppState state { get; set; } =AppState.DEBUG;
 #elif RELEASE
 
                     static AppState state { get; set; } =AppState.RELEASE;
-#endif
+#endif*/
+
+                    static AppState state { get; set; } = AppState.DEBUG;
                     void Log(object message,
     [CallerMemberName] string member = "",
     [CallerFilePath] string file = "",

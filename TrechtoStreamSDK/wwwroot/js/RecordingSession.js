@@ -13,7 +13,7 @@ var UserId = "";
 var WebsocketEndpoint = "";
 const mimeType = 'video/webm';
 let nextByteStart = 0;
-const CHUNK_SIZE = 4 * 1024 * 1024;
+const CHUNK_SIZE = 1 * 512 * 1024;
 const maxRetries = 3; // Number of upload retry attempts
 const lockName = 'uploadLock'; // Used by Web Locks API for sequential uploads
 let activeUploads = 0; // Track number of chunks currently uploading
@@ -25,40 +25,121 @@ var mediarecorder = null;
 var socketSessionStarted = false;
 var RecordingSessionJSRef = null;
 
+let wakeLock = null;
+let uploadComplete = false;
+export async function RequestWakeLock() {
+ try {
+  if (!('wakeLock' in navigator)) {
+   console.warn("Wake Lock API not supported.");
+   return false;
+  }
+  if (document.visibilityState === "visible") {
+   wakeLock = await navigator.wakeLock.request("screen");
+   console.log("Screen Wake Lock acquired.");
+   wakeLock.addEventListener('release', () => {
+    console.log("Screen Wake Lock released.");
+    wakeLock = null;
+   });
 
+   return true;
+  }
+  else
+  {
+   return false;
+  }
+
+
+
+ 
+ }
+ catch (err) {
+  console.error("Failed to acquire wake lock:", err);
+  return false;
+ }
+}
+document.addEventListener("visibilitychange", async () => {
+ if (
+  document.visibilityState === "visible" &&
+  !wakeLock
+ ) {
+  //await RequestWakeLock();
+ }
+});
+
+export async function ReleaseWakeLock() {
+ if (wakeLock) {
+  await wakeLock.release();
+  wakeLock = null;
+  console.log("Screen Wake Lock released.");
+ }
+}
 
 export  async function StartRecordingSession()
 {
+ //await RequestWakeLock();
  OpenSocketConnection();
  await StartMediaRecorder();
 
 }
 export async function CompleteRecordingSession()
 {
+
  await StopMediaRecorder();
-// CompleteSocketSession();
- 
+//CompleteSocketSession();
+ //await ReleaseWakeLock();
 }
+
 export function PauseRecordingSession()
 {
- PauseMediaRecorder();
+// PauseMediaRecorder();
 }
 export function ResumeRecordingSession()
 {
- ResumeMediaRecorder();
 
+ if (socketConnection)
+ {
+  if (socketConnection.readyState != WebSocket.OPEN && socketConnection.readyState != WebSocket.CONNECTING) {
+   OpenSocketConnection();
+  }
+ }
+ else
+ {
+  OpenSocketConnection();
+ }
+ //ResumeMediaRecorder();
 }
+
 export function SetupParameters({ recordingid , meetingid , userid, participantid, endpoint, recordingsession})
 {
  RecordingId = recordingid;
  MeetingId = meetingid;
  ParticipantId = participantid;
- UserId = userid;
+ UserId = participantid;
  WebsocketEndpoint = endpoint;
  RecordingSessionJSRef = recordingsession;
  console.log("Parameters: ",{ recordingid, meetingid, userid, participantid, endpoint, recordingsession });
 }
- function OpenSocketConnection()
+export function ReOpenSocketConnection() {
+ socketConnection = new WebSocket(WebsocketEndpoint);
+
+ socketConnection.addEventListener("open", async (event) => {
+  await RecordingSessionJSRef.invokeMethodAsync("OnJsSocketOpened");
+  await ConfirmOpen();
+ });
+ socketConnection.addEventListener("close", (event) => {
+ // HandleSocketCloseEvent(event);
+ });
+ socketConnection.addEventListener("error", (event) => {
+  HandleSocketErrorEvent(event);
+ })
+ // Listen for messages
+ socketConnection.addEventListener("message", (event) => {
+  console.log("Message from server ", event.data);
+  HandleSocketMessageEvent(event.data);
+  //socketConnection.
+ });
+}
+function OpenSocketConnection()
 {
   socketConnection = new WebSocket(WebsocketEndpoint);
 
@@ -66,7 +147,7 @@ export function SetupParameters({ recordingid , meetingid , userid, participanti
   await HandleSocketOpenEvent(event);
  });
  socketConnection.addEventListener("close", (event) => {
-  HandleSocketCloseEvent(event);
+  //HandleSocketCloseEvent(event);
  });
  socketConnection.addEventListener("error", (event) =>
  {
@@ -80,32 +161,32 @@ export function SetupParameters({ recordingid , meetingid , userid, participanti
  });
 
 }
-
 function CloseSocketConnection()
 {
  socketConnection.close();
  socketConnection = null;
 }
+
 async function UploadMediaData(data)
 {
  if (socketConnection)
  {
   await RecordingSessionJSRef.invokeMethodAsync("OnJsBytesUploaded", data.size);
- // console.log(data);
   socketConnection.send(await data.arrayBuffer());
-  //console.log("data uploaded successfully");
   return true;
  }
  return false;
 }
+
 async function CompleteSocketSession()
 {
  console.log("sending recording complete...");
- socketConnection.send(JSON.stringify({ "MeetingId": MeetingId, "Data": MeetingId, "RecordingId": RecordingId, "UserId": UserId, "Message": "CompleteRecordingStream" }));
+	socketConnection.send(JSON.stringify({ "MeetingId": MeetingId, "Data": MeetingId, "RecordingId": RecordingId, "UserId": UserId, "Message": "CompleteRecordingStream" }));
  console.log("sent recording complete");
  //Set to complete
  socketSessionStarted = false;
  await socketConnection.close();
+// await RecordingSessionJSRef.invokeMethodAsync("OnJsUploadComplete");
  
  
 }
@@ -114,26 +195,46 @@ function InitSocketStreamSession()
 {
  if (socketSessionStarted == false && isFinalizing==false)
  {
-  var data = { "MeetingId": MeetingId, "Data": JSON.stringify({ "MeetingId": MeetingId, "ParticipantId": ParticipantId, "RecordingId": RecordingId, "UserId": UserId }), "Message": "StartRecordingStream" };
+  var data = { "MeetingId": MeetingId, "Data": JSON.stringify({ "MeetingId": MeetingId, "ParticipantId": ParticipantId, "RecordingId": RecordingId, "UserId": ParticipantId }), "UserId": UserId, "ParticipantId": ParticipantId, "Message": "StartRecordingStream" };
   socketConnection.send(JSON.stringify(data));
 
   socketSessionStarted = true;
  }
 }
+
 function HandleSocketMessageEvent(event)
 {
- console.log("the message ",event);
+ console.log("the message ", event);
+ const rawData = event.data;
+
+ // Handle Text or JSON string data
+ if (typeof rawData === "string")
+ {
+  // Attempt to parse JSON if the server sends objects
+  const parsedData = JSON.parse(rawData);
+  console.log("Received structured JSON data:", parsedData);
+  if ({ Message: parsedData })
+  {
+ 
+   uploadComplete = Message === "Complete";
+   console.log("uploadComplete :", uploadComplete);
+  }
+ }
+
+
 }
 function HandleSocketErrorEvent(event)
 {
 
 }
+
 async function HandleSocketCloseEvent(event)
 {
- console.log(socketConnection.readyState ,WebSocket.OPEN, socketConnection.readyState != WebSocket.OPEN);
+ console.log("Websocket closed:",socketConnection.readyState, WebSocket.OPEN, socketConnection.readyState != WebSocket.OPEN);
+ 
  if (socketSessionStarted && socketConnection.readyState != WebSocket.OPEN)
  {
- OpenSocketConnection();
+  ReOpenSocketConnection();
 
  }
  await RecordingSessionJSRef.invokeMethodAsync("OnJsSocketClosed",true);
@@ -144,7 +245,6 @@ async function HandleSocketOpenEvent(event)
  await RecordingSessionJSRef.invokeMethodAsync("OnJsSocketOpened");
  await ConfirmOpen();
 }
-
 
 var confirmed = false;
 async function ConfirmOpen()
@@ -158,9 +258,11 @@ async function ConfirmOpen()
   }
  }
 }
+
 async function StartMediaRecorder()
 {
  if (!mediarecorder) {
+  console.log("creating a media recorder instance");
   mediarecorder = new MediaRecorder(outputStream);
   mediarecorder.ondataavailable = async (event) => {
    //await ConfirmOpen();
@@ -177,14 +279,15 @@ async function StartMediaRecorder()
      // The type must match what we specified when creating the MediaRecorder
      console.log("adding to buffer");
      buffer = new Blob([buffer, event.data], { type: mimeType });
-     console.log("buffer size now is :",buffer.size);
+     console.log("buffer size now is :", buffer.size, "total data size is  : ", total_datasize);
      bufferSize += event.data.size;
 
      // Keep processing chunks as long as we have enough data
      // This ensures we maintain a consistent chunk size of 8MB (CHUNK_SIZE)
      // which is required by Mux's direct upload API
      
-     while (bufferSize >= CHUNK_SIZE && socketConnection.readyState == WebSocket.OPEN) {
+     while (bufferSize >= CHUNK_SIZE && !isuploading && socketConnection.readyState == WebSocket.OPEN) {
+      isuploading = true;
       // Extract exactly CHUNK_SIZE bytes from the start of our buffer
       console.log("buffer before cut: ",buffer.size);
       const chunk = buffer.slice(0, CHUNK_SIZE);
@@ -196,7 +299,9 @@ async function StartMediaRecorder()
 
       // Upload this chunk, passing false for isFinalChunk since we're still recording
       // nextByteStart tracks where in the overall file this chunk belongs
+     
       await uploadChunk(chunk, nextByteStart, false);
+      isuploading = false;
 
       // Increment our position tracker by the size of the chunk we just uploaded
       nextByteStart += chunk.size;
@@ -205,9 +310,32 @@ async function StartMediaRecorder()
     }
    }
   };
-
   mediarecorder.start(1500);
-  mediarecorder.onstop = () => {
+  mediarecorder.onstop = async() =>
+  {
+   isFinalizing = true;
+   // Wait for any in-progress chunk uploads to complete
+   // Check every 100ms until all uploads are done
+   while (activeUploads > 0) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+   }
+   // If there's any remaining data in the buffer that hasn't been uploaded yet
+   // Upload it as the final chunk (isFinalChunk = true)
+   if (buffer.size > 0) {
+    console.log("uploading final bytes of the stream...");
+    var success = await uploadChunk(buffer, nextByteStart, true);
+    if (success)
+    {
+     nextByteStart += buffer.size;
+     buffer = new Blob([], { type: mimeType });
+	    
+     CheckSocketCompleteSession();
+   
+     await CompleteSocketSession();
+    }
+
+   }
+   isFinalizing = false;
   };
   mediarecorder.onerror =async (event) =>
   {
@@ -222,42 +350,27 @@ async function StartMediaRecorder()
   }
  }
 }
+function CheckSocketCompleteSession()
+{
+	socketConnection.send(JSON.stringify({ "MeetingId": MeetingId, "Data": `${total_datasize}`, "RecordingId": RecordingId, "UserId": UserId, "Message": "CheckCompleteRecordingStream" }));
+}
 async function StopMediaRecorder()
 {
  mediarecorder.stop();
- isFinalizing = true;
- // Wait for any in-progress chunk uploads to complete
- // Check every 100ms until all uploads are done
- while (activeUploads > 0) {
-  await new Promise(resolve => setTimeout(resolve, 100));
- }
- // If there's any remaining data in the buffer that hasn't been uploaded yet
- // Upload it as the final chunk (isFinalChunk = true)
- if (buffer.size > 0)
- {
-  console.log("uploading final bytes of the stream");
-  var success = await uploadChunk(buffer, nextByteStart, true);
-  if (success)
-  {
 
-   nextByteStart += buffer.size;
-   buffer = new Blob([], { type: mimeType });
-
-   CompleteSocketSession();
-  
-  }
-  
- }
- isFinalizing = false;
 }
 
-function PauseMediaRecorder()
-{
+function PauseMediaRecorder() {
+ if (mediarecorder.state === "recording") { 
  mediarecorder.pause();
+}
 }
 function ResumeMediaRecorder()
 {
- mediarecorder.resume();
+ if (mediarecorder.state)
+ {
+  mediarecorder.resume();
+ }
 }
 
 async function uploadChunk(chunk, byteStart, isFinalChunk)
@@ -311,7 +424,7 @@ let canvas = null;
 let ctx = null;
 let outputWidth = 0;
 let outputHeight = 0;
-
+var isuploading = false;
 let audioCtx = null;
 let audioDestination = null;
 const audioSources = new Map(); // MediaStreamTrack -> { sourceNode }

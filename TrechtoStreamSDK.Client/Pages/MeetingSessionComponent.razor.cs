@@ -36,13 +36,13 @@ namespace TrechtoStreamSDK.Client.Pages
                     {
                               await base.OnParametersSetAsync();
 #if DEBUG
-                              BaseUrl = "https://vg4zqhcr-5181.uks1.devtunnels.ms/";// "http://localhost:5181/";
-                              RecordService!.SetBaseUrl(BaseUrl);
+                              BaseUrl = "https://ddrqhv4g-5000.uks1.devtunnels.ms/";// "http://localhost:5181/";
 #elif RELEASE
                               BaseUrl = "https://trechtostreamapp-csc5cvfnfqeseqhw.southindia-01.azurewebsites.net/";
-                              RecordService.SetBaseUrl(BaseUrl);
+
                               //BaseUrl = "https://82a6-105-163-2-133.ngrok-free.app/";
 #endif
+                              RecordService.SetBaseUrl(BaseUrl);
                               if (BaseUrl != string.Empty)
                               {
                                         MeetingService.BaseUrl = BaseUrl;

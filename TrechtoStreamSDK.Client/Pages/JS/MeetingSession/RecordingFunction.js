@@ -51,7 +51,7 @@ export function SetupParameters({ recordingid, meetingid, userid, participantid,
  RecordingId = recordingid;
  MeetingId = meetingid;
  ParticipantId = participantid;
- UserId = userid;
+ UserId = participantid;
  WebsocketEndpoint = endpoint;
  RecordingSessionJSRef = recordingsession;
  console.log("Parameters: ", { recordingid, meetingid, userid, participantid, endpoint, recordingsession });
