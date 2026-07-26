@@ -183,7 +183,7 @@ namespace TrechtoStreamingSDK.Services
                     public string Id { get; set; } = Guid.NewGuid().ToString();
                     public long SessionDataSize { get; set; } = 0;
                     public long SessionReceivedSize { get; set; } = 0;
-                    private int SessionCount { get; set; } = 0;
+                    public string UserConnectionId { get; set; } = string.Empty;
                     public bool IsOnComplete { get; set; } = false;
                     public string RecordingId { get; set; } = string.Empty;
                     public long LastUploadLength { get; set; } = 0;
@@ -217,12 +217,12 @@ namespace TrechtoStreamingSDK.Services
                               //   avdevice_register_all();
                     }
 
-                    public async Task StartRecordingSession(string meetingid, string recordingid, string userid, string upoadurl)
+                    public async Task StartRecordingSession(string meetingid, string recordingid, string userid, string upoadurl,string connectionid="")
                     {
                               if (RecordingSession.Any(x => x.MeetingId == meetingid && x.IsOnComplete == true) == false)
                               {
 
-                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, UserId = userid ,MeetingId=meetingid};
+                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, UserId = userid ,MeetingId=meetingid, UserConnectionId=connectionid};
                                         RecordingSession.Add(session);
                                         Console.WriteLine($"Created  recording session : {JsonSerializer.Serialize(session)}");
                               }
@@ -769,6 +769,7 @@ namespace TrechtoStreamingSDK.Services
                               }
 
                     }
+
 
           }
 

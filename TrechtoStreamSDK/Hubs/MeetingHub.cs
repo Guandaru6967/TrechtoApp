@@ -25,10 +25,12 @@ namespace TrechtoStreamSDK.Hubs
                     protected IMeetingsRepository MeetingsRepository { get; set; }
                     protected IHubConnectionService ConnectionService { get; set; }
                     protected RecordingSingleton RecordSingleton { get; set; }
+                    protected IConfiguration Configuration;
                     protected IMemoryCache MemoryCache;
                     ILogger<MeetingHub> logger;
-                    public MeetingHub(ILogger<MeetingHub> _logger,IMemoryCache cache, IUserRepository userRepository, IMeetingsRepository meetingsRepository, IHubConnectionService connectionService, RecordingSingleton recordSingleton)
+                    public MeetingHub(ILogger<MeetingHub> _logger,IConfiguration config,IMemoryCache cache, IUserRepository userRepository, IMeetingsRepository meetingsRepository, IHubConnectionService connectionService, RecordingSingleton recordSingleton)
                     {
+                              Configuration = config;
                               UserRepository = userRepository;
                               MeetingsRepository = meetingsRepository;
                               //AppLog.Log("Meeting Hub initialized");

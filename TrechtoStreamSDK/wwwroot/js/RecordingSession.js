@@ -1,8 +1,233 @@
 ﻿//import * as VideoStreamMerger from './video-merger.bundle';
 //var VideoStreamMerger = (() => { var t = { 618: function (t) { t.exports = function () { "use strict"; var t = { d: function (e, i) { for (var s in i) t.o(i, s) && !t.o(e, s) && Object.defineProperty(e, s, { enumerable: !0, get: i[s] }) }, o: function (t, e) { return Object.prototype.hasOwnProperty.call(t, e) }, r: function (t) { "undefined" != typeof Symbol && Symbol.toStringTag && Object.defineProperty(t, Symbol.toStringTag, { value: "Module" }), Object.defineProperty(t, "__esModule", { value: !0 }) } }, e = {}; t.r(e), t.d(e, { VideoStreamMerger: function () { return i } }); class i { constructor(t) { this.width = 720, this.height = 405, this.fps = 25, this._streams = [], this._frameCount = 0, this.clearRect = !0, this.started = !1, this.result = null, this.supported = null, this._canvas = null, this._ctx = null, this._videoSyncDelayNode = null, this._audioDestination = null, this._audioCtx = null; const e = window.AudioContext || window.webkitAudioContext, i = !(!window.AudioContext || !(new e).createMediaStreamDestination), s = !!document.createElement("canvas").captureStream; if (!(this.supported = i && s)) return; this.setOptions(t); const a = this._audioCtx = new e, o = this._audioDestination = null == a ? void 0 : a.createMediaStreamDestination(); this._videoSyncDelayNode = a.createDelay(5), this._videoSyncDelayNode.connect(o), this._setupConstantNode(), this.started = !1, this.result = null, this._backgroundAudioHack() } setOptions(t) { t = t || {}, this._audioCtx = t.audioContext || new AudioContext, this.width = t.width || this.width, this.height = t.height || this.width, this.fps = t.fps || this.fps, this.clearRect = void 0 === t.clearRect || t.clearRect } setOutputSize(t, e) { this.width = t, this.height = e, this._canvas && (this._canvas.setAttribute("width", this.width.toString()), this._canvas.setAttribute("height", this.height.toString())) } getAudioContext() { return this._audioCtx } getAudioDestination() { return this._audioDestination } getCanvasContext() { return this._ctx } _backgroundAudioHack() { if (this._audioCtx) { const t = this._createConstantSource(), e = this._audioCtx.createGain(); e && t && (e.gain.value = .001, t.connect(e), e.connect(this._audioCtx.destination), t.start()) } } _setupConstantNode() { if (this._audioCtx && this._videoSyncDelayNode) { const t = this._createConstantSource(); if (t) { t.start(); const e = this._audioCtx.createGain(); e.gain.value = 0, t.connect(e), e.connect(this._videoSyncDelayNode) } } } _createConstantSource() { if (this._audioCtx) { if (this._audioCtx.createConstantSource) return this._audioCtx.createConstantSource(); const t = this._audioCtx.createBufferSource(), e = this._audioCtx.createBuffer(1, 1, this._audioCtx.sampleRate); return e.getChannelData(0)[0] = 10, t.buffer = e, t.loop = !0, t } } updateIndex(t, e) { "string" == typeof t && (t = { id: t }), e = null == e ? 0 : e; for (let i = 0; i < this._streams.length; i++)t.id === this._streams[i].id && (this._streams[i].index = e); this._sortStreams() } _sortStreams() { this._streams = this._streams.sort(((t, e) => t.index - e.index)) } addMediaElement(t, e, i) { if ((i = i || {}).x = i.x || 0, i.y = i.y || 0, i.width = i.width || this.width, i.height = i.height || this.height, i.mute = i.mute || i.muted || !1, i.oldDraw = i.draw, i.oldAudioEffect = i.audioEffect, e instanceof HTMLVideoElement || e instanceof HTMLImageElement ? i.draw = (t, s, a) => { if (i.oldDraw) i.oldDraw(t, e, a); else { const s = null == i.width ? this.width : i.width, o = null == i.height ? this.height : i.height; t.drawImage(e, i.x, i.y, s, o), a() } } : i.draw = null, this._audioCtx && !i.mute) { const t = e._mediaElementSource || this._audioCtx.createMediaElementSource(e); e._mediaElementSource = t, t.connect(this._audioCtx.destination); const s = this._audioCtx.createGain(); t.connect(s), (e instanceof HTMLVideoElement || e instanceof HTMLAudioElement) && e.muted ? (e.muted = !1, e.volume = .001, s.gain.value = 1e3) : s.gain.value = 1, i.audioEffect = (t, e) => { i.oldAudioEffect ? i.oldAudioEffect(s, e) : s.connect(e) }, i.oldAudioEffect = null } this.addStream(t, i) } addStream(t, e) { if ("string" == typeof t) return this._addData(t, e); e = e || {}; const i = { isData: !1 }; i.x = e.x || 0, i.y = e.y || 0, i.width = e.width, i.height = e.height, i.draw = e.draw || null, i.mute = e.mute || e.muted || !1, i.audioEffect = e.audioEffect || null, i.index = null == e.index ? 0 : e.index, i.hasVideo = t.getVideoTracks().length > 0, i.hasAudio = t.getAudioTracks().length > 0; let s = null; for (let e = 0; e < this._streams.length; e++)this._streams[e].id === t.id && (s = this._streams[e].element); s || (s = document.createElement("video"), s.autoplay = !0, s.muted = !0, s.playsInline = !0, s.srcObject = t, s.setAttribute("style", "position:fixed; left: 0px; top:0px; pointer-events: none; opacity:0;"), document.body.appendChild(s), s.play().catch(null), i.hasAudio && this._audioCtx && !i.mute && (i.audioSource = this._audioCtx.createMediaStreamSource(t), i.audioOutput = this._audioCtx.createGain(), i.audioOutput.gain.value = 1, i.audioEffect ? i.audioEffect(i.audioSource, i.audioOutput) : i.audioSource.connect(i.audioOutput), i.audioOutput.connect(this._videoSyncDelayNode))), i.element = s, i.id = t.id || null, this._streams.push(i), this._sortStreams() } removeStream(t) { "string" == typeof t && (t = { id: t }); for (let e = 0; e < this._streams.length; e++) { const i = this._streams[e]; t.id === i.id && (i.audioSource && (i.audioSource = null), i.audioOutput && (i.audioOutput.disconnect(this._videoSyncDelayNode), i.audioOutput = null), i.element && i.element.remove(), this._streams[e] = null, this._streams.splice(e, 1), e--) } } _addData(t, e) { e = e || {}; const i = { isData: !0 }; i.draw = e.draw || null, i.audioEffect = e.audioEffect || null, i.id = t, i.element = null, i.index = null == e.index ? 0 : e.index, this._videoSyncDelayNode && this._audioCtx && i.audioEffect && (i.audioOutput = this._audioCtx.createGain(), i.audioOutput.gain.value = 1, i.audioEffect(null, i.audioOutput), i.audioOutput.connect(this._videoSyncDelayNode)), this._streams.push(i), this._sortStreams() } _requestAnimationFrame(t) { let e = !1; const i = setInterval((() => { !e && document.hidden && (e = !0, clearInterval(i), t()) }), 1e3 / this.fps); requestAnimationFrame((() => { e || (e = !0, clearInterval(i), t()) })) } start() { var t, e, i, s, a; this._canvas = document.createElement("canvas"), this._canvas.setAttribute("width", this.width.toString()), this._canvas.setAttribute("height", this.height.toString()), this._canvas.setAttribute("style", "position:fixed; left: 110%; pointer-events: none"), this._ctx = this._canvas.getContext("2d"), this.started = !0, this._requestAnimationFrame(this._draw.bind(this)), this.result = (null === (t = this._canvas) || void 0 === t ? void 0 : t.captureStream(this.fps)) || null; const o = null === (e = this.result) || void 0 === e ? void 0 : e.getAudioTracks()[0]; o && (null === (i = this.result) || void 0 === i || i.removeTrack(o)); const n = null === (s = this._audioDestination) || void 0 === s ? void 0 : s.stream.getAudioTracks(); n && n.length && (null === (a = this.result) || void 0 === a || a.addTrack(n[0])) } _updateAudioDelay(t) { this._videoSyncDelayNode && this._audioCtx && this._videoSyncDelayNode.delayTime.setValueAtTime(t / 1e3, this._audioCtx.currentTime) } _draw() { var t; if (!this.started) return; this._frameCount++; let e = 0; this._frameCount % 60 == 0 && (e = performance.now()); let i = this._streams.length; const s = () => { if (i--, i <= 0) { if (this._frameCount % 60 == 0) { const t = performance.now(); this._updateAudioDelay(t - e) } this._requestAnimationFrame(this._draw.bind(this)) } }; this.clearRect && (null === (t = this._ctx) || void 0 === t || t.clearRect(0, 0, this.width, this.height)), this._streams.forEach((t => { t.draw ? t.draw(this._ctx, t.element, s) : !t.isData && t.hasVideo ? (this._drawVideo(t.element, t), s()) : s() })), 0 === this._streams.length && s() } _drawVideo(t, e) { var i; const s = this.height, a = this.width, o = e.height || s, n = e.width || a; let d = e.x || 0, r = e.y || 0; try { null === (i = this._ctx) || void 0 === i || i.drawImage(t, d, r, n, o) } catch (t) { console.error(t) } } stop() { var t, e; this.started = !1, this._canvas = null, this._ctx = null, this._streams.forEach((t => { t.element && t.element.remove() })), this._streams = [], null === (t = this._audioCtx) || void 0 === t || t.close(), this._audioCtx = null, this._audioDestination = null, this._videoSyncDelayNode = null, null === (e = this.result) || void 0 === e || e.getTracks().forEach((t => { t.stop() })), this.result = null } destroy() { this.stop() } } return "undefined" != typeof window && (window.VideoStreamMerger = i), e }() } }, e = {}; function i(s) { var a = e[s]; if (void 0 !== a) return a.exports; var o = e[s] = { exports: {} }; return t[s].call(o.exports, o, o.exports, i), o.exports } i.n = t => { var e = t && t.__esModule ? () => t.default : () => t; return i.d(e, { a: e }), e }, i.d = (t, e) => { for (var s in e) i.o(e, s) && !i.o(t, s) && Object.defineProperty(t, s, { enumerable: !0, get: e[s] }) }, i.o = (t, e) => Object.prototype.hasOwnProperty.call(t, e), (() => { "use strict"; var t = i(618); window.VideoStreamMerger = t.VideoStreamMerger })() })();
+class StreamComposer {
 
+	constructor({
+		width = 1920,
+		height = 1080,
+		fps = 30
+	} = {}) {
+
+		this.width = width;
+		this.height = height;
+		this.fps = fps;
+
+		//----------------------------------------
+		// Canvas
+		//----------------------------------------
+
+		this.canvas = document.createElement("canvas");
+		this.canvas.width = width;
+		this.canvas.height = height;
+
+		this.ctx = this.canvas.getContext("2d");
+
+		//----------------------------------------
+		// Video
+		//----------------------------------------
+
+		this.videoElement = document.createElement("video");
+		this.videoElement.autoplay = true;
+		this.videoElement.playsInline = true;
+		this.videoElement.muted = true;
+
+		this.currentVideoTrack = null;
+
+		//----------------------------------------
+		// Audio
+		//----------------------------------------
+
+		this.audioContext = new AudioContext();
+
+		this.destination =
+			this.audioContext.createMediaStreamDestination();
+
+		this.audioSources = new Map();
+
+		//----------------------------------------
+		// Output Stream
+		//----------------------------------------
+
+		this.outputStream =
+			this.canvas.captureStream(fps);
+
+		const audioTrack =
+			this.destination.stream.getAudioTracks()[0];
+
+		if (audioTrack)
+			this.outputStream.addTrack(audioTrack);
+
+		//----------------------------------------
+
+		this.running = true;
+
+		this.render();
+	}
+
+	//----------------------------------------------------------
+	// Public
+	//----------------------------------------------------------
+
+	get stream() {
+		return this.outputStream;
+	}
+
+	//----------------------------------------------------------
+	// VIDEO
+	//----------------------------------------------------------
+
+	async addVideoTrack(track) {
+
+		if (!(track instanceof MediaStreamTrack))
+			throw new Error("track must be a MediaStreamTrack");
+
+		if (track.kind !== "video")
+			throw new Error("track must be a video track");
+
+		this.currentVideoTrack = track;
+
+		const stream = new MediaStream([track]);
+
+		this.videoElement.srcObject = stream;
+
+		try {
+			await this.videoElement.play();
+		}
+		catch {
+			// Ignore autoplay failures.
+		}
+	}
+
+	removeVideoTrack() {
+
+		this.currentVideoTrack = null;
+
+		this.videoElement.pause();
+
+		this.videoElement.srcObject = null;
+	}
+
+	//----------------------------------------------------------
+	// AUDIO
+	//----------------------------------------------------------
+
+	addAudioTrack(track) {
+
+		if (!(track instanceof MediaStreamTrack))
+			throw new Error("track must be a MediaStreamTrack");
+
+		if (track.kind !== "audio")
+			throw new Error("track must be an audio track");
+
+		if (this.audioSources.has(track.id))
+			return;
+
+		const stream = new MediaStream([track]);
+
+		const source =
+			this.audioContext.createMediaStreamSource(stream);
+
+		source.connect(this.destination);
+
+		this.audioSources.set(track.id, source);
+	}
+
+	removeAudioTrack(track) {
+
+		const source = this.audioSources.get(track.id);
+
+		if (!source)
+			return;
+
+		source.disconnect();
+
+		this.audioSources.delete(track.id);
+	}
+
+	//----------------------------------------------------------
+	// Rendering
+	//----------------------------------------------------------
+
+	render = () => {
+
+		if (!this.running)
+			return;
+
+		const ctx = this.ctx;
+
+		//----------------------------------
+		// Black background
+		//----------------------------------
+
+		ctx.fillStyle = "black";
+		ctx.fillRect(0, 0, this.width, this.height);
+
+		//----------------------------------
+		// Draw current video
+		//----------------------------------
+
+		if (
+			this.videoElement.srcObject &&
+			this.videoElement.readyState >= 2
+		) {
+
+			const vw = this.videoElement.videoWidth;
+			const vh = this.videoElement.videoHeight;
+
+			if (vw > 0 && vh > 0) {
+
+				const scale = Math.min(
+					this.width / vw,
+					this.height / vh
+				);
+
+				const drawWidth = vw * scale;
+				const drawHeight = vh * scale;
+
+				const x = (this.width - drawWidth) / 2;
+				const y = (this.height - drawHeight) / 2;
+
+				ctx.drawImage(
+					this.videoElement,
+					x,
+					y,
+					drawWidth,
+					drawHeight
+				);
+			}
+		}
+
+		requestAnimationFrame(this.render);
+	}
+
+	//----------------------------------------------------------
+	// Cleanup
+	//----------------------------------------------------------
+
+	async dispose() {
+
+		this.running = false;
+
+		this.removeVideoTrack();
+
+		for (const source of this.audioSources.values()) {
+			source.disconnect();
+		}
+
+		this.audioSources.clear();
+
+		this.outputStream
+			.getTracks()
+			.forEach(t => t.stop());
+
+		await this.audioContext.close();
+	}
+
+}
+
+var uploadSubject = new signalR.Subject();
 var outputurl = "";
-
+var connection = null;
 var complete = false;
 var total_datasize = 0;
 var socketConnection = null;
@@ -13,7 +238,7 @@ var UserId = "";
 var WebsocketEndpoint = "";
 const mimeType = 'video/webm';
 let nextByteStart = 0;
-const CHUNK_SIZE = 1 * 512 * 1024;
+var CHUNK_SIZE = 1 * 512 * 1024;
 const maxRetries = 3; // Number of upload retry attempts
 const lockName = 'uploadLock'; // Used by Web Locks API for sequential uploads
 let activeUploads = 0; // Track number of chunks currently uploading
@@ -24,9 +249,11 @@ let bufferSize = 0;
 var mediarecorder = null;
 var socketSessionStarted = false;
 var RecordingSessionJSRef = null;
-
+let sessionbuffer = null;
 let wakeLock = null;
 let uploadComplete = false;
+
+
 export async function RequestWakeLock() {
  try {
   if (!('wakeLock' in navigator)) {
@@ -77,7 +304,8 @@ export async function ReleaseWakeLock() {
 export  async function StartRecordingSession()
 {
  //await RequestWakeLock();
- OpenSocketConnection();
+ //OpenSocketConnection();
+
  await StartMediaRecorder();
 
 }
@@ -139,6 +367,7 @@ export function ReOpenSocketConnection() {
   //socketConnection.
  });
 }
+
 function OpenSocketConnection()
 {
   socketConnection = new WebSocket(WebsocketEndpoint);
@@ -166,6 +395,72 @@ function CloseSocketConnection()
  socketConnection.close();
  socketConnection = null;
 }
+
+export async function InitiateConnectionSession()
+{
+ var hubendpoint = WebsocketEndpoint + "meeting-manager";
+ console.log("session endpoint :", hubendpoint);
+ connection = new signalR.HubConnectionBuilder()
+  .withUrl(hubendpoint
+  /* , {
+   accessTokenFactory: () => userJwtToken // User's normal auth token
+  }*/
+  )
+  .withAutomaticReconnect()
+  .build();
+ connection.on("StartStream", async () => {
+  console.log("sending stream function");
+  connection.send(
+   "StreamRecording", uploadSubject
+   //StreamBuffer()
+  );
+  console.log("sent stream function");
+ });
+ connection.on("StreamSuccess", (data) => {
+
+  console.log("data sent size vs buffer size :", sessionbuffer.size, data);
+  if (Number(data) == sessionbuffer.size) {
+   console.log("resetting")
+   sessionbuffer = null;
+  }
+ });
+ await connection.start();
+}
+export async function InitiateSession(userJwtToken)
+{
+
+ await InitiateConnectionSession();
+ console.log("Sending session  start..");
+  await connection.invoke("InitiateRecordingSession", {
+   userId: UserId,
+   participantId: ParticipantId,
+   meetingId: MeetingId
+  });
+ console.log("sent session start ");
+
+}
+async function CompleteSession()
+{
+ sessionbuffer = buffer.slice(0, buffer.size);
+ buffer = new Blob([]);
+ const bytes = new Uint8Array(await sessionbuffer.arrayBuffer());
+ console.log("[StreamBuffer] Sending final bytes ..", connection.state === signalR.HubConnectionState.Connected, "buffer size : ", buffer.size," final data size :",sessionbuffer.size);
+ var data = bytesToBase64(bytes);
+
+ //  console.log("data",data);
+ await connection.invoke("StreamRecording", { Data: data, MeetingId: MeetingId });
+console.log("Completing session....");
+ await connection.invoke("CompleteRecordingSession", {
+  userId: UserId,
+  meetingId: MeetingId,
+  sessionDataSize: total_datasize
+ });
+ console.log("Completed session")
+ await RecordingSessionJSRef.invokeMethodAsync("OnJsUploadComplete");
+}
+
+
+
 
 async function UploadMediaData(data)
 {
@@ -258,84 +553,92 @@ async function ConfirmOpen()
   }
  }
 }
+async function HandleSocketStream(event) {
+ //await ConfirmOpen();
+ await RecordingSessionJSRef.invokeMethodAsync("OnJsBytesRecorded", event.data.size);
+ if (socketSessionStarted) {
+  total_datasize += event.data.size;
+  //UploadMediaData(event.data);
+  /*  if (event.data.size > 0) {
+     chunks.push(event.data);
+    }*/
+  if (event.data.size > 0 && !isFinalizing) {
+   // Combine the new data with our existing buffer
+   // We use a Blob to efficiently handle large binary data
+   // The type must match what we specified when creating the MediaRecorder
+   console.log("adding to buffer");
+   buffer = new Blob([buffer, event.data], { type: mimeType });
+   console.log("buffer size now is :", buffer.size, "total data size is  : ", total_datasize);
+   bufferSize += event.data.size;
+
+   // Keep processing chunks as long as we have enough data
+   // This ensures we maintain a consistent chunk size of 8MB (CHUNK_SIZE)
+   // which is required by Mux's direct upload API
+
+   while (bufferSize >= CHUNK_SIZE && !isuploading && socketConnection.readyState == WebSocket.OPEN) {
+    isuploading = true;
+    // Extract exactly CHUNK_SIZE bytes from the start of our buffer
+    console.log("buffer before cut: ", buffer.size);
+    const chunk = buffer.slice(0, CHUNK_SIZE);
+
+    // Keep the remainder in the buffer for the next chunk
+    buffer = buffer.slice(CHUNK_SIZE);
+    console.log("buffer cut to  size :  ", buffer.size);
+    bufferSize -= CHUNK_SIZE;
+
+    // Upload this chunk, passing false for isFinalChunk since we're still recording
+    // nextByteStart tracks where in the overall file this chunk belongs
+
+    await uploadChunk(chunk, nextByteStart, false);
+    isuploading = false;
+
+    // Increment our position tracker by the size of the chunk we just uploaded
+    nextByteStart += chunk.size;
+   }
+   // Any remaining data stays in the buffer until we get more from ondataavailable
+  }
+ }
+
+
+ mediarecorder.start(1500);
+ mediarecorder.onstop = async () => {
+  isFinalizing = true;
+  // Wait for any in-progress chunk uploads to complete
+  // Check every 100ms until all uploads are done
+  while (activeUploads > 0) {
+   await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  // If there's any remaining data in the buffer that hasn't been uploaded yet
+  // Upload it as the final chunk (isFinalChunk = true)
+  if (buffer.size > 0) {
+   console.log("uploading final bytes of the stream...");
+   var success = await uploadChunk(buffer, nextByteStart, true);
+   if (success) {
+    nextByteStart += buffer.size;
+    buffer = new Blob([], { type: mimeType });
+
+    CheckSocketCompleteSession();
+
+    await CompleteSocketSession();
+   }
+
+  }
+  isFinalizing = false;
+ }
+}
+function delay(ms) {
+ return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 async function StartMediaRecorder()
 {
  if (!mediarecorder) {
   console.log("creating a media recorder instance");
   mediarecorder = new MediaRecorder(outputStream);
+
   mediarecorder.ondataavailable = async (event) => {
-   //await ConfirmOpen();
-   await RecordingSessionJSRef.invokeMethodAsync("OnJsBytesRecorded", event.data.size);
-   if (socketSessionStarted) {
-    total_datasize += event.data.size;
-    //UploadMediaData(event.data);
-  /*  if (event.data.size > 0) {
-     chunks.push(event.data);
-    }*/
-    if (event.data.size > 0 && !isFinalizing) {
-     // Combine the new data with our existing buffer
-     // We use a Blob to efficiently handle large binary data
-     // The type must match what we specified when creating the MediaRecorder
-     console.log("adding to buffer");
-     buffer = new Blob([buffer, event.data], { type: mimeType });
-     console.log("buffer size now is :", buffer.size, "total data size is  : ", total_datasize);
-     bufferSize += event.data.size;
-
-     // Keep processing chunks as long as we have enough data
-     // This ensures we maintain a consistent chunk size of 8MB (CHUNK_SIZE)
-     // which is required by Mux's direct upload API
-     
-     while (bufferSize >= CHUNK_SIZE && !isuploading && socketConnection.readyState == WebSocket.OPEN) {
-      isuploading = true;
-      // Extract exactly CHUNK_SIZE bytes from the start of our buffer
-      console.log("buffer before cut: ",buffer.size);
-      const chunk = buffer.slice(0, CHUNK_SIZE);
-    
-      // Keep the remainder in the buffer for the next chunk
-      buffer = buffer.slice(CHUNK_SIZE);
-      console.log("buffer cut to  size :  ", buffer.size);
-      bufferSize -= CHUNK_SIZE;
-
-      // Upload this chunk, passing false for isFinalChunk since we're still recording
-      // nextByteStart tracks where in the overall file this chunk belongs
-     
-      await uploadChunk(chunk, nextByteStart, false);
-      isuploading = false;
-
-      // Increment our position tracker by the size of the chunk we just uploaded
-      nextByteStart += chunk.size;
-     }
-     // Any remaining data stays in the buffer until we get more from ondataavailable
-    }
-   }
-  };
-  mediarecorder.start(1500);
-  mediarecorder.onstop = async() =>
-  {
-   isFinalizing = true;
-   // Wait for any in-progress chunk uploads to complete
-   // Check every 100ms until all uploads are done
-   while (activeUploads > 0) {
-    await new Promise(resolve => setTimeout(resolve, 100));
-   }
-   // If there's any remaining data in the buffer that hasn't been uploaded yet
-   // Upload it as the final chunk (isFinalChunk = true)
-   if (buffer.size > 0) {
-    console.log("uploading final bytes of the stream...");
-    var success = await uploadChunk(buffer, nextByteStart, true);
-    if (success)
-    {
-     nextByteStart += buffer.size;
-     buffer = new Blob([], { type: mimeType });
-	    
-     CheckSocketCompleteSession();
-   
-     await CompleteSocketSession();
-    }
-
-   }
-   isFinalizing = false;
+   // await HandleSocketStream(event);
+   await HandleSessionData(event.data);
   };
   mediarecorder.onerror =async (event) =>
   {
@@ -343,18 +646,20 @@ async function StartMediaRecorder()
     await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingError");
    }
   }
- 
-  if (RecordingSessionJSRef) {
-   await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingStarted");
-   await ConfirmOpen();
-  }
+
+  mediarecorder.onstop =async () =>
+  {
+   isFinalizing = true;
+   await CompleteSession()
+   await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingStopped");
+  };
+
+  mediarecorder.start(1500);
+
+
  }
-}
-function CheckSocketCompleteSession()
-{
-	socketConnection.send(JSON.stringify({ "MeetingId": MeetingId, "Data": `${total_datasize}`, "RecordingId": RecordingId, "UserId": UserId, "Message": "CheckCompleteRecordingStream" }));
-}
-async function StopMediaRecorder()
+ }
+ function StopMediaRecorder()
 {
  mediarecorder.stop();
 
@@ -418,7 +723,77 @@ async function uploadChunk(chunk, byteStart, isFinalChunk)
 
  return success;
 }
+function bytesToBase64(bytes) {
+ let binary = "";
+ const len = bytes.byteLength;
 
+ for (let i = 0; i < len; i++) {
+  binary += String.fromCharCode(bytes[i]);
+ }
+
+ return btoa(binary);
+}
+
+async function HandleSessionData(data)
+{
+
+  total_datasize += data.size;
+  buffer = new Blob([buffer, data], { type: mimeType });
+ if (data.size > CHUNK_SIZE)
+ {
+  CHUNK_SIZE = CHUNK_SIZE * 2;
+ }
+ console.log("[StreamBuffer] CHUNK SIZE :", CHUNK_SIZE, "buffer size: ", buffer.size, "sessionbuffer:", sessionbuffer);
+ if (!(CHUNK_SIZE >= buffer.size || sessionbuffer)) {
+
+  console.log("[StreamBuffer]  Setting session buffer");
+  sessionbuffer = buffer.slice(0,
+   CHUNK_SIZE
+  );
+  buffer = buffer.slice(CHUNK_SIZE);
+
+ }
+ 
+ if (!sessionbuffer)
+ {
+  return;
+ }
+ if (connection.state === signalR.HubConnectionState.Connected)
+ {
+  const bytes = new Uint8Array(await sessionbuffer.arrayBuffer());
+  console.log("[StreamBuffer] Sending bytes ..", connection.state === signalR.HubConnectionState.Connected, "buffer size : ",buffer.size);
+  var data = bytesToBase64(bytes);
+  //  console.log("data",data);
+  await connection.invoke("StreamRecording", { Data: data, MeetingId: MeetingId });
+  console.log("Sent bytes");
+ }
+  //console.log("[StreamBuffer] Setting sent bytes");
+
+ }
+
+async function* StreamBuffer() {
+
+ while (CHUNK_SIZE < buffer.size) {
+  console.log("[StreamBuffer] CHUNK SIZE :", CHUNK_SIZE, "sessionbuffer:", sessionbuffer);
+  if (CHUNK_SIZE >= buffer.size || sessionbuffer) {
+   await delay(20);
+   continue;
+  }
+  console.log("[StreamBuffer]  Setting session buffer");
+  sessionbuffer = buffer.slice(0,
+   CHUNK_SIZE
+  );
+  buffer = buffer.slice(CHUNK_SIZE);
+  console.log("[StreamBuffer]  Streaming to server the bytes....");
+  yield new Uint8Array(await sessionbuffer.arrayBuffer());
+
+ }
+
+
+}
+
+
+//var composer = new StreamComposer();
 
 let canvas = null;
 let ctx = null;
@@ -450,24 +825,36 @@ function computeFitRect(srcW, srcH, dstW, dstH) {
 }
 
 function drawFrame() {
- const v = activeVideoEl;
- let fit = null;
+	const v = activeVideoEl;
+	let fit = null;
 
- if (v && v.readyState >= 2 && v.videoWidth > 0) {
-  if (v.videoWidth !== cachedSrcW || v.videoHeight !== cachedSrcH) {
-   cachedSrcW = v.videoWidth;
-   cachedSrcH = v.videoHeight;
-   cachedFit = computeFitRect(cachedSrcW, cachedSrcH, outputWidth, outputHeight);
-  }
-  fit = cachedFit;
- }
+	if (v && v.readyState >= 2 && v.videoWidth > 0) {
+		if (v.videoWidth !== cachedSrcW || v.videoHeight !== cachedSrcH) {
+			cachedSrcW = v.videoWidth;
+			cachedSrcH = v.videoHeight;
+			cachedFit = computeFitRect(cachedSrcW, cachedSrcH, outputWidth, outputHeight);
+		}
+		fit = cachedFit;
+	}
 
- const fullyCovers = fit && fit.x === 0 && fit.y === 0 && fit.w === outputWidth && fit.h === outputHeight;
- if (!fullyCovers) {
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, outputWidth, outputHeight);
+	const fullyCovers = fit && fit.x === 0 && fit.y === 0 && fit.w === outputWidth && fit.h === outputHeight;
+	if (!fullyCovers) {
+		ctx.fillStyle = '#000';
+		ctx.fillRect(0, 0, outputWidth, outputHeight);
+	}
+
+	if (fit) {
+		try {
+			ctx.drawImage(v, fit.x, fit.y, fit.w, fit.h);
+		} catch (err) {
+			console.error('drawFrame: drawImage failed, dropping this frame', err);
+			// Force a full re-evaluation of the source on the next frame instead of
+			// trusting the cached fit rect, in case the failure was caused by a
+			// stale/resized/detached video element.
+			cachedSrcW = -1;
+			cachedSrcH = -1;
+		}
  }
- if (fit) ctx.drawImage(v, fit.x, fit.y, fit.w, fit.h);
 }
 
 function cancelScheduledDraw() {

@@ -1,10 +1,14 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using StreamingSDK.Application;
 using StreamingSDK.Application.Repository.Schema;
 using StreamingSDK.Application.Service;
 using StreamingSDK.Domain.IRepository;
 using StreamingSDK.Domain.IService;
+using System.Text;
 using TrechtoStreamingSDK.Services;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Client.ViewModels;
@@ -49,7 +53,7 @@ builder.Services.AddSignalR(e =>
           e.ClientTimeoutInterval = TimeSpan.FromSeconds(45); // default ~30
           e.KeepAliveInterval = TimeSpan.FromSeconds(15);
           e.EnableDetailedErrors = true;
-          // e.MaximumReceiveMessageSize = 102400000;
+          e.MaximumReceiveMessageSize = 1024*1024*4;
 }).AddMessagePackProtocol();
 
 builder.Services.AddCors(options =>
@@ -81,7 +85,43 @@ builder.Services.AddEndpointsApiExplorer();
 
 //var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
 builder.Services.AddSwaggerGen();
-
+var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+var key = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+              options.RequireHttpsMetadata = false;
+              options.SaveToken = true;
+              options.TokenValidationParameters = new TokenValidationParameters
+              {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwtSettings["Issuer"],
+                        ValidAudience = jwtSettings["Audience"],
+                        IssuerSigningKey = new SymmetricSecurityKey(key)
+              };
+              // Enable SignalR authentication with access tokens
+              options.Events = new JwtBearerEvents
+              {
+                        OnMessageReceived = context =>
+                        {
+                                  var accessToken = context.Request.Query["access_token"];
+                                  var path = context.HttpContext.Request.Path;
+                                  //var token = context.Request.Cookies["access_token"];
+                                  // Check if the request is for SignalR
+                                  if (!string.IsNullOrEmpty(accessToken) &&
+                                  (path.StartsWithSegments($"/{HubRoutes.MeetingManager.TrimStart('/')}")
+                                        || path.StartsWithSegments($"/{HubRoutes.MeetingChat.TrimStart('/')}")))
+                                  {
+                                            context.Token = accessToken;
+                                            //context.HttpContext.User.
+                                  }
+                                  return Task.CompletedTask;
+                        }
+              };
+    });
 var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

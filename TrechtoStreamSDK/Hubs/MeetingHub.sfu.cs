@@ -112,6 +112,7 @@ namespace TrechtoStreamSDK.Hubs
                                         await MeetingsRepository.UpdateMeeting(meeting);
                               }
                               var meetingSettings = await MeetingsRepository.GetMeetingSettings(request.MeetingId);
+                              
                               //var connection = ConnectionService.ConnectionCollection.Where(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId).FirstOrDefault();
                               
                               if (participantSession is not null)
@@ -371,7 +372,7 @@ namespace TrechtoStreamSDK.Hubs
 
 
                               });
-                              await Clients.GroupExcept(request.MeetingId, new List<string> { Context.ConnectionId}).SendAsync(ClientMethods.ReceiveMemberJoined,new MemberJoinedResponse { Participant=new MeetingParticipantEntity { Id=participant.Id,UserName=participant.UserName,Camera=participant.VideoEnabled,Mic=participant.AudioEnabled,UserId=participant.UserId,Email=participant.Email,JoinTimeStamp=participant.JoinTimeStamp.UtcDateTime,MeetingId=participant.MeetingId} });
+                            //  await Clients.GroupExcept(request.MeetingId, new List<string> { Context.ConnectionId}).SendAsync(ClientMethods.ReceiveMemberJoined,new MemberJoinedResponse { Participant=new MeetingParticipantEntity { Id=participant.Id,UserName=participant.UserName,Camera=participant.VideoEnabled,Mic=participant.AudioEnabled,UserId=participant.UserId,Email=participant.Email,JoinTimeStamp=participant.JoinTimeStamp.UtcDateTime,MeetingId=participant.MeetingId} });
                               
                               await Groups.AddToGroupAsync(Context.ConnectionId, request.MeetingId);
                               
