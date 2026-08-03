@@ -190,7 +190,9 @@ namespace TrechtoStreamSDK.Client.Services
 
                     private async void MeetingServiceOnDisconnected(object? sender, EventArgs e)
                     {
+
                               if (BlazorJS is null || !IsCurrentlyRecording) return;
+                              AppLog.Log("[REC ] OnDisconnected event triggered in RecordingService .");
                               await SetDisconnected();
                     }
 
@@ -301,6 +303,10 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task SetDisconnected()
                     {
+                              if (SHOULD_RECORD==false)
+                              {
+                                        return;
+                              }
                               AppLog.Log("[REC] SetDisconnected.");
                               await ClearStreamExceptUser();
                               await BlazorJS.InvokeVoidAsync("PauseRecordingSession");
@@ -308,6 +314,10 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task SetConnected()
                     {
+                              if (SHOULD_RECORD == false)
+                              {
+                                        return;
+                              }
                               AppLog.Log("[REC] SetReConnected.");
                               
                              // await BlazorJS.InvokeVoidAsync("ResumeRecordingSession");
@@ -626,17 +636,27 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         try
                                         {
+                                                  AppLog.Log($"Removing video track for user id {peerid} from TrackMerger");
                                                   await BlazorJS.InvokeVoidAsync("RemoveAudioTrack", entry.Item2);
                                         }
-                                        catch { }
-                                        if(entry.Item1 is not null) 
+                                        catch (Exception e)
                                         {
-                                                  try 
+                                                  AppLog.Log($"Error removing audio track for user {peerid} {e!.Message}");
+                                        }
+                                        if (MemberPresenting == peerid) 
+                                        {
+                                                  if (entry.Item1 is not null)
                                                   {
-                                                           
-                                                            await BlazorJS.InvokeVoidAsync("RemoveVideoTrack", entry.Item2);
-                                                  }
-                                                  catch { }
+                                                            try
+                                                            {
+                                                                      AppLog.Log($"Removing video track for user id {peerid} from TrackMerger");
+                                                                      await BlazorJS.InvokeVoidAsync("RemoveVideoTrack", entry.Item2);
+                                                            }
+                                                            catch (Exception e)
+                                                            {
+                                                                      AppLog.Log($"Error removing video track for user {peerid} {e!.Message}");
+                                                            }
+                                                  } 
                                         }
                               }
 

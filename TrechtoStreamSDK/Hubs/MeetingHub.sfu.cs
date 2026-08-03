@@ -89,11 +89,11 @@ namespace TrechtoStreamSDK.Hubs
                     }
                     public async Task RestoreUserMeetingSession(SessionRestoreRequest request) 
                     {
+                              AppLog.Log($"Restoring user  {request.ParticipantId} {request.MeetingId}");
                               var name = request.UserName;
                               var user = await UserRepository.GetUserbyId(request.ParticipantId);
                               var id = request.ParticipantId;
                           
-                              AppLog.Log(id);
                               /*   if (ConnectionService.ConnectionCollection.Where(x => x.ConnectionId == Context.ConnectionId).Any()) 
                               {
                               }*/
@@ -265,7 +265,8 @@ namespace TrechtoStreamSDK.Hubs
                               if(participant is not null) 
                               {
                                         participant.IsWaitingRoom = true;
-                                       
+                                        await Clients.Group("server").SendAsync("CleanParticipant", new BaseServerRequestParams { MeetingId = request.MeetingId, ParticipantId = request.ParticipantId });
+
                               }
                     }
 

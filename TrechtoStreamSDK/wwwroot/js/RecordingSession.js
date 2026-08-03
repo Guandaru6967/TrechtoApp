@@ -964,6 +964,7 @@ export function AddVideoTrack(track)
 
 /** Stop drawing any video (output shows black) without affecting audio. */
 export function RemoveVideoTrack() {
+ console.log("Removing video track from Track Merger");
  drawGeneration++;
  cancelScheduledDraw();
 

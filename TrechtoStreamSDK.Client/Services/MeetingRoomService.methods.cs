@@ -51,11 +51,15 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task InvokeMemberRestore() 
                     {
-                              await connection.InvokeAsync("MemberRestore", new SessionRestoreRequest { MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
+                              await connection.InvokeAsync("MemberRestore", new SessionRestoreRequest { MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id ,});
                     }
                     public async Task InvokeRestoreMeetingSession() 
                     {
-                              await connection.InvokeAsync("RestoreUserMeetingSession",new SessionRestoreRequest { MeetingId=MeetingVM!.Meeting.Id,ParticipantId=MeetingVM!.MeetingParticipant.Id,UserName=MeetingVM.MeetingParticipant.UserName,Email=MeetingVM.MeetingParticipant.Email});
+                              await connection.InvokeAsync("RestoreUserMeetingSession",new SessionRestoreRequest {
+                                        MeetingId=MeetingVM!.Meeting.Id,
+                                        ParticipantId=MeetingVM!.MeetingParticipant.Id,
+                                        UserName=MeetingVM.MeetingParticipant.UserName,
+                                        Email=MeetingVM.MeetingParticipant.Email});
                     }
                     public async Task InvokeCreateRecvTransport()
                     {
