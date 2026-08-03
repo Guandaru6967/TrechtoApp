@@ -10,6 +10,10 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await connection!.InvokeAsync("GetParticipantProducers", new MembersStreamProducersRequest { MeetingId = MeetingVM!.Meeting.Id });
                     }
+                    public async Task InvokeGetRecordingSessionToken() 
+                    {
+                              await connection!.InvokeAsync("RequestRecordingSessionToken", new RecordingSessionTokenRequest { ParticipantId = MeetingVM!.MeetingParticipant.UserId,MeetingId=MeetingVM!.Meeting.Id });
+                    }
                     public async Task InvokeMemberPresenting(bool action)
                     {
                               if (connection!.State == HubConnectionState.Connected)
@@ -18,12 +22,11 @@ namespace TrechtoStreamSDK.Client.Services
                                         {
                                                   await connection!.InvokeAsync("MemberScreenPresent", new MemberScreenPresentRequest { Action = action, ParticipantId = MeetingVM!.MeetingParticipant.Id, MeetingId = MeetingVM!.Meeting.Id });
                                         }
-                                          
                                         catch(System.TimeoutException e)
                                         {
 
                                         }
-                    }
+                              }
                     }
                     public async Task InvokeToggleMemberStream()
                     {
@@ -46,9 +49,13 @@ namespace TrechtoStreamSDK.Client.Services
                                         }
                               }
                     }
+                    public async Task InvokeMemberRestore() 
+                    {
+                              await connection.InvokeAsync("MemberRestore", new SessionRestoreRequest { MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
+                    }
                     public async Task InvokeRestoreMeetingSession() 
                     {
-                              await connection.InvokeAsync("RestoreUserMeetingSession",new SessionRestoreRequest { MeetingId=MeetingVM!.Meeting.Id,ParticipantId=MeetingVM!.MeetingParticipant.Id});
+                              await connection.InvokeAsync("RestoreUserMeetingSession",new SessionRestoreRequest { MeetingId=MeetingVM!.Meeting.Id,ParticipantId=MeetingVM!.MeetingParticipant.Id,UserName=MeetingVM.MeetingParticipant.UserName,Email=MeetingVM.MeetingParticipant.Email});
                     }
                     public async Task InvokeCreateRecvTransport()
                     {
@@ -59,7 +66,7 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task InvokeCreateSendTransport()
                     {
-                              AppLog.Log("Creating participant transport...");
+                              AppLog.Log("Creating participant transport .");
                               await connection!.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest { IsReceiver = false, MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
                     }
                     public async Task InvokeGetRouterRtpCapabilites() 

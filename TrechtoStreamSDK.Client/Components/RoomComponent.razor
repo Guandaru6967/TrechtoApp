@@ -58,7 +58,7 @@
                                         <!--div id="grid-view" class="grid h-full w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-fr gap-4"-->
                                           <div class="flex-1 min-w-0 h-full overflow-y-auto">
                                                   <div id="grid-view" class="grid  w-full max-h-80vh gap-4 gap-y-[10vh] auto-rows-fr overflow-y-auto" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
-                                                  @foreach (var member in ViewModel.Participants)
+                                                  @foreach (var member in ViewModel!.Participants)
                                                   {
                                                             var participant = ViewModel.JoinedParticipants.Where(x => x.Id == member.ParticipantId).FirstOrDefault();
                                                           
@@ -98,7 +98,7 @@
                                                                                 }
                                                                                 @if(resolution!=0 && videoEnabled)
                                                                                 {
-                                                                                          <div class="bg-white text-center flex text-ms  text-ThemeColorA poppins-light   p-2 rounded rounded-md "> @(resolution.ToString()+"p")</div>
+                                                                                          <div class="bg-transparent  text-center flex text-ms  text-white poppins-bold   p-2 rounded rounded-md "> @(resolution.ToString()+"p")</div>
                                                                                 } @*          else
                                                                                 {
                                                                                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6  text-green-500">
@@ -195,7 +195,7 @@
                                                             <div class="absolute top-2 left-2 flex space-x-2 p-1 rounded">
                                                                       @if (resolution != 0 && videoEnabled)
                                                                       {
-                                                                                <button class="bg-white text-center flex text-ms  text-ThemeColorA poppins-light   p-2 rounded rounded-md "> @(resolution.ToString() + "p")</button>
+                                                                                <button class="bg-transparent text-center flex text-ms  text-white poppins-light   p-2 rounded rounded-md "> @(resolution.ToString() + "p")</button>
                                                                       }
                                                                       <!-- user icon, etc. -->
                                                             </div>

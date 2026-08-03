@@ -12,7 +12,6 @@ using Supabase.Gotrue;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services;
 using TrechtoStreamSDK.Client.Services;
-using TrechtoStreamSDK.Models;
 
 namespace TrechtoStreamSDK.Hubs
 {
@@ -29,37 +28,85 @@ namespace TrechtoStreamSDK.Hubs
                            
                               if(connection is not null) 
                               {
+                                        if (RecordSingleton.RecordingSession.Where(x => x.UserId == connection!.UserId).Any())
+                                        {
+                                                  var recordSession = RecordSingleton.RecordingSession.Where(x => x.UserId == connection!.UserId).FirstOrDefault();
+                                                  if (recordSession is not null)
+                                                  {
+                                                            AppLog.Log($"Setting recording session by user {recordSession.UserId} of meeting id {recordSession.MeetingId} to [RECINACTIVE].");
+                                                            recordSession.RecorderActive = false;
+                                                  }
+                                        }
+
                                         AppLog.Log($"User disconnected : {connection.UserId } {connection.ConnectionId}");
                                         await Clients.GroupExcept(connection.MeetingId, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveParticipantLeft, new MemberLeftResponse { Reason = MeetingLeaveReason.DISCONNECT, ParticipantId=connection.ParticipantId  });
-                                        await Clients.Group("server").SendAsync("CleanParticipant",new { ParticipantId = connection.ParticipantId, MeetingId = connection.MeetingId });
                                         ConnectionService.ConnectionCollection.Remove(connection);
+                                        await Clients.Group("server").SendAsync("CleanParticipant",new { ParticipantId = connection.ParticipantId, MeetingId = connection.MeetingId });
+
+                                        
                               }
-                            /*  var meeting=ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == connection!.MeetingId);
-                              if (meeting.HostId) 
+                              else 
                               {
+                                        AppLog.Log("Connection not found so meeting members not notified");
+                              }
+                            
+                              /*  var meeting=ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == connection!.MeetingId);
+                                if (meeting.HostId) 
+                                {
 
-                              }*/
+                                }*/
                     }
+                    public async Task NotifyServerProducerStopped(ProducerStoppedRequest request) 
+                    {
 
+                              var session = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId);
+                              if(session is not null)
+                              {
+                                        AppLog.Log($"Producer stopped for participant {request.ParticipantId}.");
+                                        //await Clients.Caller.SendAsync(ClientMethods.ReceiveProducerClosed, new ProducerClosedResponse { ProducerId = request.ProducerId, ParticipantId = request.ParticipantId });
+                                        await Clients.GroupExcept(session.MeetingId,new List<string> { session.ConnectionId }).SendAsync(ClientMethods.ReceiveProducerUnavailable, new ProducerUnavailableResponse { ProducerId = request.ProducerId, ParticipantId = request.ParticipantId });
+                                        await Clients.Group("server").SendAsync("ProducerClosed",new {MeetingId=request.MeetingId,ProducerId=request.ProducerId,ParticipantId=request.ParticipantId});
+                              }
+                    }
+                    public async Task UserProducerClosed(ProducerStoppedRequest request) 
+                    {
+                              await Clients.Caller.SendAsync(ClientMethods.ReceiveUserProducerClosed, new ProducerClosedResponse { ProducerId = request.ProducerId, ParticipantId = request.ParticipantId });
+                    }
+                    public async Task ConsumerCreationFailed(ConsumerFailedRequest request)
+                    {
+                              var session = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId);
+                              var member = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.MemberId );
+                              if(member is null) 
+                              {
+                                        return;
+                              }
+                             
+                              if (session is not null)
+                              {
+                                        AppLog.Log($"Consuming failed for participant {request.ParticipantId}.");
+                                        await Clients.Client(session.ConnectionId).SendAsync(ClientMethods.ReceiveConsumerFailed,new ConsumerFailedResponse { MemberId = request.MemberId,Kind=request.Kind,ProducerId=request.ProducerId });
+                              }
+                    }
                     public async Task RestoreUserMeetingSession(SessionRestoreRequest request) 
                     {
                               var name = request.UserName;
-                       
+                              var user = await UserRepository.GetUserbyId(request.ParticipantId);
                               var id = request.ParticipantId;
                           
                               AppLog.Log(id);
                               /*   if (ConnectionService.ConnectionCollection.Where(x => x.ConnectionId == Context.ConnectionId).Any()) 
                               {
                               }*/
-                              var participantSession = ConnectionService.ConnectionCollection.FirstOrDefault(x => x?.ConnectionId == Context.ConnectionId);
+                              var participantSession = ConnectionService.ConnectionCollection.FirstOrDefault(x => x?.ParticipantId == request.ParticipantId);
                               if (participantSession is null)
                               {
+                                        AppLog.Log("User session  of id {0} does not exsists creating  session", request.ParticipantId);
                                         participantSession = new ParticipantSession
                                         {
                                                   Id = id,
                                                   ParticipantId = id,
-                                                  UserName = "USR-" + request.UserName,
-                                                  Email = request.Email,
+                                                  UserName = user is null ? "USR-" + request.ParticipantId : user.UserName,
+                                                  Email = user is null ? request.Email : user.Email,
                                                   UserId = id,
                                                   IsPresenting = false,
                                                   MeetingId = request.MeetingId,
@@ -67,12 +114,19 @@ namespace TrechtoStreamSDK.Hubs
                                                   JoinTimeStamp = DateTimeOffset.Now,
                                                   VideoEnabled = true,
                                                   AudioEnabled = true,
-                                                  IsWaitingRoom = false,
-                                                  ProducerTracks = new ParticipantProducerTracks(),
-                                                  RecvTransportId = string.Empty,
-                                                  SenderTransportId=string.Empty
+                                                  IsWaitingRoom=false,
+                                                  
+
                                         };
                                         ConnectionService.ConnectionCollection.Add(participantSession);
+                              }
+                              else 
+                              {
+                                        AppLog.Log("User session  of id {0} already exsists .", request.ParticipantId);
+                                        //PATCH
+                                        //AppLog.Log("clearing participant");
+                                        //   await Clients.Group("server").SendAsync("CleanParticipant", new { ParticipantId = participantSession!.ParticipantId, MeetingId = participantSession!.MeetingId });
+
                               }
                               MeetingParticipantEntity participant = null;
                               if (participant is null)
@@ -89,6 +143,7 @@ namespace TrechtoStreamSDK.Hubs
                                                   UserName = request.UserName,
                                                   Email = request.Email
                                         };
+                                     
                               }
 
                               var meetingparticipants = ConnectionService.GetMeetingPartcipants(request.MeetingId);
@@ -112,29 +167,44 @@ namespace TrechtoStreamSDK.Hubs
                                         await MeetingsRepository.UpdateMeeting(meeting);
                               }
                               var meetingSettings = await MeetingsRepository.GetMeetingSettings(request.MeetingId);
-                              
+
                               //var connection = ConnectionService.ConnectionCollection.Where(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId).FirstOrDefault();
-                              
-                              if (participantSession is not null)
+                              AppLog.Log($"Member joined meeting {participant.UserId} {participant.Email} {participant.UserName}");
+                              await Clients.GroupExcept(meeting.Id, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveMemberJoined, new MemberJoinedResponse
                               {
-                                        AppLog.Log("clearing participant");
-                                        await Clients.Group("server").SendAsync("CleanParticipant", new { ParticipantId = participantSession!.ParticipantId, MeetingId = participantSession!.MeetingId });
-                              }
+                                        Participant = new MeetingParticipantEntity
+                                        {
+                                                  Id = participant.Id,
+                                                  UserId = participant.UserId,
+                                                  Email = participant.Email,
+                                                  Camera = participantSession.VideoEnabled,
+                                                  Mic = participantSession.AudioEnabled,
+                                                  JoinTimeStamp = participantSession.JoinTimeStamp.UtcDateTime,
+                                                  MeetingId = participantSession.MeetingId,
+                                                  Screen = participantSession.IsPresenting,
+                                                  UserName = participant.UserName,
+
+                                        },
+                              });
+
                               await Groups.AddToGroupAsync(Context.ConnectionId, request.MeetingId);
 
                     }
+                    public async Task MemberRestore(SessionRestoreRequest request) 
+                    {
+                              await Clients.GroupExcept(request.MeetingId, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveMemberRestore,new SessionRestoreResponse { MemberId=request.ParticipantId});
 
+                    }
                     public async Task ConnectMediaServer()
                     {
                               AppLog.Log("Sfu connected");
                               await Groups.AddToGroupAsync(Context.ConnectionId, "server");
-                              
                               ConnectionService.MeetingSession.Clear();
                     }
 
                     public async Task LoadRouterRtpCapabilities(RouterRtpCapabilitiesRequest request) 
                     {
-                              AppLog.Log($"Received router Rtp capabilities :  {request.RtpCapabilities} Meeting Id :{request.MeetingId}");
+                            //  AppLog.Log($"Received router Rtp capabilities :  {request.RtpCapabilities} Meeting Id :{request.MeetingId}");
                               var meetingsession = ConnectionService.MeetingSession.FirstOrDefault(x => x.Id == request.MeetingId);
                              if(meetingsession is not null) 
                               {
@@ -167,7 +237,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task CreateParticipantTransport(ParticipantTransportRequest request) 
                     {
-                              AppLog.Log("Creating participant transport");
+                              AppLog.Log($"Creating participant transport for user {request.ParticipantId}");
                               await Clients.Group("server").SendAsync("CreateParticipantTransport", request);
                     }
 
@@ -179,12 +249,13 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task CreateClientConsumerRtpParams(ServerCreateConsumerRequest request)
                     {
-                              AppLog.Log($"Client consumer params: {JsonSerializer.Serialize(request)}"); 
+                              AppLog.Log($"Client consumer param requst by  {request.ParticipantId}"); 
                               await Clients.Group("server").SendAsync("CreateClientConsumerRtpParams", request);
                     }
 
                     public async Task CreateClientProducerRtpParams(ServerCreateProducerRequest request)
                     {
+                              AppLog.Log($"Client producer param requst by  {request.ParticipantId}");
                               await Clients.Group("server").SendAsync("CreateClientProducerRtpParams", request);
                     }
 
@@ -200,12 +271,12 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task ReceiveClientTransportParamaters(ClientSenderTransportRequest request) 
                     {
-                              AppLog.Log("Received Client transport params from sfu server ");
-                              var participantSession = ConnectionService.GetSession(participantid:request.Params.ParticipantId, meetingid: request.Params.MeetingId,true);
-                              AppLog.Log("Participant session is null {}");
+                              AppLog.Log($"Received Client transport params from sfu server for participant {request.Params.ParticipantId} ");
+                              var participantSession = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.Params.ParticipantId && x.MeetingId == request.Params.MeetingId);
+                              AppLog.Log($"Participant session is null {participantSession is  null}");
                               if (participantSession is not null)
                               {
-                                        AppLog.Log($"Received transport params for receiver : {JsonSerializer.Serialize(request)} {participantSession.Id} {participantSession.ConnectionId}");
+                                     //   AppLog.Log($"Received transport params for receiver : {JsonSerializer.Serialize(request)} {participantSession.Id} {participantSession.ConnectionId}");
                                         await Clients.Client(participantSession.ConnectionId).SendAsync(ClientMethods.TransportParameters,
                                                   new ClientTransportParamsResponse
                                                   {
@@ -218,7 +289,7 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task SetClientProducerAvailable(ParticipantProducerResultRequest request)
                     {
-                              AppLog.Log($"Producer available : {JsonSerializer.Serialize(request)}");
+                              AppLog.Log($"Producer available  for user {request.ParticipantId}");
                               var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);//, meetingid: request.MeetingId,true);
                               if (request.IsAudio)
                               {
@@ -252,7 +323,7 @@ namespace TrechtoStreamSDK.Hubs
                     public async Task SetClientConsumerParams(ParticipantConsumerResultRequest request)
                     {
                               var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);
-                              AppLog.Log($"Client consumer params return : {JsonSerializer.Serialize(request)}  {JsonSerializer.Serialize(participant)}");
+                              AppLog.Log($"Client consumer params return for user {participant!.UserId} on member {request!.MemberId}");
                               if (participant is not null)
                               {
                                         await Clients.Client(participant.ConnectionId).SendAsync(ClientMethods.ReceiveConsumerParameters, new ClientConsumerRtpResponse 
@@ -642,9 +713,9 @@ namespace TrechtoStreamSDK.Hubs
                                         ParticipantId = participantId,
                                         MeetingId = meetingId
                               });*/
+
                               // Notify others
-                              await Clients.GroupExcept(request.MeetingId, new List<string> { Context.ConnectionId })
-                                  .SendAsync(ClientMethods.ReceiveParticipantLeft, new MemberLeftResponse
+                              await Clients.GroupExcept(request.MeetingId, new List<string> { Context.ConnectionId }).SendAsync(ClientMethods.ReceiveParticipantLeft, new MemberLeftResponse
                                   {
                                             Reason = MeetingLeaveReason.USER,
                                             ParticipantId = participantSession.ParticipantId,

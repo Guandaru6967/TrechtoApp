@@ -1,13 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Caching.Memory;
-using StreamingSDK.Application;
-using StreamingSDK.Application.Repository.Implementation;
 using StreamingSDK.Application.RequestSchema;
-using StreamingSDK.Application.ResponseSchema;
-using StreamingSDK.Domain.Entities;
-using StreamingSDK.Domain.Interfaces;
 using StreamingSDK.Domain.IRepository;
-using StreamingSDK.Domain.IService;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services;
 using TrechtoStreamSDK.Client.Services;
@@ -59,7 +53,7 @@ namespace TrechtoStreamSDK.Hubs
                               }
                     }
 
-                    protected void MeetingRecordSessionComplete(string meetingid) 
+    /*                protected void MeetingRecordSessionComplete(string meetingid) 
                     {
                               AppLog.Log($"Recording session for meeting {meetingid} is complete.");
                               if (RecordSingleton.RecordingSession.Where(x => x.MeetingId == meetingid).Any())
@@ -71,7 +65,7 @@ namespace TrechtoStreamSDK.Hubs
                                                   recordSession.IsOnComplete = true;
                                         }
                               }
-                    }
+                    }*/
                     protected void RecordSessionComplete(string userid)
                     {
                               AppLog.Log($"{userid} : Recordings meeting ids: {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x=>x.MeetingId).ToList()) } userids \n {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())}");

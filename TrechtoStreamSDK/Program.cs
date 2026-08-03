@@ -1,7 +1,4 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using StreamingSDK.Application;
 using StreamingSDK.Application.Repository.Schema;
@@ -48,18 +45,37 @@ builder.Services.AddRazorComponents().AddInteractiveWebAssemblyComponents().AddI
 builder.Services.AddLogging();
 builder.Services.AddSignalR(e =>
 {
-    /*      e.ClientTimeoutInterval = TimeSpan.FromSeconds(10);
+    /*      e.ClientTimeoutInterval = TimeSpan.FromSeconds(10);/
           e.KeepAliveInterval = TimeSpan.FromSeconds(5);*/
-          e.ClientTimeoutInterval = TimeSpan.FromSeconds(45); // default ~30
+          e.ClientTimeoutInterval = TimeSpan.FromSeconds(35); // default ~30
           e.KeepAliveInterval = TimeSpan.FromSeconds(15);
           e.EnableDetailedErrors = true;
-          e.MaximumReceiveMessageSize = 1024*1024*4;
+          e.MaximumReceiveMessageSize = null;// 1024*1024*4;
 }).AddMessagePackProtocol();
+
+//INT
+/*builder.Services.AddCors(options =>
+{
+          options.AddDefaultPolicy(policy => policy.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("X-Pagination").WithExposedHeaders("Access-Token"));
+});*/
+//SER
 
 builder.Services.AddCors(options =>
 {
-          options.AddDefaultPolicy(policy => policy.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("X-Pagination").WithExposedHeaders("Access-Token"));
+          options.AddPolicy("CorsPolicy", policy =>
+          {
+                    policy
+                        .WithOrigins(
+                              "https://trechtostreamapp-csc5cvfnfqeseqhw.southindia-01.azurewebsites.net/",
+                            "https://trechto.in",
+                            "https://meet.trechto.in")
+                        .AllowAnyHeader()
+                        .AllowAnyMethod()
+                        .AllowCredentials()
+                        .WithExposedHeaders("Access-Token", "X-Pagination");
+          });
 });
+
 builder.Services.AddResponseCompression(opts =>
 {
           opts.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
@@ -87,7 +103,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var key = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]);
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+/*builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
               options.RequireHttpsMetadata = false;
@@ -121,7 +137,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                                   return Task.CompletedTask;
                         }
               };
-    });
+    });*/
 var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -132,15 +148,21 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+//
 app.MapControllers();
 app.UseWebAssemblyDebugging();
 app.MapSwagger("/openapi/{documentName}.json");
 app.MapScalarApiReference("documentation", options => options.WithTitle("Trechto StreamSDK API Documentation"));
 
-/*#if RELEASE
-app.UseForwardedHeaders();
-#endif*/
+//SER
+#if RELEASE
+//app.UseForwardedHeaders();
+#endif
+
+//INT
+#if RELEASE
+app.UseHttpsRedirection();
+#endif
 
 app.UseWebSockets();
 app.Use(async (context, next) =>
@@ -177,7 +199,13 @@ app.Use(async (context, next) =>
                     catch { }*/
           }
 });
-app.UseCors(options => options.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("Access-Token").WithExposedHeaders("X-Pagination"));
+
+
+//INT
+//app.UseCors(options => options.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("Access-Token").WithExposedHeaders("X-Pagination"));
+//SER
+app.UseRouting();
+app.UseCors("CorsPolicy");
 
 app.UseAntiforgery();
 app.UseStaticFiles();

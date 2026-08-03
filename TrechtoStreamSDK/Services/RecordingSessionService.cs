@@ -92,7 +92,7 @@ namespace TrechtoStreamingSDK.Services
 
                     //  public List<byte> listbuffer { get; set; } = new List<byte>();
                     public ChunkedByteList listbuffer { get; set; } = new ChunkedByteList();
-                    public const int CHUNK_SIZE = 1024 * 1024; // 1MB
+                    public const int CHUNK_SIZE = 1024 * 512; // 1MB
                     public void ClearAll()
                     {
                               listbuffer.Clear();
@@ -189,6 +189,7 @@ namespace TrechtoStreamingSDK.Services
                     public long LastUploadLength { get; set; } = 0;
                     public string UploadPath { get; set; } = string.Empty;
                     public string filesession { get; set; } = Guid.NewGuid().ToString();
+                    public bool RecorderActive { get; set; } = false;
                     public string UserId { get; set; } = string.Empty;
                     public string MeetingId { get; set; } = string.Empty;
                     public bool HasReceivedComplete { get; set; } = false;
@@ -222,7 +223,7 @@ namespace TrechtoStreamingSDK.Services
                               if (RecordingSession.Any(x => x.MeetingId == meetingid && x.IsOnComplete == true) == false)
                               {
 
-                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, UserId = userid ,MeetingId=meetingid, UserConnectionId=connectionid};
+                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, RecorderActive=true, UserId = userid ,MeetingId=meetingid, UserConnectionId=connectionid};
                                         RecordingSession.Add(session);
                                         Console.WriteLine($"Created  recording session : {JsonSerializer.Serialize(session)}");
                               }
@@ -272,8 +273,10 @@ namespace TrechtoStreamingSDK.Services
                               content.Headers.Add("Content-Length", data.Length.ToString());
 
                               content.Headers.Add("Content-Range", contentSizeHeader);
+                              
                               CancellationToken cancellationToken = default;
                               HttpClient recordingClient = new HttpClient();
+
                               try
                               {
                                         var response = await recordingClient.PutAsync(uploadpath, content, cancellationToken);
@@ -293,6 +296,7 @@ namespace TrechtoStreamingSDK.Services
                                         AppLog.Log($"Error uploading data chunk :  {e.Message }");
                                         return false;
                               }
+                              
                               return false;
 
 
@@ -303,6 +307,10 @@ namespace TrechtoStreamingSDK.Services
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingid);
                               if (session is not null)
                               {
+                                   /*     if (session.RecorderActive == false) 
+                                        {
+                                                  return;
+                                        }*/
                                         /*
                                         var data = session.BufferManager.GetNextChunk();
                                         Console.WriteLine("Uploading data of chunk size");
@@ -346,12 +354,15 @@ namespace TrechtoStreamingSDK.Services
                     public async Task CompleteUpload(string recordingId)
                     {
 
-                              AppLog.Log($"Recording ids : {JsonSerializer.Serialize(RecordingSession.Select(x=>x.RecordingId)) } looking for {recordingId}");
+                              AppLog.Log($"Recording ids : {JsonSerializer.Serialize(RecordingSession.Select(x=>x.RecordingId )) } looking for {recordingId}");
+
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
+                              AppLog.Log("Session is null.");
                               if (session is not null)
                               {
+                                        AppLog.Log($"Uploading all remaining data available of session {session!.MediaBuffer.DataAvailable()}B  ");
                                         var data = session.MediaBuffer.GetAllRemaining();
-                                        //Console.WriteLine("Uploading data of chunk size");
+                                        Console.WriteLine($"Uploading data of chunk size {data.Length}");
                                         if (data.Length > 0)
                                         {
                                                   //     await TestSession(recordingId, session.TestData.GetAllRemaining());
@@ -438,9 +449,8 @@ namespace TrechtoStreamingSDK.Services
                                                             if (session.IsOnComplete)
                                                             {
                                                                       Console.WriteLine($"Session {session.MeetingId} has data of size {session.MediaBuffer.DataAvailable()}/{CHUNK_SIZE} ");
-                                                                      if (session.MediaBuffer.DataAvailable() >= CHUNK_SIZE)
+                                                                      if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE*2)
                                                                       {
-
                                                                                 await RecordingSessService.NextUpload(session.RecordingId);
                                                                                 continue;
                                                                       }
@@ -480,7 +490,10 @@ namespace TrechtoStreamingSDK.Services
 
                                                                       if (session.MediaBuffer.IsDataAvailable)
                                                                       {
-                                                                                await RecordingSessService.NextUpload(session.RecordingId);
+                                                                                if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE * 2)
+                                                                                {
+                                                                                          await RecordingSessService.NextUpload(session.RecordingId);
+                                                                                }
                                                                       }
                                                                       /*   var userSession = HubConnService.GetSession(userId:session.UserId,meetingid:session.MeetingId);
                                                                          if(userSession is null) 

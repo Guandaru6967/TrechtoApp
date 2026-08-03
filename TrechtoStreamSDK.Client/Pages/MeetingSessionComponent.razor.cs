@@ -36,13 +36,12 @@ namespace TrechtoStreamSDK.Client.Pages
                     {
                               await base.OnParametersSetAsync();
 #if DEBUG
-                              BaseUrl = "https://ddrqhv4g-5000.uks1.devtunnels.ms/";// "http://localhost:5181/";
+                              BaseUrl = "https://2rdcgsn2-5000.uks1.devtunnels.ms/";// "http://localhost:5181/";
 #elif RELEASE
-                              BaseUrl = "https://trechtostreamapp-csc5cvfnfqeseqhw.southindia-01.azurewebsites.net/";
-
-                              //BaseUrl = "https://82a6-105-163-2-133.ngrok-free.app/";
+                             BaseUrl = "https://meet.trechto.in/";
+                                          // BaseUrl = "https://2rdcgsn2-5000.uks1.devtunnels.ms/";
 #endif
-                              RecordService.SetBaseUrl(BaseUrl);
+                              RecordService!.SetBaseUrl(BaseUrl);
                               if (BaseUrl != string.Empty)
                               {
                                         MeetingService.BaseUrl = BaseUrl;
@@ -107,17 +106,19 @@ namespace TrechtoStreamSDK.Client.Pages
                                         ViewModel.IsJoining = true;
                                         ViewModel.IsWaitingRoom = false;
                                         await MeetingService.JoinMeeting(string.Empty, UserId);
-                                        AppLog.Log();
+                                        //AppLog.Log();
+
                                         //Remove for exported component and Ensure its there for Azure hosted
 
-/*#if RELEASE
+                                        //SER
+#if RELEASE
                                         ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
-
-#endif*/
+#endif
 
 #if DEBUG
                                         ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
 #endif
+
                                         StateHasChanged();
                                         
                               }

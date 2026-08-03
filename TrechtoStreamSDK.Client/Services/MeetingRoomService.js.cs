@@ -100,13 +100,14 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               AppLog.Log($"Adding member track  {track is null} of type {kind} {track}  participantid  : {participantid} participants : {JsonSerializer.Serialize(MeetingVM!.Participants.Select(x=>x.ParticipantId).ToList())} {JsonSerializer.Serialize(MeetingVM!.Participants.Where(x => x.ParticipantId==participantid).ToList())} ");
                               var participant = MeetingVM.Participants.Where(x => x.ParticipantId == participantid).FirstOrDefault();
-                              AppLog.Log($" Participant : {JsonSerializer.Serialize(participant)}");
-                              participant.Connecting = false;
-                              if(participant is  null) 
+                              if (participant is null)
                               {
-                                      //  throw new Exception("Participant is null .....");
+                                        //  throw new Exception("Participant is null .....");
                                         return;
                               }
+                              AppLog.Log($" Participant : {JsonSerializer.Serialize(participant)}");
+                              participant.Connecting = false;
+                        
                               if(participant.ProducerTracks is null) 
                               {
                                         return;
@@ -177,6 +178,11 @@ namespace TrechtoStreamSDK.Client.Services
                               ScreenStream = stream;
                     }
                     [JSInvokable]
+                    public async Task SetSendTransportState(bool state) 
+                    {
+                              SendTransportAvailable = false;
+                    }
+                    [JSInvokable]
                     public async Task LoadUserStream(IJSObjectReference stream)
                     {
                               AppLog.Log("Loaded CameraStream");
@@ -195,6 +201,71 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         await StreamUserMedia();
                                         await StreamScreenMedia();
+                              }
+                    }
+                    [JSInvokable]
+                    public async Task NotifyServerProducerStopped(string producerid,string kind) 
+                    {
+                              if (connection is not null)
+                              {
+                                        if (connection.State != HubConnectionState.Connected) 
+                                        {
+                                                  return;
+                                        }
+                                        await connection.InvokeAsync("NotifyServerProducerStopped", producerid, kind);
+                              }
+                              if (!SendTransportAvailable)
+                              
+                              {
+                                        await InvokeCreateSendTransport();
+                              }
+                              if (kind == "video")
+                              {
+                                        if (SendTransportAvailable)
+                                        {
+
+                                                  if (MeetingVM!.MeetingParticipant.Screen)
+                                                  {
+                                                            if (ScreenVideoTrack is not null)
+                                                            {
+                                                                      await ProduceVideoAsync(ScreenVideoTrack);
+                                                            }
+                                                  }
+                                                  else if (MeetingVM!.MeetingParticipant.Camera)
+                                                  {
+                                                            if (CameraVideoTrack is not null)
+                                                            {
+                                                                      await ProduceVideoAsync(CameraVideoTrack);
+                                                            }
+                                                  }
+                                                  else
+                                                  {
+                                                            if (CameraVideoTrack is not null)
+                                                            {
+                                                                      await ProduceVideoAsync(CameraVideoTrack);
+                                                            }
+                                                  }
+
+                                        }
+                              }
+                              else if (kind == "audio")
+                              {
+                                        if (MeetingVM!.MeetingParticipant.Mic)
+                                        {
+                                                  await OpenMic();
+                                        }
+                                        if (SendTransportAvailable)
+                                        {
+
+                                                  if (MicAudioTrack is not null)
+                                                  {
+                                                            await ProduceAudioAsync(MicAudioTrack);
+                                                  }
+                                        }
+                                        else 
+                                        {
+
+                                        }
                               }
                     }
                     [JSInvokable]

@@ -20,6 +20,10 @@ namespace TrechtoStreamSDK.Client.Services
                     public string ParticipantId { get; set; } = string.Empty;
                     public string Kind { get; set; } = string.Empty;
           }
+          public class RecordSessionTokenEventArgs : EventArgs
+          {
+                    public string Token { get; set; } = string.Empty;
+          }
           public class ParticipantPresentingArgs : EventArgs 
           {
                     public string ParticipantId { get; set; }=string.Empty;
@@ -45,6 +49,11 @@ namespace TrechtoStreamSDK.Client.Services
                     public MeetingLeaveReason Reason { get; set; } = MeetingLeaveReason.NONE;
                     public string ParticipantId { get; set; } = string.Empty;
                     public string ParticipantUserName { get; set; } = string.Empty;
+          }
+          public class MemberProducerConnectionArgs : EventArgs
+          {
+                    public string ParticipantId { get; set; } = string.Empty;
+                    public bool Active { get; set; } = false;
           }
           public partial class MeetingRoomService
           {
@@ -75,6 +84,10 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler<ParticipantStreamArgs> OnUserStreamReady;
                     public event EventHandler<DeviceErrorArgs> OnMediaDeviceError;
                     public event EventHandler<ParticipantPresentingArgs> OnMemberPresenting;
+
+                    public event EventHandler<MemberProducerConnectionArgs> OnMemberProducerConnectionArgs;
+
+                    public event EventHandler<RecordSessionTokenEventArgs> OnRecordingSessionToken;
 
                     public event EventHandler OnMemberTrackPause;
                     public event EventHandler OnMemberTrackResume;

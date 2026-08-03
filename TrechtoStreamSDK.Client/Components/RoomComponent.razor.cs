@@ -454,23 +454,23 @@ namespace TrechtoStreamSDK.Client.Components
 
                     public async Task LeaveMeeting()
                     {
-                              if (RecordService!.IsCurrentlyRecording)
+                              MeetingService.IsLeavingMeeting = true;
+                              if (RecordService!.SHOULD_RECORD)
                               {
-                                        MeetingService.IsLeavingMeeting = true;
 
                                         try
                                         {
                                                   await RecordService.StopRecordingSession();
+                                                  return;
                                         }
                                         catch
                                         {
                                                   AppLog.Log("Error stopping recording session");
                                         }
                               }
+                              await MeetingService.LeaveMeeting();
 
-                                        await MeetingService.LeaveMeeting();
 
-                              
                     }
                     
                     private void MeetingService_OnMemberTrackReady(object? sender, ParticipantTrackReadyArgs e)

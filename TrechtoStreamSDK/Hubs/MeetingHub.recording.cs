@@ -90,6 +90,7 @@ namespace TrechtoStreamSDK.Hubs
                               {
                                         AppLog.Log("Setting meeting recording on complete");
                                         session.IsOnComplete = true;
+                                       
                               }
                               var recordid = Guid.NewGuid().ToString();
                               var meeting = await MeetingsRepository.GetMeeting(request.MeetingId);
@@ -109,7 +110,7 @@ namespace TrechtoStreamSDK.Hubs
                               Console.WriteLine($"Completing stream for user id {request.UserId} meeting id : {request.MeetingId}  total size : {request.SessionDataSize} session data size:  {session!.SessionReceivedSize}\n existing meeting ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.MeetingId).ToList())} \n existing userids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())}........");
                               if (session is not null)
                               {
-
+                                        
                                         session.IsOnComplete = true;
                                         session.HasReceivedComplete = true;
                                         Console.WriteLine($"Completed stream for user id {request.UserId} {request.MeetingId}........");
@@ -119,22 +120,23 @@ namespace TrechtoStreamSDK.Hubs
                     {
                               var userid = Context.UserIdentifier;
                               var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.MeetingId == chunk.MeetingId && x.IsOnComplete == false);
-
-
                               var data = Convert.FromBase64String(chunk.Data);
                               AppLog.Log($"session data received from  {session is null} {chunk.Data.Length}");
-                              if (session is not null)
-                                        {
-                                                  //var data = Convert.FromBase64String(packetmessage.Data);
-                                                  //session.TestData.AddRange(data);
-                                                  AppLog.Log($"Appending recording  data for meeting  : {session!.MeetingId} by userid : {userid}  {data!.Length} bytes of data saved");
-                                                  // ReceviedData += messagedata.LongLength;
-                                                  session.MediaBuffer.PushChunk(data);
-                                                  session!.SessionReceivedSize += data.LongLength;
-                                                 await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
-                                        }
                               
-
+                              if (session is not null)
+                              {
+                                        if (session.RecorderActive == false)
+                                        {
+                                                  session.RecorderActive = true;
+                                        }
+                                        //var data = Convert.FromBase64String(packetmessage.Data);
+                                        //session.TestData.AddRange(data);
+                                        AppLog.Log($"Appending recording  data for meeting  : {session!.MeetingId} by userid : {userid}  {data!.Length} bytes of data saved");
+                                        // ReceviedData += messagedata.LongLength;
+                                        session.MediaBuffer.PushChunk(data);
+                                        session!.SessionReceivedSize += data.LongLength;
+                                        await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
+                              }
                               /*session!.IsOnComplete = true;
                               session!.HasReceivedComplete = true;*/
 

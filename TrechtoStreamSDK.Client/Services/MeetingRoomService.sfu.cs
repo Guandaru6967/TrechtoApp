@@ -60,25 +60,29 @@ namespace TrechtoStreamSDK.Client.Services
                          
                     }
                   
-               
+                   
 
                     public async Task CreateDeviceAsync()
                     {
                               
-                              await JSModule.InvokeVoidAsync("CreateDevice");
+                              await JSModule!.InvokeVoidAsync("CreateDevice");
                     }
-
+                    public async Task CloseConsumer(string producerid) 
+                    {
+                              await JSModule!.InvokeVoidAsync("CloseConsumerOfProducerId", producerid);
+                    }
                     public async Task ProcessTransportParamsAsync(bool isreceiver,string transportparams) 
                     {
                               if (isreceiver)
                               {
                                         await CreateRecvTransportAsync(transportparams);
-                                        SendTransportAvailable = true;
+                                        RecvTransportAvailable = true;
                               }
                               else
                               {
                                         await CreateSendTransportAsync(transportparams);
-                                        RecvTransportAvailable= true;
+                 
+                                        SendTransportAvailable = true;
                               }
                              
                     }
@@ -151,6 +155,7 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task CloseAllProducers() 
                     {
+                              
                               await JSModule!.InvokeVoidAsync("CloseAllProducers");
                     }
                     public async Task CloseAudioProducers()
