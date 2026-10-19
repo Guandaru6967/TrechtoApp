@@ -5,6 +5,7 @@ using StreamingSDK.Application.RequestSchema;
 using StreamingSDK.Domain.Entities;
 using StreamingSDK.Domain.Interfaces;
 using StreamingSDK.Domain.IRepository;
+using Supabase.Gotrue;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.WebSockets;
@@ -13,6 +14,7 @@ using System.Text.Json;
 using TrechtoStreamingSDK.Services.VideoStorage;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Models;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace TrechtoStreamingSDK.Services
 {
@@ -29,59 +31,113 @@ namespace TrechtoStreamingSDK.Services
           public class ChunkedByteList
           {
                     private readonly List<byte[]> _chunks = new();
+                    private readonly object _sync = new();
                     private int _count;
 
-                    public int Count => _count;
+                    public int Count
+                    {
+                              get
+                              {
+                                        lock (_sync)
+                                        {
+                                                  return _count;
+                                        }
+                              }
+                    }
+
                     public byte[] TakeAll(bool clearAfter = true)
                     {
-                              if (_count == 0)
-                                        return System.Array.Empty<byte>();
-
-                              var result = new byte[_count];
-                              int offset = 0;
-
-                              foreach (var chunk in _chunks)
+                              lock (_sync)
                               {
-                                        Buffer.BlockCopy(chunk, 0, result, offset, chunk.Length);
-                                        offset += chunk.Length;
+                                        if (_count == 0)
+                                                  return System.Array.Empty<byte>();
+
+                                        var result = new byte[_count];
+                                        int offset = 0;
+
+                                        foreach (var chunk in _chunks)
+                                        {
+                                                  Buffer.BlockCopy(chunk, 0, result, offset, chunk.Length);
+                                                  offset += chunk.Length;
+                                        }
+
+                                        if (clearAfter)
+                                        {
+                                                  _chunks.Clear();
+                                                  _count = 0;
+                                        }
+
+                                        return result;
                               }
-
-                              if (clearAfter)
-                                        Clear();
-
-                              return result;
                     }
 
                     public void Clear()
                     {
-                              _chunks.Clear();
-                              _count = 0;
+                              lock (_sync)
+                              {
+                                        _chunks.Clear();
+                                        _count = 0;
+                              }
                     }
+
                     public void AddRange(byte[] data)
                     {
-                              _chunks.Add(data);
-                              _count += data.Length;
+                              if (data.Length == 0)
+                                        return;
+
+                              lock (_sync)
+                              {
+                                        _chunks.Add(data);
+                                        _count += data.Length;
+                              }
+                    }
+
+                    public byte[] Peek(int n)
+                    {
+                              lock (_sync)
+                              {
+                                        if (n < 0 || n > _count)
+                                                  throw new ArgumentOutOfRangeException(nameof(n));
+
+                                        var result = new byte[n];
+                                        int copied = 0;
+                                        for (int index = 0; copied < n; index++)
+                                        {
+                                                  var chunk = _chunks[index];
+                                                  int toCopy = Math.Min(chunk.Length, n - copied);
+                                                  Buffer.BlockCopy(chunk, 0, result, copied, toCopy);
+                                                  copied += toCopy;
+                                        }
+                                        return result;
+                              }
+                    }
+
+                    public void RemovePrefix(int n)
+                    {
+                              lock (_sync)
+                              {
+                                        if (n < 0 || n > _count)
+                                                  throw new ArgumentOutOfRangeException(nameof(n));
+
+                                        int remaining = n;
+                                        while (remaining > 0)
+                                        {
+                                                  var current = _chunks[0];
+                                                  int toRemove = Math.Min(current.Length, remaining);
+                                                  if (toRemove < current.Length)
+                                                            _chunks[0] = current[toRemove..];
+                                                  else
+                                                            _chunks.RemoveAt(0);
+                                                  remaining -= toRemove;
+                                        }
+                                        _count -= n;
+                              }
                     }
 
                     public byte[] Take(int n)
                     {
-                              var result = new byte[n];
-                              int copied = 0;
-
-                              while (copied < n && _chunks.Count > 0)
-                              {
-                                        var current = _chunks[0];
-                                        int toCopy = Math.Min(current.Length, n - copied);
-                                        Buffer.BlockCopy(current, 0, result, copied, toCopy);
-
-                                        copied += toCopy;
-                                        if (toCopy < current.Length)
-                                                  _chunks[0] = current[toCopy..];
-                                        else
-                                                  _chunks.RemoveAt(0);
-                              }
-
-                              _count -= n;
+                              var result = Peek(n);
+                              RemovePrefix(n);
                               return result;
                     }
           }
@@ -142,9 +198,21 @@ namespace TrechtoStreamingSDK.Services
                     {
                               return listbuffer.TakeAll();
                     }
+                    public byte[] PeekAll()
+                    {
+                              return listbuffer.Peek(listbuffer.Count);
+                    }
                     public byte[] GetNextChunk()
                     {
                               return listbuffer.Take(CHUNK_SIZE);
+                    }
+                    public byte[] PeekNextChunk()
+                    {
+                              return listbuffer.Peek(CHUNK_SIZE);
+                    }
+                    public void DiscardUploadedChunk(int length)
+                    {
+                              listbuffer.RemovePrefix(length);
                     }
 
                     /*     public byte[] GetChunk() 
@@ -179,6 +247,7 @@ namespace TrechtoStreamingSDK.Services
 
           public class RecordSession
           {
+                    public string LastChunkId { get; set; } = string.Empty;
                     public ListChunkBuffer MediaBuffer { get; set; } = new ListChunkBuffer();
                     public string Id { get; set; } = Guid.NewGuid().ToString();
                     public long SessionDataSize { get; set; } = 0;
@@ -236,7 +305,6 @@ namespace TrechtoStreamingSDK.Services
                               Console.WriteLine($"Recording Sessions A {JsonSerializer.Serialize(RecordingSession.Select(x => x.RecordingId))} {session!.SessionReceivedSize}/{session.SessionDataSize} : {session.LastUploadLength}");
                               if (session is not null) 
                               {
-                                        
                                         if (session.HasData) 
                                         {
                                                   return;
@@ -325,16 +393,17 @@ namespace TrechtoStreamingSDK.Services
                                         }*/
                                         if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE)
                                         {
-
-                                                  var data = session.MediaBuffer.GetNextChunk();
+                                                  var data = session.MediaBuffer.PeekNextChunk();
                                                   bool isUploaded = await UploadData(session.LastUploadLength, data, session.UploadPath, false);
                                                   if (isUploaded)
                                                   {
+                                                            session.MediaBuffer.DiscardUploadedChunk(data.Length);
                                                             session.LastUploadLength += data.LongLength;
+                                                            await WriteToFile(session.RecordingId, data);
                                                   }
 
-
                                         }
+                                       
                               }
                     }
 
@@ -351,33 +420,50 @@ namespace TrechtoStreamingSDK.Services
                               }
                     }
 
-                    public async Task CompleteUpload(string recordingId)
+                    public async Task<bool> CompleteUpload(string recordingId)
                     {
-
-                              AppLog.Log($"Recording ids : {JsonSerializer.Serialize(RecordingSession.Select(x=>x.RecordingId )) } looking for {recordingId}");
-
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
-                              AppLog.Log("Session is null.");
-                              if (session is not null)
+                              if (session is null)
                               {
-                                        AppLog.Log($"Uploading all remaining data available of session {session!.MediaBuffer.DataAvailable()}B  ");
-                                        var data = session.MediaBuffer.GetAllRemaining();
-                                        Console.WriteLine($"Uploading data of chunk size {data.Length}");
-                                        if (data.Length > 0)
-                                        {
-                                                  //     await TestSession(recordingId, session.TestData.GetAllRemaining());
-                                                  //await AppendBlobSession(recordingId, data);
-                                                  //return;
-                                                  bool isUploaded = await UploadData(session.LastUploadLength, data, session.UploadPath, true);
-                                                  if (isUploaded)
-                                                  {
-                                                            session.LastUploadLength += data.LongLength;
-                                                  }
-
-                                        }
+                                        return false;
                               }
-                    }
 
+                              var available = session.MediaBuffer.DataAvailable();
+                              if (available == 0)
+                              {
+                                        return true;
+                              }
+
+                              if (available > int.MaxValue)
+                              {
+                                        throw new InvalidOperationException($"Recording {recordingId} has too much buffered data for a single final upload.");
+                              }
+
+                              var data = session.MediaBuffer.PeekAll();
+                              bool isUploaded = await UploadData(session.LastUploadLength, data, session.UploadPath, true);
+                              if (!isUploaded)
+                              {
+                                        return false;
+                              }
+
+                              session.MediaBuffer.DiscardUploadedChunk(data.Length);
+                              session.LastUploadLength += data.LongLength;
+                              await WriteToFile(session.RecordingId, data);
+                              return true;
+                    }
+                    public async Task WriteToFile(string sessionid,byte[] data) 
+                    {
+#if RELEASE
+                              return;
+#endif
+                              await using var file = new FileStream(
+sessionid + ".webm",
+   FileMode.Append,
+   FileAccess.Write
+);
+
+                              await file.WriteAsync(data);
+                    }
                     public async Task ClearUpload(string recordingId)
                     {
 
@@ -407,15 +493,21 @@ namespace TrechtoStreamingSDK.Services
           public class RecordingBackgroundService : BackgroundService
           {
                     private RecordingSingleton RecordingSessService { get; set; }
+                    private readonly ILogger<RecordingBackgroundService> _logger;
+
                     IMeetingsRepository MeetingsRepository { get; set; }
+
                     IConfiguration Configuration { get; set; }
+
                     IHubConnectionService HubConnService { get; set; }
-                    public RecordingBackgroundService(RecordingSingleton service, IMeetingsRepository meetingrepo, IConfiguration configuration, IHubConnectionService hubConnService)
+
+                    public RecordingBackgroundService(RecordingSingleton service, IMeetingsRepository meetingrepo, IConfiguration configuration, IHubConnectionService hubConnService, ILogger<RecordingBackgroundService> logger)
                     {
                               RecordingSessService = service;
                               MeetingsRepository = meetingrepo;
                               Configuration = configuration;
                               HubConnService = hubConnService;
+                              _logger = logger;
                               /// throw new Exception("");
                     }
                    
@@ -425,88 +517,69 @@ namespace TrechtoStreamingSDK.Services
                     }
                     public long CHUNK_SIZE = 1024 * 1024 * 2;
 
-
-
-                  
-
                     // This runs in the background when the host starts
                     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
                     {
-                              Console.WriteLine("Creating bg task");
                               RecordingSessService.OnMeetingStreamComplete += RecordingSessServiceOnMeetingStreamComplete;
-                              var threading = new Thread(async () =>
+                              try
                               {
                                         while (!stoppingToken.IsCancellationRequested)
                                         {
-                                                  foreach (var sessionId in RecordingSessService.RecordingSession.Select(x => x.Id).ToList())
+                                                  foreach (var session in RecordingSessService.RecordingSession.ToArray())
                                                   {
-                                                            var session = RecordingSessService.RecordingSession.FirstOrDefault(x => x.Id == sessionId);
-                                                            if (session is null)
+                                                            try
                                                             {
-                                                                      continue;
-                                                            }
-                                                            //Sets data to MediaProcessor Buffer
-                                                            if (session.IsOnComplete)
-                                                            {
-                                                                      Console.WriteLine($"Session {session.MeetingId} has data of size {session.MediaBuffer.DataAvailable()}/{CHUNK_SIZE} ");
-                                                                      if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE*2)
-                                                                      {
-                                                                                await RecordingSessService.NextUpload(session.RecordingId);
-                                                                                continue;
-                                                                      }
-                                                                      else
-                                                                      {
-                                                                                Console.WriteLine($"Uploading all data available in session  {session.MeetingId}/{session.RecordingId} since [COMPLETE].");
-                                                                                await RecordingSessService.CompleteUpload(session.RecordingId);
-                                                                      }
-
-                                                                      /* VideoConcatenator.VideoCombine(session.filesession, session.RecordingId);
-                                                                                await VideoConcatenator.UploadFile(session.RecordingId, session.UploadPath);
-                                                                                VideoConcatenator.DeleteFiles(session.filesession);*/
-                                                                      if (session.RecordingId != string.Empty)
-                                                                      {
-                                                                                var recording = await MeetingsRepository.GetMeetingRecording(session.RecordingId);
-                                                                                if (recording is not null)
-                                                                                {
-                                                                                          Console.WriteLine("Meeting restored ...");
-                                                                                          recording.EndTime = DateTime.UtcNow;
-                                                                                          //recording.Duration = (recording.EndTime - recording.StartTime).TotalSeconds;
-                                                                                          recording.State = RecordingStatus.COMPLETE;
-                                                                                          await MeetingsRepository.UpdateMeetingRecording(recording);
-                                                                                }
-
-                                                                      }
-                                                                      Console.WriteLine($"Removing Recording session");
-
-                                                                      //        Console.WriteLine($"Session list {JsonSerializer.Serialize(RecordingSessService.RecordingSession.ToList())}");
-
-                                                                      RecordingSessService.RemoveRecordingSession(session.RecordingId);
-                                                                      
-                                                                      continue;
-                                                            }
-                                                            else
-                                                            {
-
-
-                                                                      if (session.MediaBuffer.IsDataAvailable)
+                                                                      if (session.IsOnComplete)
                                                                       {
                                                                                 if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE * 2)
                                                                                 {
                                                                                           await RecordingSessService.NextUpload(session.RecordingId);
+                                                                                          continue;
                                                                                 }
+
+                                                                                bool uploaded = await RecordingSessService.CompleteUpload(session.RecordingId);
+                                                                                if (!uploaded)
+                                                                                {
+                                                                                          _logger.LogWarning("Final recording upload failed for recording {RecordingId}; buffered data will be retried.", session.RecordingId);
+                                                                                          continue;
+                                                                                }
+
+                                                                                if (!string.IsNullOrEmpty(session.RecordingId))
+                                                                                {
+                                                                                          var recording = await MeetingsRepository.GetMeetingRecording(session.RecordingId);
+                                                                                          if (recording is not null)
+                                                                                          {
+                                                                                                    recording.EndTime = DateTime.UtcNow;
+                                                                                                    recording.State = RecordingStatus.COMPLETE;
+                                                                                                    await MeetingsRepository.UpdateMeetingRecording(recording);
+                                                                                          }
+                                                                                }
+
+                                                                                RecordingSessService.RemoveRecordingSession(session.RecordingId);
+                                                                                continue;
                                                                       }
-                                                                      /*   var userSession = HubConnService.GetSession(userId:session.UserId,meetingid:session.MeetingId);
-                                                                         if(userSession is null) 
-                                                                         {
-                                                                                   Console.WriteLine($"User session not found for user {session.UserId}, marking recording complete!");
-                                                                                   RecordingSessService.SetRecordingComplete(session.MeetingId);
-                                                                         }*/
+
+                                                                      if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE * 2)
+                                                                      {
+                                                                                await RecordingSessService.NextUpload(session.RecordingId);
+                                                                      }
+                                                            }
+                                                            catch (Exception exception)
+                                                            {
+                                                                      _logger.LogError(exception, "Recording background processing failed for recording {RecordingId} in meeting {MeetingId}; processing will retry.", session.RecordingId, session.MeetingId);
                                                             }
                                                   }
-                                         }
 
-                              });
-                              threading.Start();
+                                                  await Task.Delay(TimeSpan.FromMilliseconds(500), stoppingToken);
+                                        }
+                              }
+                              catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                              {
+                              }
+                              finally
+                              {
+                                        RecordingSessService.OnMeetingStreamComplete -= RecordingSessServiceOnMeetingStreamComplete;
+                              }
                     }
 
                     private async Task MuxAssetDelete(string assetid)
@@ -547,6 +620,7 @@ namespace TrechtoStreamingSDK.Services
           /// 
           /// </summary>
           /// 
+          [Obsolete("This is no longer needed.")]
           public class RecordingSessionService : IRecordingSessionWebSocketHandler
           {
                     IConfiguration Configuration { get; set; }
@@ -590,7 +664,7 @@ namespace TrechtoStreamingSDK.Services
                                                   max_resolution_tier = "1080p",
                                                   passthrough = meetingTitle
                                         },
-                                        cors_origin = "https://trechto.com"
+                                        cors_origin = "https://meet.trecho.in"
                               };
 
                               string jsonPayload = JsonSerializer.Serialize(requestData);

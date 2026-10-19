@@ -1,0 +1,654 @@
+/* Trechto meeting-room design layer.
+   App.razor loads this file after tailwindoutput.css, so these component styles
+   intentionally live here and do not require a Tailwind rebuild. */
+:root {
+  --trechto-blue: #0642a0;
+  --trechto-blue-deep: #082d68;
+  --trechto-ink: #172944;
+  --trechto-muted: #718096;
+  --trechto-line: rgba(122, 145, 180, 0.20);
+  --trechto-surface: rgba(255, 255, 255, 0.88);
+  --trechto-shadow: 0 16px 48px rgba(18, 42, 82, 0.10);
+}
+
+/* ---- Meeting canvas and top bar ---- */
+.trechto-room {
+  width: 100%;
+  height: 100dvh !important;
+  min-height: 540px !important;
+  color: var(--trechto-ink);
+  background: #f3f6fb;
+  overflow: hidden;
+}
+
+.trechto-room .trechto-room__viewport {
+  width: 100%;
+  height: 100dvh;
+  min-height: 540px;
+  background:
+    radial-gradient(ellipse at 4% 0%, rgba(189, 217, 255, 0.36), transparent 36%),
+    radial-gradient(ellipse at 98% 100%, rgba(6, 66, 160, 0.055), transparent 30%),
+    linear-gradient(135deg, #f9fbff 0%, #f3f6fb 52%, #f7f9fd 100%);
+}
+
+.trechto-room .trechto-room__topbar {
+  min-height: 76px;
+  padding: 16px clamp(14px, 2.4vw, 34px);
+  gap: 14px;
+  z-index: 35;
+}
+
+.trechto-room .trechto-room__meeting-info {
+  min-width: 0;
+  max-width: min(72vw, 720px);
+  min-height: 46px;
+  gap: 11px;
+  padding: 9px 17px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 7px 24px rgba(20, 45, 82, 0.08);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.trechto-room .trechto-room__meeting-info span:nth-of-type(1) {
+  color: #30415c;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trechto-room .trechto-room__meeting-title {
+  min-width: 0;
+  max-width: min(42vw, 420px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #40516c;
+}
+
+.trechto-room .trechto-room__meeting-separator { flex: 0 0 1px; }
+.trechto-room .trechto-room__participant-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 5px;
+  min-width: 30px;
+  color: #526783;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.trechto-room .trechto-room__participant-count svg { width: 15px; height: 15px; color: #6e86a7; }
+
+.trechto-room .trechto-room__live-dot {
+  position: relative;
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.10);
+}
+
+.trechto-room .trechto-room__view-toggle {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  color: #344a69;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 7px 24px rgba(20, 45, 82, 0.08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.trechto-room .trechto-room__view-toggle:hover {
+  transform: translateY(-2px);
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(20, 45, 82, 0.13);
+}
+
+.trechto-room .trechto-room__view-toggle:focus-visible,
+.trechto-room .trechto-room__controls button:focus-visible,
+.trechto-chat button:focus-visible,
+.trechto-toast__dismiss:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.38);
+  outline-offset: 3px;
+}
+
+/* Main stage leaves dependable space for the floating toolbar. */
+.trechto-room .trechto-room__main {
+  min-height: 0;
+  padding: 88px clamp(12px, 2.2vw, 30px) 108px;
+  gap: clamp(14px, 1.6vw, 24px);
+}
+
+.trechto-room .trechto-room__grid-scroll {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 4px 3px 12px;
+}
+
+.trechto-room #grid-view.trechto-room__grid {
+  display: grid;
+  width: 100%;
+  max-height: none;
+  height: auto;
+  min-height: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 520px));
+  grid-auto-rows: max-content;
+  justify-content: center;
+  align-content: safe center;
+  gap: clamp(24px, 2vw, 36px);
+  padding: 2px 4px 18px;
+  overflow: visible;
+}
+
+/* When chat is open, use flexible tracks so a narrow remaining stage can still show two participants side-by-side. */
+.trechto-room .trechto-room__grid-scroll--chat-open #grid-view.trechto-room__grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.trechto-room .trechto-room__grid-scroll::-webkit-scrollbar,
+.trechto-room .trechto-room__participant-rail::-webkit-scrollbar,
+.trechto-chat .trechto-chat__messages::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.trechto-room .trechto-room__grid-scroll::-webkit-scrollbar-thumb,
+.trechto-room .trechto-room__participant-rail::-webkit-scrollbar-thumb,
+.trechto-chat .trechto-chat__messages::-webkit-scrollbar-thumb {
+  border-radius: 20px;
+  background: rgba(91, 118, 158, 0.25);
+}
+
+.trechto-room .trechto-room__grid-scroll::-webkit-scrollbar-thumb:hover,
+.trechto-room .trechto-room__participant-rail::-webkit-scrollbar-thumb:hover,
+.trechto-chat .trechto-chat__messages::-webkit-scrollbar-thumb:hover {
+  background: rgba(91, 118, 158, 0.42);
+}
+
+/* ---- Participant cards: generous spacing, cinematic video, legible labels ---- */
+.trechto-room .trechto-room__tile,
+.trechto-room .trechto-room__mini-tile {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 20px !important;
+  background: #0d1b33;
+  box-shadow: 0 12px 32px rgba(23, 41, 68, 0.13) !important;
+  transform: translateZ(0);
+  transition: transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms ease, border-color 220ms ease;
+}
+
+.trechto-room .trechto-room__tile {
+  width: 100%;
+  max-width: 100% !important;
+  justify-self: stretch;
+  cursor: pointer;
+}
+
+.trechto-room .trechto-room__tile:hover,
+.trechto-room .trechto-room__mini-tile:hover {
+  transform: translateY(-3px);
+  border-color: rgba(189, 217, 255, 0.95);
+  box-shadow: 0 19px 42px rgba(15, 43, 91, 0.19) !important;
+}
+
+.trechto-room .trechto-room__tile::after,
+.trechto-room .trechto-room__mini-tile::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 16, 36, 0.18) 0%, transparent 28%, transparent 58%, rgba(4, 16, 36, 0.63) 100%);
+}
+
+.trechto-room .trechto-room__video,
+.trechto-room .trechto-room__mini-video {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  border-radius: inherit !important;
+  background: #081a36;
+  object-fit: cover;
+}
+
+.trechto-room .trechto-room__tile > .absolute,
+.trechto-room .trechto-room__mini-tile > .absolute {
+  z-index: 2;
+}
+
+.trechto-room .trechto-room__tile > .absolute.top-2.left-2,
+.trechto-room .trechto-room__tile > .absolute.top-2.right-2 {
+  top: 12px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(8, 20, 43, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.trechto-room .trechto-room__tile > .absolute.top-2.left-2 { left: 12px; }
+.trechto-room .trechto-room__tile > .absolute.top-2.right-2 { right: 12px; }
+.trechto-room .trechto-room__tile > .absolute.top-2 svg { width: 18px; height: 18px; }
+
+.trechto-room .trechto-room__nameplate {
+  max-width: calc(100% - 88px);
+  left: 13px;
+  bottom: 12px;
+  padding: 7px 11px;
+  overflow: hidden;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px !important;
+  background: rgba(7, 19, 40, 0.62) !important;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.trechto-room .trechto-room__nameplate span { color: inherit !important; }
+
+.trechto-room .trechto-room__tile-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 35px;
+  min-height: 35px;
+  right: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.23);
+  border-radius: 10px !important;
+  color: #fff !important;
+  background: rgba(7, 19, 40, 0.65) !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,.16);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0;
+  cursor: pointer;
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  transition: opacity 160ms ease, transform 160ms ease, background 160ms ease;
+}
+
+.trechto-room .trechto-room__tile:hover .trechto-room__tile-action,
+.trechto-room .trechto-room__mini-tile:hover .trechto-room__tile-action,
+.trechto-room .trechto-room__tile-action:focus-visible { opacity: 1 !important; }
+.trechto-room .trechto-room__tile-action:hover { transform: translateY(-1px); background: var(--trechto-blue) !important; }
+
+.trechto-room .trechto-room__placeholder,
+.trechto-room .trechto-room__stage-placeholder {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  place-items: center;
+  border-radius: inherit !important;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(66, 121, 204, 0.32), transparent 37%),
+    linear-gradient(140deg, #102d5a, #07152b 80%) !important;
+}
+
+.trechto-room .trechto-room__avatar,
+.trechto-room .trechto-room__stage-placeholder > div {
+  display: grid;
+  width: clamp(76px, 9vw, 118px);
+  height: auto;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 50%;
+  color: #fff !important;
+  background: linear-gradient(145deg, #3476d3, #0642a0) !important;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255,255,255,.24);
+  font-size: clamp(30px, 3.2vw, 46px);
+  font-weight: 600;
+}
+
+.trechto-room .trechto-room__avatar > div,
+.trechto-room .trechto-room__stage-placeholder > div > div {
+  color: #fff !important;
+  font-size: inherit;
+  line-height: 1;
+}
+
+/* ---- Spotlight mode: large stage plus a stable participant rail ---- */
+.trechto-room .trechto-room__spotlight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: clamp(14px, 1.7vw, 24px);
+  min-width: 0;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.trechto-room .trechto-room__stage {
+  width: 100% !important;
+  height: 100%;
+  min-width: 0;
+  min-height: 0 !important;
+  padding: 0 !important;
+  aspect-ratio: auto;
+  align-self: stretch;
+  justify-self: stretch;
+  border-radius: 20px;
+  background: #09182f;
+  box-shadow: var(--trechto-shadow);
+}
+
+.trechto-room .trechto-room__stage-video {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100%;
+  border-radius: 20px !important;
+  object-fit: cover;
+  background: #09182f;
+}
+
+.trechto-room .trechto-room__stage-video[data-screen-sharing="true"] { object-fit: contain; }
+.trechto-room .trechto-room__stage-placeholder { border-radius: 20px !important; }
+.trechto-room .trechto-room__stage > .absolute { z-index: 2; }
+
+.trechto-room .trechto-room__participant-rail {
+  width: 210px;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 5px 10px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 13px;
+  scrollbar-gutter: stable;
+}
+
+.trechto-room .trechto-room__mini-tile {
+  width: 100%;
+  min-height: 0 !important;
+  height: auto;
+  flex: 0 0 auto;
+  cursor: pointer;
+  border-radius: 15px !important;
+}
+
+.trechto-room .trechto-room__mini-video { border-radius: inherit !important; }
+.trechto-room .trechto-room__mini-tile .trechto-room__nameplate { left: 8px; bottom: 8px; padding: 5px 8px; font-size: 10px; }
+.trechto-room .trechto-room__mini-tile .trechto-room__tile-action { right: 7px; bottom: 7px; min-width: 29px; min-height: 29px; }
+
+/* ---- Floating call controls ---- */
+.trechto-room .trechto-room__controls-wrap {
+  z-index: 40;
+  padding: 0 12px max(18px, env(safe-area-inset-bottom));
+}
+
+.trechto-room .trechto-room__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(94vw, 650px);
+  padding: 10px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 21px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 15px 40px rgba(16, 39, 76, 0.17), 0 2px 6px rgba(16, 39, 76, 0.04);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  scrollbar-width: none;
+}
+
+.trechto-room .trechto-room__controls::-webkit-scrollbar { display: none; }
+
+.trechto-room .trechto-room__controls > button {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 47px;
+  height: 47px;
+  min-width: 47px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  color: #2d3f5b;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.trechto-room .trechto-room__controls > button:hover {
+  color: var(--trechto-blue);
+  background: #edf4ff;
+  border-color: #d9e8ff;
+  transform: translateY(-2px);
+}
+
+.trechto-room .trechto-room__controls > button:active { transform: translateY(0) scale(.96); }
+.trechto-room .trechto-room__controls > button svg { width: 21px; height: 21px; transition: color 160ms ease; }
+.trechto-room .trechto-room__controls > button:hover svg { color: var(--trechto-blue) !important; }
+.trechto-room .trechto-room__controls > .bg-primary-100 { color: var(--trechto-blue); background: #eaf2ff; border-color: #d4e4ff; }
+.trechto-room .trechto-room__controls > .bg-danger-500 {
+  width: auto;
+  min-width: 98px;
+  padding: 0 17px;
+  color: #fff;
+  border-color: #d92e3a;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #ec4652, #d92e3a);
+  box-shadow: 0 7px 17px rgba(217, 46, 58, 0.24);
+}
+.trechto-room .trechto-room__controls > .bg-danger-500:hover { color: #fff; background: #c92532; border-color: #c92532; }
+.trechto-room .trechto-room__controls > .w-px { height: 26px; margin: 0 2px; background: #dbe3ef; }
+
+/* ---- Chat panel ---- */
+.trechto-room .trechto-chat {
+  display: flex !important;
+  flex-direction: column;
+  width: clamp(292px, 27vw, 350px);
+  max-width: 36vw;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.9);
+  border-radius: 21px !important;
+  background: rgba(255,255,255,.88);
+  box-shadow: 0 14px 40px rgba(20, 45, 82, .10) !important;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  animation: trechto-panel-in 220ms ease both;
+}
+
+.trechto-chat .trechto-chat__header {
+  min-height: 82px;
+  padding: 19px 18px;
+  border-bottom: 1px solid #eaf0f7;
+  background: rgba(255,255,255,.72);
+}
+.trechto-chat .trechto-chat__header > div > div { color: var(--trechto-ink); font-size: 17px; font-weight: 700; letter-spacing: -.025em; }
+.trechto-chat .trechto-chat__header span { color: #718096; font-size: 11px; line-height: 1.4; }
+.trechto-chat .trechto-chat__header button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; }
+.trechto-chat .trechto-chat__messages { display: flex; flex-direction: column; gap: 18px; padding: 18px 14px; overscroll-behavior: contain; }
+.trechto-chat .trechto-chat__message { align-items: flex-start; max-width: 100%; animation: trechto-message-in 180ms ease both; }
+.trechto-chat .trechto-chat__message > div:first-child { display: grid; place-items: center; width: 33px; height: 33px; flex: 0 0 33px; border: 1px solid #dce8fa; border-radius: 12px; color: var(--trechto-blue); background: #edf4ff; }
+.trechto-chat .trechto-chat__message > div:nth-child(2) { min-width: 0; max-width: calc(100% - 45px); }
+.trechto-chat .trechto-chat__message > div:nth-child(2) > div:first-child { min-height: 18px; gap: 8px; }
+.trechto-chat .trechto-chat__message > div:nth-child(2) > div:first-child span { overflow: hidden; color: #60718a; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.trechto-chat .trechto-chat__bubble {
+  padding: 10px 12px;
+  border: 1px solid #e8eef7 !important;
+  border-radius: 4px 14px 14px 14px !important;
+  color: #34445e !important;
+  background: #f7f9fd !important;
+  box-shadow: 0 3px 10px rgba(24, 50, 88, .035) !important;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.trechto-chat .trechto-chat__bubble--outgoing {
+  border-color: #d5e5ff !important;
+  border-radius: 14px 4px 14px 14px !important;
+  color: #143b78 !important;
+  background: #eaf2ff !important;
+}
+.trechto-chat .trechto-chat__message--outgoing > div:first-child { color: #fff; border-color: #1b58a8; background: linear-gradient(145deg, #3476d3, #0642a0); }
+.trechto-chat .trechto-chat__composer { padding: 15px; border-top: 1px solid #eaf0f7; background: rgba(255,255,255,.75); }
+.trechto-chat .trechto-chat__composer > div { display: flex; align-items: center; gap: 8px; }
+.trechto-chat .trechto-chat__composer input { min-width: 0; min-height: 44px; padding-right: 46px; border-color: #dce5f1; border-radius: 14px !important; background: #f8faff; box-shadow: none; }
+.trechto-chat .trechto-chat__composer input:focus { border-color: #78a6e9; background: #fff; box-shadow: 0 0 0 3px rgba(59,130,246,.10); }
+.trechto-chat .trechto-chat__composer button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px !important; background: var(--trechto-blue); box-shadow: 0 5px 12px rgba(6,66,160,.20); }
+
+/* ---- Small, accessible toast notifications ---- */
+.trechto-toast-root {
+  width: min(380px, calc(100vw - 28px));
+  pointer-events: none;
+  animation: trechto-toast-in 320ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.trechto-toast-root .trechto-toast {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  gap: 13px;
+  width: 100%;
+  max-width: none;
+  padding: 16px 15px 18px 17px;
+  overflow: hidden;
+  border: 1px solid #e1e9f4 !important;
+  border-radius: 17px !important;
+  color: #42536c;
+  background: rgba(255,255,255,.96) !important;
+  box-shadow: 0 18px 52px rgba(18,42,82,.20) !important;
+  pointer-events: auto;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.trechto-toast-root .trechto-toast::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  content: "";
+  background: #2e78d2;
+}
+.trechto-toast-root .trechto-toast--alert::before { background: #e64d58; }
+.trechto-toast-root .trechto-toast__body { align-items: flex-start; width: 100%; min-width: 0; gap: 12px; }
+.trechto-toast-root .trechto-toast__icon-wrap { display: grid; place-items: center; position: relative; width: 42px; height: 42px; flex: 0 0 42px; margin-top: 1px; border-radius: 13px; color: #1b5db1; background: #eaf2ff; }
+.trechto-toast-root .trechto-toast--alert .trechto-toast__icon-wrap { color: #c83340; background: #fff0f1; }
+.trechto-toast-root .trechto-toast__icon-wrap > div { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border-radius: inherit; color: inherit; background: transparent; font-weight: 700; }
+.trechto-toast-root .trechto-toast__icon-wrap i { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; margin: 0; color: currentColor; }
+.trechto-toast-root .trechto-toast__icon-wrap i svg { width: 21px; height: 21px; }
+.trechto-toast-root .trechto-toast__copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; margin: 0; padding-right: 7px; font-size: 12px; line-height: 1.5; }
+.trechto-toast-root .trechto-toast__title { color: #1a2d49 !important; font-size: 13px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.trechto-toast-root .trechto-toast__message { color: #687992; overflow-wrap: anywhere; }
+.trechto-toast-root .trechto-toast__dismiss { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; margin: -4px -4px 0 0; border: 0; border-radius: 9px; color: #8b9ab0; background: transparent; cursor: pointer; transition: background 160ms ease, color 160ms ease; }
+.trechto-toast-root .trechto-toast__dismiss:hover { color: #243953; background: #eff3f9; }
+.trechto-toast-root .trechto-toast__dismiss svg { width: 15px; height: 15px; }
+.trechto-toast-root .trechto-toast::after { position: absolute; right: 0; bottom: 0; left: 4px; height: 2px; content: ""; transform-origin: left center; background: #8db7ee; animation: trechto-toast-progress 10s linear forwards; }
+.trechto-toast-root .trechto-toast--alert::after { background: #ee9aa1; }
+
+/* Connection and modal layers keep the same visual language. */
+.trechto-room #info-modal > div:last-child,
+.trechto-room .fixed.z-50 > div:last-child {
+  border: 1px solid rgba(255,255,255,.85);
+  border-radius: 22px;
+  box-shadow: 0 24px 72px rgba(7, 25, 56, .22);
+}
+
+@keyframes trechto-toast-in {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes trechto-toast-progress { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes trechto-panel-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes trechto-message-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 1100px) {
+  .trechto-room .trechto-room__spotlight { grid-template-columns: minmax(0, 1fr) 180px; }
+  .trechto-room .trechto-room__participant-rail { width: 180px; }
+  .trechto-room .trechto-chat { width: 290px; }
+  .trechto-room #grid-view.trechto-room__grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .trechto-room { min-height: 480px !important; }
+  .trechto-room .trechto-room__viewport { min-height: 480px; }
+  .trechto-room .trechto-room__topbar { min-height: 64px; padding: 10px 12px; }
+  .trechto-room .trechto-room__meeting-info { max-width: calc(100vw - 78px); min-height: 42px; gap: 8px; padding: 8px 11px; border-radius: 13px; }
+  .trechto-room .trechto-room__meeting-info span { font-size: 11px; }
+  .trechto-room .trechto-room__meeting-title { max-width: 28vw; }
+  .trechto-room .trechto-room__participant-count { gap: 3px; font-size: 10px; }
+  .trechto-room .trechto-room__participant-count svg { width: 13px; height: 13px; }
+  .trechto-room .trechto-room__view-toggle { width: 42px; height: 42px; flex-basis: 42px; border-radius: 13px; }
+  .trechto-room .trechto-room__main { padding: 70px 10px 90px; gap: 0; }
+  .trechto-room #grid-view.trechto-room__grid { height: auto; min-height: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); justify-content: stretch; align-content: safe center; gap: 15px; padding: 4px 2px 14px; }
+  .trechto-room .trechto-room__tile { border-radius: 16px !important; }
+  .trechto-room .trechto-room__nameplate { left: 8px; bottom: 8px; padding: 5px 8px; font-size: 10px; }
+  .trechto-room .trechto-room__tile-action { right: 8px; bottom: 8px; min-width: 31px; min-height: 31px; opacity: 1 !important; }
+  .trechto-room .trechto-room__controls-wrap { padding: 0 7px max(12px, env(safe-area-inset-bottom)); }
+  .trechto-room .trechto-room__controls { justify-content: flex-start; gap: 5px; max-width: calc(100vw - 14px); padding: 7px; border-radius: 17px; }
+  .trechto-room .trechto-room__controls > button { width: 40px; height: 42px; min-width: 40px; border-radius: 12px; }
+  .trechto-room .trechto-room__controls > button svg { width: 19px; height: 19px; }
+  .trechto-room .trechto-room__controls > .bg-danger-500 { min-width: 78px; padding: 0 10px; }
+  .trechto-room .trechto-room__controls > .w-px { height: 23px; margin: 0; }
+  .trechto-room .trechto-room__spotlight { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 118px; gap: 12px; }
+  .trechto-room .trechto-room__stage { height: 100%; border-radius: 16px; }
+  .trechto-room .trechto-room__stage-video { border-radius: 16px !important; }
+  .trechto-room .trechto-room__participant-rail { width: 100%; height: 118px; flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 10px; padding: 1px 2px 8px; }
+  .trechto-room .trechto-room__mini-tile { width: 160px; height: 100px; min-width: 160px; min-height: 0 !important; flex: 0 0 160px; }
+  .trechto-room .trechto-chat { position: absolute; inset: 0 0 0 auto; z-index: 28; width: min(370px, 100%); max-width: 100%; height: 100%; border-radius: 18px !important; }
+  .trechto-chat .trechto-chat__header { min-height: 72px; padding: 15px; }
+  .trechto-toast-root { right: 12px; bottom: 86px; width: min(360px, calc(100vw - 24px)); }
+}
+
+@media (max-width: 430px) {
+  .trechto-room .trechto-room__meeting-info { max-width: calc(100vw - 67px); }
+  .trechto-room .trechto-room__meeting-title { max-width: 21vw; }
+  .trechto-room .trechto-room__meeting-separator { display: none; }
+  .trechto-room .trechto-room__participant-count { display: none; }
+  .trechto-room .trechto-room__controls { gap: 3px; padding: 6px; }
+  .trechto-room .trechto-room__controls > button { width: 37px; min-width: 37px; height: 40px; }
+  .trechto-room .trechto-room__controls > .bg-danger-500 { min-width: 68px; padding: 0 7px; }
+  .trechto-room .trechto-room__controls > .w-px { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trechto-room *, .trechto-chat *, .trechto-toast-root, .trechto-toast-root * {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}

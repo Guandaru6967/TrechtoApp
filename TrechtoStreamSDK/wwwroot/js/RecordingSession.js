@@ -238,7 +238,7 @@ var UserId = "";
 var WebsocketEndpoint = "";
 const mimeType = 'video/webm';
 let nextByteStart = 0;
-var CHUNK_SIZE = 1 * 1024 * 512;
+var CHUNK_SIZE = 1 * 1024 * 64;
 const maxRetries = 3; // Number of upload retry attempts
 const lockName = 'uploadLock'; // Used by Web Locks API for sequential uploads
 let activeUploads = 0; // Track number of chunks currently uploading
@@ -415,6 +415,11 @@ export async function InitiateConnectionSession()
    //StreamBuffer()
   );
   console.log("sent stream function");
+ });
+ connection.on("DuplicateReceived", data =>
+ {
+  console.log("resetting on duplicate")
+  sessionbuffer = null;
  });
  connection.on("StreamSuccess", (data) => {
 
@@ -600,7 +605,7 @@ async function HandleSocketStream(event) {
  }
 
 
- mediarecorder.start(1500);
+ mediarecorder.start(900);
  mediarecorder.onstop = async () => {
   isFinalizing = true;
   // Wait for any in-progress chunk uploads to complete
@@ -629,7 +634,7 @@ async function HandleSocketStream(event) {
 function delay(ms) {
  return new Promise(resolve => setTimeout(resolve, ms));
 }
-
+let chunkcount = 0;
 async function StartMediaRecorder()
 {
  if (!mediarecorder) {
@@ -733,7 +738,7 @@ function bytesToBase64(bytes) {
 
  return btoa(binary);
 }
-
+let chunkidentifier =crypto.randomUUID();
 async function HandleSessionData(data)
 {
 
@@ -741,30 +746,36 @@ async function HandleSessionData(data)
   buffer = new Blob([buffer, data], { type: mimeType });
  if (data.size > CHUNK_SIZE)
  {
+  console.log("adjusting chunk size.");
   CHUNK_SIZE = CHUNK_SIZE * 2;
  }
  console.log("[StreamBuffer] CHUNK SIZE :", CHUNK_SIZE, "buffer size: ", buffer.size, "sessionbuffer:", sessionbuffer);
- if (!(CHUNK_SIZE >= buffer.size || sessionbuffer)) {
+ if (sessionbuffer !== null) {
+  console.log("attempting to send data chunk again.");
+ }
+ else
+ {
+  if (!(CHUNK_SIZE >= buffer.size || sessionbuffer))
+  {
+   console.log("[StreamBuffer]  Setting session buffer");
 
-  console.log("[StreamBuffer]  Setting session buffer");
-  sessionbuffer = buffer.slice(0,
-   CHUNK_SIZE
-  );
-  buffer = buffer.slice(CHUNK_SIZE);
+   sessionbuffer = buffer.slice(0,
+	   CHUNK_SIZE
+   );
+   chunkidentifier =  crypto.randomUUID();
+   buffer = buffer.slice(CHUNK_SIZE);
 
+  }
  }
  
- if (!sessionbuffer)
- {
-  return;
- }
- if (connection.state === signalR.HubConnectionState.Connected)
+
+ if (connection.state === signalR.HubConnectionState.Connected && sessionbuffer!==null)
  {
   const bytes = new Uint8Array(await sessionbuffer.arrayBuffer());
   console.log("[StreamBuffer] Sending bytes ..", connection.state === signalR.HubConnectionState.Connected, "buffer size : ",buffer.size);
   var data = bytesToBase64(bytes);
-  //  console.log("data",data);
-  await connection.invoke("StreamRecording", { Data: data, MeetingId: MeetingId });
+	 //  console.log("data",data);
+  await connection.invoke("StreamRecording", { Data: data, MeetingId: MeetingId, ChunkIdentifier: chunkidentifier });
   console.log("Sent bytes");
  }
   //console.log("[StreamBuffer] Setting sent bytes");
@@ -806,9 +817,9 @@ const audioSources = new Map(); // MediaStreamTrack -> { sourceNode }
 
 let activeVideoEl = null;
 let activeVideoTrack = null;
-let drawGeneration = 0;
-let rvfcHandle = null;
-let rafHandle = null;
+let waitingForHost = false;
+let outputVideoTrack = null;
+let outputRenderInterval = null;
 
 let cachedSrcW = -1;
 let cachedSrcH = -1;
@@ -825,6 +836,20 @@ function computeFitRect(srcW, srcH, dstW, dstH) {
 }
 
 function drawFrame() {
+	if (!ctx) return;
+
+	if (waitingForHost) {
+		ctx.fillStyle = '#000';
+		ctx.fillRect(0, 0, outputWidth, outputHeight);
+		ctx.fillStyle = '#fff';
+		ctx.font = '600 48px "Poppins", sans-serif';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		ctx.fillText('Waiting for host to reconnect to the meeting', outputWidth / 2, outputHeight / 2);
+		outputVideoTrack?.requestFrame?.();
+		return;
+	}
+
 	const v = activeVideoEl;
 	let fit = null;
 
@@ -855,54 +880,69 @@ function drawFrame() {
 			cachedSrcH = -1;
 		}
  }
+	outputVideoTrack?.requestFrame?.();
 }
 
-function cancelScheduledDraw() {
- if (rvfcHandle != null && activeVideoEl?.cancelVideoFrameCallback) {
-  activeVideoEl.cancelVideoFrameCallback(rvfcHandle);
- }
- rvfcHandle = null;
- if (rafHandle != null) cancelAnimationFrame(rafHandle);
- rafHandle = null;
+export async function CreateWaitingForHostVideo() {
+ await SetWaitingForHost(true);
 }
 
-/**
- * Draws exactly once per real decoded video frame via
- * requestVideoFrameCallback when available (falls back to
- * requestAnimationFrame on browsers without it). When there's no active
- * video, paints a single black frame and goes fully idle - zero ongoing
- * per-frame cost until AddVideoTrack() is called again.
- */
-function scheduleDraw() {
- const myGen = drawGeneration;
- const v = activeVideoEl;
-
- if (!v) {
-  drawFrame();
-  return;
+export async function SetWaitingForHost(waiting) {
+ waitingForHost = waiting;
+ if (waiting) {
+  await document.fonts.load('600 48px Poppins');
  }
-
- if (typeof v.requestVideoFrameCallback === 'function') {
-  rvfcHandle = v.requestVideoFrameCallback(() => {
-   if (myGen !== drawGeneration) return; // a swap happened mid-flight
-   drawFrame();
-   scheduleDraw();
-  });
- } else {
-  rafHandle = requestAnimationFrame(() => {
-   if (myGen !== drawGeneration) return;
-   drawFrame();
-   scheduleDraw();
-  });
- }
+ if (ctx) drawFrame();
 }
+export function CreateColorMediaStream(hexColor = "#000000", width = 1280, height = 720, fps = 30)
+{
+ // --- Video ---
+ const canvas = document.createElement("canvas");
+ canvas.width = width;
+ canvas.height = height;
 
+ const ctx = canvas.getContext("2d");
+ ctx.fillStyle = hexColor;
+ ctx.fillRect(0, 0, width, height);
+
+ const videoStream = canvas.captureStream(fps);
+ const videoTrack = videoStream.getVideoTracks()[0];
+
+ // --- Silent Audio ---
+ const audioContext = new AudioContext();
+
+ // Generate silence
+ const oscillator = audioContext.createOscillator();
+ const gain = audioContext.createGain();
+
+ gain.gain.value = 0; // completely silent
+
+ oscillator.connect(gain);
+
+ const audioDestination = audioContext.createMediaStreamDestination();
+ gain.connect(audioDestination);
+
+ oscillator.start();
+
+ const audioTrack = audioDestination.stream.getAudioTracks()[0];
+
+ // --- Combined MediaStream ---
+/* return new MediaStream([
+  videoTrack,
+	 audioTrack
+ ]);*/
+ AddVideoTrack(videoTrack);
+ AddAudioTrack(audioTrack);
+ console.log("[RECJS] Set surrogate stream. ");
+}
 // ------------------------------------------------------------------
 // Public API
 // ------------------------------------------------------------------
 
 /** Call once before anything else. Returns the stable output MediaStream. */
 export function InitMixer({ width = 1920, height = 1080, frameRate = 30 } = {}) {
+ waitingForHost = false;
+ if (outputRenderInterval != null) clearInterval(outputRenderInterval);
  outputWidth = width;
  outputHeight = height;
 
@@ -915,11 +955,20 @@ export function InitMixer({ width = 1920, height = 1080, frameRate = 30 } = {}) 
  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
  audioDestination = audioCtx.createMediaStreamDestination();
 
- const videoOut = canvas.captureStream(frameRate).getVideoTracks()[0];
+ const manualCapture = canvas.captureStream(0);
+ outputVideoTrack = manualCapture.getVideoTracks()[0];
+ if (!outputVideoTrack || typeof outputVideoTrack.requestFrame !== 'function') {
+  manualCapture.getTracks().forEach((track) => track.stop());
+  outputStream = canvas.captureStream(frameRate);
+  outputVideoTrack = outputStream.getVideoTracks()[0];
+ } else {
+  outputStream = manualCapture;
+ }
  const audioOut = audioDestination.stream.getAudioTracks()[0];
- outputStream = new MediaStream([videoOut, audioOut]);
+ outputStream.addTrack(audioOut);
 
  drawFrame(); // paint an initial black frame so the output isn't blank
+ outputRenderInterval = setInterval(drawFrame, 1000 / frameRate);
  return outputStream;
 }
 
@@ -933,9 +982,7 @@ export function AddVideoTrack(track)
 {
  console.log("video track to add: ",track);
  if (!track || track.kind !== 'video') { console.warn('AddVideoTrack: expected a video track'); return; }
-
- drawGeneration++;
- cancelScheduledDraw();
+ waitingForHost = false;
 
  const prevEl = activeVideoEl;
 
@@ -958,22 +1005,20 @@ export function AddVideoTrack(track)
  // so there's no dropped/black frame in between.
  if (prevEl) { prevEl.pause(); prevEl.srcObject = null; }
 
- scheduleDraw();
+ drawFrame();
  console.log("added video track successfully");
 }
 
 /** Stop drawing any video (output shows black) without affecting audio. */
 export function RemoveVideoTrack() {
  console.log("Removing video track from Track Merger");
- drawGeneration++;
- cancelScheduledDraw();
 
  if (activeVideoEl) { activeVideoEl.pause(); activeVideoEl.srcObject = null; }
  activeVideoEl = null;
  activeVideoTrack = null;
  cachedFit = null;
 
- scheduleDraw(); // paints one black frame, then stays idle
+ drawFrame();
 }
 
 /** Mix an additional audio track into the output. Safe to call with any number of tracks. */
@@ -998,8 +1043,9 @@ export function RemoveAudioTrack(track) {
 
 /** Tears down the draw loop, audio graph, and the output stream's own tracks. */
 export function DisposeMixer() {
- drawGeneration++;
- cancelScheduledDraw();
+ if (outputRenderInterval != null) clearInterval(outputRenderInterval);
+ outputRenderInterval = null;
+ waitingForHost = false;
 
  if (activeVideoEl) { activeVideoEl.pause(); activeVideoEl.srcObject = null; }
  activeVideoEl = null;
@@ -1011,7 +1057,7 @@ export function DisposeMixer() {
  audioCtx?.close();
  outputStream?.getTracks().forEach((t) => t.stop());
  outputStream = null;
+ outputVideoTrack = null;
  canvas = null;
  ctx = null;
 }
-

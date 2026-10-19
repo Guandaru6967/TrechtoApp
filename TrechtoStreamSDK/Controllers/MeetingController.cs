@@ -87,7 +87,8 @@ namespace TrechtoStreamingSDK.Controllers
                                         return Ok(response);
                               }
 
-                              var meetingSettings=new MeetingSettings { 
+                              var meetingSettings=new MeetingSettings
+                              { 
                                         AudioEnabled=request.MeetingSettings.AudioEnabled,
                                         MeetingChatMode=request.MeetingSettings.MeetingChatMode,
                                         Id=Guid.NewGuid().ToString(),
@@ -105,7 +106,9 @@ namespace TrechtoStreamingSDK.Controllers
                               {
                                         var participantCodeName = request.HostId == string.Empty ? GenerateParticipantCode() : request.HostId;
                                         var username = request.HostUserName == string.Empty ? $"USR-{participantCodeName.Substring(0,5)}" : request.HostUserName;
-                                       var  user = new UserEntity { Id = request.HostId == string.Empty ? Guid.NewGuid().ToString() : request.HostId, 
+                                       var  user = new UserEntity 
+                                       {
+                                                 Id = request.HostId == string.Empty ? Guid.NewGuid().ToString() : request.HostId, 
                                                  UserName = username, 
                                                  Email = string.Empty,
                                                  IsVerified = false,
@@ -209,8 +212,7 @@ namespace TrechtoStreamingSDK.Controllers
                                       //  recording=await ConfirmRecordingAsset(recording);
                                         if (BCrypt.Net.BCrypt.Verify(request.PassCode, recording.PassCode)) 
                                         {
-                                                  response.Data = new MeetingRecordingResponse
-                                                  {
+                                                  response.Data = new MeetingRecordingResponse{
                                                             MeetingRecording = new MeetingRecordingEntity
                                                             {
                                                                       Id = recording.Id,
@@ -889,10 +891,17 @@ namespace TrechtoStreamingSDK.Controllers
 
                     private async Task<MuxAsset> GetRecordingAssetFromUploadId(string uploadid) 
                     {
+                              
                               var muxUpload = await GetRecordingUpload(uploadid);
-                              AppLog.Log($"Recording Upload! {JsonSerializer.Serialize(muxUpload)}");
-                              if (muxUpload.Data is null) 
+                              AppLog.Log($"Recording Upload {uploadid} {JsonSerializer.Serialize(muxUpload)}");
+
+                              if (muxUpload.Data is null)
                               {
+                                        return new MuxAsset();
+                              }
+                              if (muxUpload.Data.AssetId is null || muxUpload.Data.AssetId == string.Empty)
+                              {
+                                        AppLog.Log($"Recording Upload {uploadid} has no asset id");
                                         return new MuxAsset();
                               }
                               var assetId = muxUpload.Data.AssetId;
@@ -913,7 +922,9 @@ namespace TrechtoStreamingSDK.Controllers
 
                               HttpResponseMessage response = await httpClient.GetAsync(url);
                               string responseContent = await response.Content.ReadAsStringAsync();
+                              
                               AppLog.Log($"Data is :{responseContent}: to serialize to  {JsonSerializer.Serialize(new MuxAssetResponse { })} of MuxAssetResponse");
+                              
                               try
                               {
                                         var assetResponse = JsonSerializer.Deserialize<MuxAssetResponse>(responseContent);
@@ -936,13 +947,20 @@ namespace TrechtoStreamingSDK.Controllers
                               MuxAsset asset = null;
                               if (recording.AssetId == string.Empty || recording.AssetId is null)
                               {
+                                        AppLog.Log($"Getting recording for meeting id {recording.MeetingId} of upload id {recording.UploadId} {recording.AssetId}");
                                         asset = await GetRecordingAssetFromUploadId(recording.UploadId);
-                                        if (asset is not null)
+                                        AppLog.Log($"Asset for meeting {recording.MeetingId} recording for meeting id has asset of {asset?.Id} and upload id {recording.UploadId}");
+                                        if (asset is not null )
                                         {
-                                                  recording.AssetId = asset.Id;
-                                                  recording.State = RecordingStatus.READY;
-                                                  recording.PlaybackId = asset.PlaybackIds.Count > 0 ? asset.PlaybackIds.Select(x => x.Id).First() : "";
-                                                  await MeetingsRepository.UpdateMeetingRecording(recording);
+                                                  AppLog.Log($"Updating recording for meeting id {recording.MeetingId} of upload id {recording.UploadId} with asset id {asset.Id}");
+                                                  if (asset.Id != string.Empty && asset.Id is not null)
+                                                  {
+                                                            recording.AssetId = asset.Id;
+                                                            recording.Duration = asset.Duration;
+                                                            recording.State = RecordingStatus.READY;
+                                                            recording.PlaybackId = asset.PlaybackIds.Count > 0 ? asset.PlaybackIds.Select(x => x.Id).First() : "";
+                                                            await MeetingsRepository.UpdateMeetingRecording(recording);
+                                                  }
                                         }
                                         return recording;
                               }

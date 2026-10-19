@@ -54,19 +54,18 @@ builder.Services.AddSignalR(e =>
 }).AddMessagePackProtocol();
 
 //INT
-/*builder.Services.AddCors(options =>
+builder.Services.AddCors(options =>
 {
           options.AddDefaultPolicy(policy => policy.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("X-Pagination").WithExposedHeaders("Access-Token"));
-});*/
+});
 //SER
 
-builder.Services.AddCors(options =>
+/*builder.Services.AddCors(options =>
 {
           options.AddPolicy("CorsPolicy", policy =>
           {
                     policy
                         .WithOrigins(
-                              "https://trechtostreamapp-csc5cvfnfqeseqhw.southindia-01.azurewebsites.net/",
                             "https://trechto.in",
                             "https://meet.trechto.in")
                         .AllowAnyHeader()
@@ -75,6 +74,8 @@ builder.Services.AddCors(options =>
                         .WithExposedHeaders("Access-Token", "X-Pagination");
           });
 });
+*/
+
 
 builder.Services.AddResponseCompression(opts =>
 {
@@ -165,16 +166,16 @@ app.UseHttpsRedirection();
 #endif
 
 app.UseWebSockets();
-app.Use(async (context, next) =>
+/*app.Use(async (context, next) =>
 {
-          /*
+
           context.Response.Headers.Add("Cross-Origin-Opener-Policy", "same-origin");
           context.Response.Headers.Add("Cross-Origin-Embedder-Policy", "require-corp");
-          */
+ 
           
           //  AppLog.Log($"Websocket request : {context.WebSockets.IsWebSocketRequest} {context.Request.Path} {JsonSerializer.Serialize(context.WebSockets.WebSocketRequestedProtocols)}");
           
-          if (context.Request.Path == "/ws")
+      *//*    if (context.Request.Path == "/ws")
           {
                     if (context.WebSockets.IsWebSocketRequest)
                     {
@@ -186,26 +187,26 @@ app.Use(async (context, next) =>
                     {
                               //    AppLog.Log($"Websocket request : {context.WebSockets.IsWebSocketRequest} {context.Request.Path}");
 
-                              /*  var webSocket = await context.WebSockets.AcceptWebSocketAsync();
+                              *//*  var webSocket = await context.WebSockets.AcceptWebSocketAsync();
                                 var handler = context.RequestServices.GetRequiredService<RecordingSessionService>();
-                                await handler.HandleAsync(context, webSocket);*/
+                                await handler.HandleAsync(context, webSocket);*//*
                               context.Response.StatusCode = 400;
                     }
           }
           else
           {
                    await next();
-                  /*  }
-                    catch { }*/
+                  *//*  }
+                    catch { }
           }
-});
+});*/
 
 
 //INT
-//app.UseCors(options => options.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("Access-Token").WithExposedHeaders("X-Pagination"));
+app.UseCors(options => options.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("Access-Token").WithExposedHeaders("X-Pagination"));
 //SER
-app.UseRouting();
-app.UseCors("CorsPolicy");
+/*app.UseRouting();
+app.UseCors("CorsPolicy");*/
 
 app.UseAntiforgery();
 app.UseStaticFiles();

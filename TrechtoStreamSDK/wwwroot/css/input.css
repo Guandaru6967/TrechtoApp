@@ -9,6 +9,27 @@
 .custom-scrollbar::-webkit-scrollbar {
 	width: 6px;
 }
+.swiper {
+	width: 100%;
+	padding-top: 50px;
+	padding-bottom: 50px;
+}
+
+.swiper-slide {
+	background-position: center;
+	background-size: cover;
+	width: 600px; /* Video slide width */
+	height: 400px;
+}
+
+.chapter-slide {
+	width: 320px; /* Chapter slides width */
+	height: 400px;
+}
+
+.swiper-slide-shadow-left, .swiper-slide-shadow-right {
+	border-radius: 1rem;
+}
 @theme 
 {
 	--font-heading-name: 'Poppins';

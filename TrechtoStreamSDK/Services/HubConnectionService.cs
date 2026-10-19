@@ -66,20 +66,22 @@ namespace TrechtoStreamingSDK.Services
                     /// <summary>
                     /// ConnectionID->UserID
                     /// </summary>
-                     List<ParticipantSession> ConnectionCollection { get; set; }
+                     IReadOnlyList<ParticipantSession> ConnectionCollection { get; }
                     /// <summary>
                     /// 
                     /// </summary>
                     /// <param name="userid"></param>
                     /// <param name="participantid"></param>
+                    /// <param name="meetingid"></param>
                     /// <returns></returns>
-                    public bool HasSession(string userid, string participantid);
+                    public bool HasSession(string userid, string participantid, string meetingid);
                     /// <summary>
                     /// 
                     /// </summary>
                     /// <param name="participantid"></param>
+                    /// <param name="meetingid"></param>
                     /// <returns></returns>
-                    public bool HasSessionByParticipantId(string participantid);
+                    public bool HasSessionByParticipantId(string participantid, string meetingid);
                    /// <summary>
                    /// 
                    /// </summary>
@@ -99,15 +101,15 @@ namespace TrechtoStreamingSDK.Services
                     /// <summary>
                     /// 
                     /// </summary>
-                    /// <param name="sessionid"></param>
-                    public void RemoveSession(string sessionid);
                     /// <summary>
                     /// 
                     /// </summary>
                     /// <param name="userId"></param>
                     /// <param name="participantid"></param>
                     /// <param name="meetingid"></param>
-                    public void RemoveSession(string userId, string participantid = "", string meetingid = "");
+                    /// <param name="connectionid"></param>
+                    public bool RemoveSession(string userId, string participantid, string meetingid, string connectionid);
+                    public void UpsertSession(ParticipantSession session);
                     /// <summary>
                     /// 
                     /// </summary>
@@ -116,26 +118,14 @@ namespace TrechtoStreamingSDK.Services
                     /// <summary>
                     /// 
                     /// </summary>
-                    /// <param name="id"></param>
-                    /// <returns></returns>
-                    public ParticipantSession? GetSession(string id);
                     /// <summary>
                     /// 
                     /// </summary>
                     /// <param name="connectionid"></param>
                     /// <param name="userid"></param>
-                    /// <returns></returns>
-                    public ParticipantSession? GetSession(string connectionid, string userid = "");
-                    /// <summary>
-                    /// 
-                    /// </summary>
-                    /// <param name="userId"></param>
                     /// <param name="meetingid"></param>
-                    /// <param name="participantid"></param>
                     /// <returns></returns>
-                    public ParticipantSession? GetSession(string userId, string meetingid = "", string participantid = "");
-
-                    public ParticipantSession? GetSession(string participantid , string meetingid ,bool isparticipantid);
+                    public ParticipantSession? GetParticipantSession(string participantid, string meetingid);
                   
           }
           /// <summary>
@@ -144,88 +134,121 @@ namespace TrechtoStreamingSDK.Services
           /// 
           public class HubConnectionService: IHubConnectionService
           {
-                    public ParticipantSession? GetSession(string participantid = "", string meetingid = "", bool isparticipantid = true) 
+                    private readonly object connectionCollectionLock = new();
+                    private readonly List<ParticipantSession> connectionCollection = new();
+                    public ParticipantSession? GetParticipantSession(string participantid, string meetingid)
                     {
-                              return ConnectionCollection.Where(x => x.ParticipantId == participantid && x.MeetingId == meetingid).FirstOrDefault();
+                              lock (connectionCollectionLock)
+                              {
+                                        return connectionCollection.FirstOrDefault(x => x.ParticipantId == participantid && x.MeetingId == meetingid);
+                              }
                     }
 
                     public List<MeetingSession> MeetingSession { get; set; } = new List<MeetingSession>();
-                    public List<ParticipantSession> ConnectionCollection { get; set; } = new List<ParticipantSession>();
-                    public List<ParticipantSession> GetMeetingPartcipants(string meetingid)
+                    public IReadOnlyList<ParticipantSession> ConnectionCollection
                     {
-                              return ConnectionCollection.Where(x => x?.MeetingId == meetingid).ToList();
-                        }
-                    public void UpdateSession(ParticipantSession session) 
-                    {
-                             var participantSession = ConnectionCollection.Where(x=>x.Id==session.Id).FirstOrDefault();
-                              ConnectionCollection.Remove(participantSession);
-                              ConnectionCollection.Add(session);
-                    }
-                    public bool HasSession(string userid,string participantid) 
-                    {
-                              return ConnectionCollection.Where(x => x.UserId == userid).Where(x => x.ParticipantId == participantid).Any();
-                    }
-                    public bool HasSessionByParticipantId(string participantid) 
-                    {
-                              return ConnectionCollection.Where(x => x.ParticipantId == participantid).Count() > 1;
-                    }
-                    public bool HasSessionByUserId(string userId,string meetingid)
-                    {
-                              return ConnectionCollection.Where(x => x.UserId == userId).Where(x=>x.MeetingId==meetingid).Any();
-                    }
-                    public void AddSession(string userId,string connectionId,string userName="", string participantid="",string meetingid="")
-                    {
-                              if (HasSession(userId,participantid))
+                              get
                               {
-                                        var session=ConnectionCollection.Where(x => x.UserId == userId).Where(x => x.ParticipantId == participantid).FirstOrDefault();
-                                        session.ConnectionId = connectionId;
-                              }
-                              else
-                              {
-                                        var session = new ParticipantSession { ConnectionId=connectionId,Id=Guid.NewGuid().ToString(),MeetingId=meetingid,ParticipantId=participantid,UserId=userId,UserName=userName};
-                                        ConnectionCollection.Add(session);
-                              }
-                    }
-                    public void RemoveSession(string sessionid) 
-                    {
-                              var sessions = ConnectionCollection.Where(x => x.Id == sessionid);
-                              if (sessions.Any()) 
-                              {
-                                        var session = sessions.FirstOrDefault();
-                                        ConnectionCollection.Remove(session);
-                              }
-                    }
-                    public void RemoveSession(string userId,string participantid = "" ,string meetingid="") 
-                    {
-                         
-                              var sessions =ConnectionCollection.Where(x=>x.UserId==userId);
-                              sessions= participantid != string.Empty ? sessions.Where(x => x.ParticipantId == participantid):sessions;
-                              sessions = meetingid != string.Empty ? sessions.Where(x => x.MeetingId == meetingid) : sessions;
-                              
-                              if (sessions.Any())
-                              {
-                                        foreach (var session in sessions.ToList())
-                                        { 
-                                        ConnectionCollection.Remove(session);
+                                        lock (connectionCollectionLock)
+                                        {
+                                                  return connectionCollection.ToList();
                                         }
                               }
                     }
-                   
-                    public ParticipantSession? GetSession(string id) 
+                    public List<ParticipantSession> GetMeetingPartcipants(string meetingid)
                     {
-                              return ConnectionCollection.Where(x => x.Id == id).FirstOrDefault();
+                              lock (connectionCollectionLock)
+                              {
+                                        return connectionCollection.Where(x => x.MeetingId == meetingid).ToList();
+                              }
+                        }
+                    public void UpdateSession(ParticipantSession session) 
+                    {
+                              lock (connectionCollectionLock)
+                              {
+                                        var participantSession = connectionCollection.FirstOrDefault(x =>
+                                                  x.ParticipantId == session.ParticipantId &&
+                                                  x.MeetingId == session.MeetingId &&
+                                                  x.ConnectionId == session.ConnectionId);
+                                        if (participantSession is not null)
+                                        {
+                                                  connectionCollection.Remove(participantSession);
+                                        }
+                                        connectionCollection.Add(session);
+                              }
                     }
-                    public ParticipantSession ? GetSession(string connectionid,string userid="")
+                    public void UpsertSession(ParticipantSession session)
                     {
-                              return ConnectionCollection.Where(x => x.ConnectionId == connectionid).Where(x => userid == string.Empty ? true : x.UserId == userid).FirstOrDefault();
+                              lock (connectionCollectionLock)
+                              {
+                                        var existingSessions = connectionCollection
+                                                  .Where(x => x.ParticipantId == session.ParticipantId &&
+                                                            x.MeetingId == session.MeetingId)
+                                                  .ToList();
+                                        foreach (var existing in existingSessions)
+                                        {
+                                                  connectionCollection.Remove(existing);
+                                        }
+                                        connectionCollection.Add(session);
+                              }
                     }
-                    public ParticipantSession? GetSession(string userId,string meetingid="",string participantid="")
+                    public bool HasSession(string userid, string participantid, string meetingid)
                     {
-                              var session =ConnectionCollection.Where(x=>x.UserId==userId);
-                              session = meetingid != string.Empty ?session.Where(x=>x.MeetingId==meetingid): session;
-                              session = participantid != string.Empty ? session.Where(x => x.ParticipantId == participantid) : session;
-                              return session.FirstOrDefault();
-                             
+                              lock (connectionCollectionLock)
+                              {
+                                        return connectionCollection.Any(x => x.UserId == userid && x.ParticipantId == participantid && x.MeetingId == meetingid);
+                              }
+                    }
+                    public bool HasSessionByParticipantId(string participantid, string meetingid)
+                    {
+                              lock (connectionCollectionLock)
+                              {
+                                        return connectionCollection.Any(x => x.ParticipantId == participantid && x.MeetingId == meetingid);
+                              }
+                    }
+                    public bool HasSessionByUserId(string userId,string meetingid)
+                    {
+                              lock (connectionCollectionLock)
+                              {
+                                        return connectionCollection.Any(x => x.UserId == userId && x.MeetingId == meetingid);
+                              }
+                    }
+                    public void AddSession(string userId,string connectionId,string userName="", string participantid="",string meetingid="")
+                    {
+                              if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(connectionId) || string.IsNullOrWhiteSpace(participantid) || string.IsNullOrWhiteSpace(meetingid))
+                              {
+                                        throw new ArgumentException("A user, connection, participant, and meeting are required to register a meeting session.");
+                              }
+
+                              lock (connectionCollectionLock)
+                              {
+                                        var staleSessions = connectionCollection
+                                                  .Where(x => x.UserId == userId && x.ParticipantId == participantid && x.MeetingId == meetingid && x.ConnectionId != connectionId)
+                                                  .ToList();
+                                        foreach (var stale in staleSessions)
+                                        {
+                                                  connectionCollection.Remove(stale);
+                                        }
+
+                                        var session = connectionCollection.FirstOrDefault(x => x.UserId == userId && x.ParticipantId == participantid && x.MeetingId == meetingid);
+                                        if (session is not null)
+                                        {
+                                                  session.ConnectionId = connectionId;
+                                                  session.UserName = userName;
+                                                  session.JoinTimeStamp = DateTimeOffset.Now;
+                                                  return;
+                                        }
+
+                                        connectionCollection.Add(new ParticipantSession { ConnectionId = connectionId, Id = Guid.NewGuid().ToString(), MeetingId = meetingid, ParticipantId = participantid, UserId = userId, UserName = userName });
+                              }
+                    }
+                    public bool RemoveSession(string userId, string participantid, string meetingid, string connectionid)
+                    {
+                              lock (connectionCollectionLock)
+                              {
+                                        var session = connectionCollection.FirstOrDefault(x => x.UserId == userId && x.ParticipantId == participantid && x.MeetingId == meetingid && x.ConnectionId == connectionid);
+                                        return session is not null && connectionCollection.Remove(session);
+                              }
                     }
           }
 }

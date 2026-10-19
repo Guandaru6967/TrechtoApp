@@ -57,9 +57,13 @@ namespace TrechtoStreamSDK.Hubs
                                                   playback_policy = new[] { "public" },
                                                   video_quality = "plus",
                                                   max_resolution_tier = "1080p",
-                                                  passthrough = meetingTitle
+                                                   meta = new
+                                                   {
+                                                             external_id = recordingid,
+                                                             title = meetingTitle
+                                                   }
                                         },
-                                        cors_origin = "https://trechto.com"
+                                        cors_origin = "https://meet.trecho.in"
                               };
 
                               string jsonPayload = JsonSerializer.Serialize(requestData);
@@ -74,14 +78,13 @@ namespace TrechtoStreamSDK.Hubs
                               // Read and display response
                               string responseContent = await response.Content.ReadAsStringAsync();
                               var responseObject = JsonSerializer.Deserialize<MuxUploadResponse>(responseContent);
-                              Console.WriteLine($"Response url: {responseContent} ");
+                              Console.WriteLine($"Response url: {responseContent} , recording id : {recordingid} ");
                               return responseObject;
                     }
                     public async Task RequestRecordingSessionToken(RecordingSessionTokenRequest request) 
                     {
                               await Clients.Caller.SendAsync(ClientMethods.RecordSessionToken, new RecordingSessionTokenResponse { Token = GenerateRecordingSessionAccessToken(request.ParticipantId) });
                     }
-                   
                     public async Task InitiateRecordingSession(RecordingSessionInitiateRequest request)
                     {
                               AppLog.Log($"Checking if User id {request.UserId} {JsonSerializer.Serialize(request)} has recordings of meeting id  {request!.MeetingId}   \n  recording user ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())} \n recording meeting ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.MeetingId).ToList())} ");
@@ -122,7 +125,16 @@ namespace TrechtoStreamSDK.Hubs
                               var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.MeetingId == chunk.MeetingId && x.IsOnComplete == false);
                               var data = Convert.FromBase64String(chunk.Data);
                               AppLog.Log($"session data received from  {session is null} {chunk.Data.Length}");
-                              
+                              if (session!.LastChunkId == chunk.ChunkIdentifier)
+                              {
+                                        AppLog.Log($"Duplicate chunk received for meeting  : {session!.MeetingId} by userid : {userid}  {data!.Length} bytes of data saved");
+                                        await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
+                                        return;
+                              }
+                              else
+                              {
+                                        session.LastChunkId = chunk.ChunkIdentifier;
+                              }
                               if (session is not null)
                               {
                                         if (session.RecorderActive == false)
