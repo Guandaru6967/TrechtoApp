@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection.KeyManagement.Internal;
+﻿using Microsoft.AspNetCore.DataProtection.KeyManagement.Internal;
 using Microsoft.AspNetCore.SignalR;
 using StreamingSDK.Application;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
@@ -10,6 +10,7 @@ using StreamingSDK.Domain.Entities;
 using StreamingSDK.Domain.Interfaces;
 using Supabase.Gotrue;
 using System.Text.Json;
+using System.Collections.Concurrent;
 using TrechtoStreamingSDK.Services;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Models;
@@ -18,6 +19,21 @@ namespace TrechtoStreamSDK.Hubs
 {
           public partial  class MeetingHub
           {
+                    // Producer registration is a request/response handshake across two SignalR
+                    // connections (browser -> hub -> SFU -> hub -> browser). Keep the pending
+                    // result in a process-wide dictionary because SignalR creates Hub instances
+                    // per connection/invocation.
+                    private static readonly ConcurrentDictionary<string, TaskCompletionSource<string>> PendingProducerRegistrations = new(StringComparer.Ordinal);
+
+                    private static void CompleteProducerRegistration(string? requestId, string? producerId, Exception? error = null)
+                    {
+                              if (string.IsNullOrWhiteSpace(requestId)) return;
+                              if (PendingProducerRegistrations.TryGetValue(requestId, out var completion))
+                              {
+                                        if (error is not null) completion.TrySetException(error);
+                                        else if (!string.IsNullOrWhiteSpace(producerId)) completion.TrySetResult(producerId);
+                              }
+                    }
                     public async override Task OnDisconnectedAsync(Exception? exception) 
                     {
                               AppLog.Log($"User context.id : {Context.ConnectionId}");
@@ -175,6 +191,11 @@ namespace TrechtoStreamSDK.Hubs
                                         participantSession.IsWaitingRoom = false;
                               }
                               ConnectionService.UpsertSession(participantSession);
+                              // SignalR groups are connection-scoped and are not preserved when the
+                              // automatic-reconnect connection ID changes. Restore the admitted member's
+                              // meeting group before media publishing resumes.
+                              await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"host-first-waiting:{request.MeetingId}");
+                              await Groups.AddToGroupAsync(Context.ConnectionId, request.MeetingId);
                               participantSession.ProducerTracks = new ParticipantProducerTracks
                               {
                                         ParticipantId = request.ParticipantId
@@ -322,12 +343,22 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task ForwardDTLSParamaters(DtlsParametersRequest request) 
                     {
+                              // Never forward DTLS parameters from a stale SignalR connection.
+                              // During browser reconnects an old connection can briefly overlap the new one.
                               var participantSession = ConnectionService.GetParticipantSession(request.ParticipantId, request.MeetingId);
-                              await Clients.Group("server").SendAsync("ReceiveDTLSParameters", new { MeetingId = request.MeetingId, 
-                                        ParticipantId = request.ParticipantId, 
-                                        DtlsParameters = request.DtlsParameters,
-                                        IsReceiver=request.IsReceiver });
+                              if (participantSession is null || participantSession.ConnectionId != Context.ConnectionId)
+                              {
+                                        AppLog.Log($"Ignoring DTLS parameters from an inactive connection for participant {request.ParticipantId} in meeting {request.MeetingId}.");
+                                        return;
+                              }
 
+                              await Clients.Group("server").SendAsync("ReceiveDTLSParameters", new
+                              {
+                                        MeetingId = request.MeetingId,
+                                        ParticipantId = request.ParticipantId,
+                                        DtlsParameters = request.DtlsParameters,
+                                        IsReceiver = request.IsReceiver
+                              });
                     }
                     public async Task RequestNewTransports(ParticipantTransportRequest request) 
                     {
@@ -394,16 +425,41 @@ namespace TrechtoStreamSDK.Hubs
                               });
                     }
 
-                    public async Task CreateClientProducerRtpParams(ServerCreateProducerRequest request)
+                    public async Task<string> CreateClientProducerRtpParams(ServerCreateProducerRequest request)
                     {
                               var participantSession = ConnectionService.GetParticipantSession(request.ParticipantId, request.MeetingId);
-                              if (participantSession is null || participantSession.ConnectionId != Context.ConnectionId)
+                              if (participantSession is null || participantSession.ConnectionId != Context.ConnectionId || participantSession.IsWaitingRoom)
                               {
-                                        AppLog.Log($"Ignoring producer request from an inactive connection for participant {request.ParticipantId} in meeting {request.MeetingId}.");
-                                        return;
+                                        var message = $"Producer request rejected: participant {request.ParticipantId} is not active on this connection in meeting {request.MeetingId}.";
+                                        AppLog.Log(message);
+                                        throw new HubException(message);
                               }
-                              AppLog.Log($"Client producer param request by {request.ParticipantId} for {request.Kind}.");
-                              await Clients.Group("server").SendAsync("CreateClientProducerRtpParams", request);
+                              if (string.IsNullOrWhiteSpace(request.RequestId))
+                              {
+                                        request.RequestId = Guid.NewGuid().ToString("N");
+                              }
+
+                              var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                              if (!PendingProducerRegistrations.TryAdd(request.RequestId, completion))
+                              {
+                                        throw new HubException($"Duplicate producer request ID {request.RequestId}.");
+                              }
+
+                              try
+                              {
+                                        AppLog.Log($"Client producer param request by {request.ParticipantId} for {request.Kind}, request={request.RequestId}.");
+                                        await Clients.Group("server").SendAsync("CreateClientProducerRtpParams", request);
+                                        var completed = await Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(12)));
+                                        if (completed != completion.Task)
+                                        {
+                                                  throw new HubException($"SFU did not acknowledge producer request {request.RequestId} within 12 seconds.");
+                                        }
+                                        return await completion.Task;
+                              }
+                              finally
+                              {
+                                        PendingProducerRegistrations.TryRemove(request.RequestId, out _);
+                              }
                     }
 
                     public async Task OnHostWaitingLobby(ParticipantWaitingRoomRequest request)
@@ -422,20 +478,20 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task ReceiveClientTransportParamaters(ClientSenderTransportRequest request) 
                     {
-                              AppLog.Log($"Received Client transport params from sfu server for participant {request.Params.ParticipantId} ");
-                              var participantSession = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.Params.ParticipantId && x.MeetingId == request.Params.MeetingId);
-                              AppLog.Log($"Participant session is null {participantSession is  null}");
-                              if (participantSession is not null)
+                              AppLog.Log($"Received Client transport params from sfu server for participant {request.Params.ParticipantId}");
+                              var participantSession = ConnectionService.GetParticipantSession(request.Params.ParticipantId, request.Params.MeetingId);
+                              if (participantSession is null)
                               {
-                                     //   AppLog.Log($"Received transport params for receiver : {JsonSerializer.Serialize(request)} {participantSession.Id} {participantSession.ConnectionId}");
-                                        await Clients.Client(participantSession.ConnectionId).SendAsync(ClientMethods.TransportParameters,
-                                                  new ClientTransportParamsResponse
-                                                  {
-                                                            IsReceiver = request.IsReceiver,
-                                                            Params = request.Params
-                                                  }
-                                        );
+                                        AppLog.Log($"Dropping transport parameters because participant {request.Params.ParticipantId} is no longer active in meeting {request.Params.MeetingId}.");
+                                        return;
                               }
+
+                              await Clients.Client(participantSession.ConnectionId).SendAsync(ClientMethods.TransportParameters,
+                                        new ClientTransportParamsResponse
+                                        {
+                                                  IsReceiver = request.IsReceiver,
+                                                  Params = request.Params
+                                        });
                     } 
 
                     public async Task SetClientProducerAvailable(ParticipantProducerResultRequest request)
@@ -447,10 +503,12 @@ namespace TrechtoStreamSDK.Hubs
                                         throw new HubException("A producer ID, participant ID, and meeting ID are required.");
                               }
 
-                              var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);//, meetingid: request.MeetingId,true);
-                              if (participant is null)
+                              var participant = ConnectionService.GetParticipantSession(request.ParticipantId, request.MeetingId);
+                              if (participant is null || participant.IsWaitingRoom)
                               {
-                                        AppLog.Log($"Ignoring producer {request.ProducerId}; participant {request.ParticipantId} is no longer active.");
+                                        var reason = $"Producer {request.ProducerId} rejected: participant {request.ParticipantId} is not admitted/active in meeting {request.MeetingId}.";
+                                        AppLog.Log(reason);
+                                        CompleteProducerRegistration(request.RequestId, null, new HubException(reason));
                                         return;
                               }
                               participant.ProducerTracks ??= new ParticipantProducerTracks
@@ -474,38 +532,84 @@ namespace TrechtoStreamSDK.Hubs
                                         participant.ProducerTracks.VideoProducerId = request.ProducerId;
                               }
 
-                              AppLog.Log($"Producer registered for participant {request.ParticipantId}: producer={request.ProducerId}, kind={(request.IsAudio ? "audio" : "video")}, screen={request.IsScreen}.");
-                              await Clients.Client(participant.ConnectionId).SendAsync(ClientMethods.ProducerSuccess, new MemberProduceSuccess
+                              AppLog.Log($"Producer registered for participant {request.ParticipantId}: producer={request.ProducerId}, kind={(request.IsAudio ? "audio" : "video")}, screen={request.IsScreen}, request={request.RequestId}.");
+                              var producerResult = new MemberProduceSuccess
                               {
                                         ProducerId = request.ProducerId,
                                         RequestId = request.RequestId,
                                         IsAudio = request.IsAudio,
                                         IsScreen = request.IsScreen
-                              });
-                              await Clients.GroupExcept(request.MeetingId, new List<string> { participant.ConnectionId }).SendAsync(ClientMethods.ReceiveProducerAvailable, new ProducerAvailableResponse
+                              };
+
+                              // Resolve the awaited Hub invocation as soon as the server-side producer
+                              // registry is updated. Notifications are secondary and must not gate the
+                              // browser's mediasoup-client produce callback.
+                              CompleteProducerRegistration(request.RequestId, request.ProducerId);
+                              // Keep event acknowledgements for older clients and for local UI state.
+                              await Clients.Client(participant.ConnectionId).SendAsync(ClientMethods.ProducerSuccess, producerResult);
+                              if (!string.IsNullOrWhiteSpace(request.RequestId))
+                              {
+                                        await Clients.Group(request.MeetingId).SendAsync("ProducerRegistrationAcknowledged", new
                                         {
-                                                  Kind = request.IsAudio ? "audio" : "video",
+                                                  RequestId = request.RequestId,
                                                   ProducerId = request.ProducerId,
-                                                  ParticipantId = request.ParticipantId
+                                                  IsAudio = request.IsAudio,
+                                                  IsScreen = request.IsScreen
                                         });
+                              }
+                              // Include IsScreen even when the shared response DTO in an older client
+                              // package does not declare it. The client has a tolerant local DTO.
+                              await Clients.GroupExcept(request.MeetingId, new List<string> { participant.ConnectionId }).SendAsync(ClientMethods.ReceiveProducerAvailable, new
+                              {
+                                        Kind = request.IsAudio ? "audio" : "video",
+                                        ProducerId = request.ProducerId,
+                                        ParticipantId = request.ParticipantId,
+                                        IsScreen = request.IsScreen
+                              });
+                    }
+
+                    public async Task ClientProducerCreationFailed(string meetingId, string participantId, string requestId, string error)
+                    {
+                              if (string.IsNullOrWhiteSpace(meetingId) || string.IsNullOrWhiteSpace(participantId) || string.IsNullOrWhiteSpace(requestId))
+                              {
+                                        return;
+                              }
+
+                              var errorMessage = string.IsNullOrWhiteSpace(error) ? "The SFU could not create the media producer." : error;
+                              CompleteProducerRegistration(requestId, null, new HubException(errorMessage));
+                              var response = new
+                              {
+                                        MeetingId = meetingId,
+                                        ParticipantId = participantId,
+                                        RequestId = requestId,
+                                        Error = errorMessage
+                              };
+
+                              // A request-ID correlation lets the originating page fail fast rather than
+                              // leaving mediasoup-client's produce() callback to time out 15 seconds later.
+                              await Clients.Group(meetingId).SendAsync("ProducerRegistrationFailed", response);
+                              AppLog.Log($"SFU producer registration failed for participant {participantId}, request {requestId}: {response.Error}");
                     }
 
                     public async Task SetClientConsumerParams(ParticipantConsumerResultRequest request)
                     {
-                              var participant = ConnectionService.ConnectionCollection.FirstOrDefault(x => x.ParticipantId == request.ParticipantId && x.MeetingId==request.MeetingId);
-                              if (participant is not null)
+                              // Deliver the consumer parameters only to the participant's current connection.
+                              var participant = ConnectionService.GetParticipantSession(request.ParticipantId, request.MeetingId);
+                              if (participant is null)
                               {
-                                        AppLog.Log($"Client consumer params return for user {participant.UserId} on member {request.MemberId}");
-                                        await Clients.Client(participant.ConnectionId).SendAsync(ClientMethods.ReceiveConsumerParameters, new ClientConsumerRtpResponse 
-                                        {
-                                                  ParticipantId = request.MemberId, 
-                                                  ProducerId = request.ProducerId,
-                                                  Kind = request.Kind, 
-                                                  ConsumerId = request.ConsumerId,
-                                                  RtpParameters = request.RtpParameters ,
-                                                  
-                                        });
+                                        AppLog.Log($"Dropping consumer {request.ConsumerId}; receiver {request.ParticipantId} is no longer active in meeting {request.MeetingId}.");
+                                        return;
                               }
+
+                              AppLog.Log($"Client consumer params return for user {participant.UserId} on member {request.MemberId}");
+                              await Clients.Client(participant.ConnectionId).SendAsync(ClientMethods.ReceiveConsumerParameters, new ClientConsumerRtpResponse
+                              {
+                                        ParticipantId = request.MemberId,
+                                        ProducerId = request.ProducerId,
+                                        Kind = request.Kind,
+                                        ConsumerId = request.ConsumerId,
+                                        RtpParameters = request.RtpParameters
+                              });
                     }
 
                     public async Task GetMeetingRouterRtpCapabilities(RouterRtpCapabilitiesRequest request)

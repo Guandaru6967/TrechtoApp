@@ -140,7 +140,10 @@ namespace TrechtoStreamingSDK.Services
                     {
                               lock (connectionCollectionLock)
                               {
-                                        return connectionCollection.FirstOrDefault(x => x.ParticipantId == participantid && x.MeetingId == meetingid);
+                                        // Use the newest session if an older version of the collection
+                                        // contains duplicate entries after refresh/reconnect. A stale
+                                        // ConnectionId causes producer acknowledgements to disappear.
+                                        return connectionCollection.LastOrDefault(x => x.ParticipantId == participantid && x.MeetingId == meetingid);
                               }
                     }
 
