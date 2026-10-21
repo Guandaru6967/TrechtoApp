@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.JSInterop;
 using StreamingSDK.Application;
 using StreamingSDK.Application.RequestSchema;
@@ -16,7 +16,7 @@ namespace TrechtoStreamSDK.Client.Services
                     // ═══════════════════════════════════════════════════════════════════════
                     //  Events
                     // ═══════════════════════════════════════════════════════════════════════
-
+                    public bool IsSavingRecording { get; set; } = false;
                     public event EventHandler? OnRecordUploadComplete;
                     public event EventHandler<RecordingInfoEventArgs>? OnRecordingInfo;
                     public event EventHandler<RecordingErrorEventArgs>? OnRecordingError;
@@ -24,6 +24,7 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler? OnRecordSessionConnected;
                     public event EventHandler? OnMediaRecordingStop;
                     public event EventHandler? OnDataUpload;
+                    public event EventHandler? OnRecordingSaveStateChanged;
                     public event EventHandler? OnRecording;
 
                     // ═══════════════════════════════════════════════════════════════════════
@@ -85,8 +86,20 @@ namespace TrechtoStreamSDK.Client.Services
                     private RecordingSession recordSession { get; set; } = new RecordingSession();
                     private ILocalStorageService? localStorage;
 
-                    private readonly Dictionary<string, Tuple<IJSObjectReference?, IJSObjectReference?>>
-                        ParticipantStreams = new();
+                    private readonly Dictionary<string, Tuple<IJSObjectReference?, IJSObjectReference?>> ParticipantStreams = new();
+                    // Serialize startup and all changes to the single video source being recorded.
+                    // This prevents overlapping async start/stop-share callbacks from restoring an older presenter.
+                    private readonly SemaphoreSlim _recordingStartGate = new(1, 1);
+                    private readonly SemaphoreSlim _presenterSwitchGate = new(1, 1);
+                    private readonly SemaphoreSlim _audioTrackGate = new(1, 1);
+                    private IJSObjectReference? _recorderMicTrack;
+                    private bool _mixerInitialized;
+                    private TaskCompletionSource<bool>? _recordingSessionReady;
+                    private readonly List<string> _screenPresenterStartOrder = new();
+                    // A participant can contribute more than one audio producer (for example,
+                    // microphone plus shared-tab audio). Track every one so all audio is mixed
+                    // and all sources can be removed when that participant leaves.
+                    private readonly Dictionary<string, HashSet<IJSObjectReference>> ParticipantAudioTracks = new();
 
                     private readonly JsonSerializerOptions jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -97,6 +110,7 @@ namespace TrechtoStreamSDK.Client.Services
                     public void SetupMeetSessionHandlers()
                     {
                               MeetService.OnMemberTrackReady += MeetServiceOnMemberTrackReady;
+                              MeetService.OnLocalScreenAudioTrackReady += MeetServiceOnLocalScreenAudioTrackReady;
                               MeetService.OnMemberLeft += MeetServiceOnMemberLeft;
                               MeetService.OnMemberJoined += MeetServiceOnMemberJoined;
                               MeetService.OnDisconnected += MeetingServiceOnDisconnected;
@@ -104,65 +118,150 @@ namespace TrechtoStreamSDK.Client.Services
                               MeetService.OnReconnecting += MeetingServiceOnReconnecting;
                               MeetService.OnRecordingSessionToken += MeetServiceOnRecordingSessionToken;
                               MeetService.OnMemberPresenting += MeetServiceOnMemberPresenting;
+                              MeetService.OnStreamWipe += MeetServiceOnStreamWipe;
+                              MeetService.OnSendTransportDisconnected += MeetServiceOnSendTransportDisconnected;
+                    }
+
+                    private async void MeetServiceOnSendTransportDisconnected(object? sender, EventArgs e)
+                    {
+                              await SetSurrogateMediaStream();
+                    }
+
+                    private async void MeetServiceOnStreamWipe(object? sender, EventArgs e)
+                    {
+                              if (!SHOULD_RECORD)
+                              {
+                                        return;
+                              }
+                              await SetSurrogateMediaStream();
+                    }
+
+                    private async void MeetServiceOnLocalScreenAudioTrackReady(object? sender, ParticipantTrackReadyArgs e)
+                    {
+                              if (!SHOULD_RECORD || !_mixerInitialized || BlazorJS is null) return;
+                              await SetMemberAudioTrack(ViewModel.MeetingParticipant.Id, e.Track);
+                    }
+
+                    private IJSObjectReference? FindRemoteScreenVideoTrack(string participantId)
+                    {
+                              // Prefer the track that the SFU identified as the screen producer. This avoids
+                              // accidentally recording a presenter's still-active camera instead of their screen.
+                              return ViewModel.MemberTracks.LastOrDefault(x =>
+                                        x.ParticipantId == participantId &&
+                                        string.Equals(x.Kind, "video", StringComparison.OrdinalIgnoreCase) &&
+                                        x.IsScreen)?.TrackJSObject;
+                    }
+
+                    private IJSObjectReference? FindLatestVideoTrack(string participantId)
+                    {
+                              return ViewModel.MemberTracks.LastOrDefault(x =>
+                                        x.ParticipantId == participantId &&
+                                        string.Equals(x.Kind, "video", StringComparison.OrdinalIgnoreCase))?.TrackJSObject;
                     }
 
                     private async void MeetServiceOnMemberPresenting(object? sender, ParticipantPresentingArgs e)
                     {
-                              if (!SHOULD_RECORD) 
-                              {
-                                        return;
-                              }
-                              if (MemberPresenting == e.ParticipantId) 
-                              {
-                                        AppLog.Log("[REC] Memberpresenting has been set");
-                                        return;
-                              }
-                              IJSObjectReference? audio_track = null;
-                              IJSObjectReference? video_track = null;
-                              MemberPresenting = e.ParticipantId;
-                              var data=ParticipantStreams.FirstOrDefault(x => x.Key == MemberPresenting);
-                              if (ParticipantStreams.TryGetValue(MemberPresenting, out var existing))
-                              {
-                                        audio_track = existing.Item1;
-                                        video_track = existing.Item2;
-                              }
-                              var membertrackobject = ViewModel.MemberTracks.FirstOrDefault(x => x.ParticipantId == MemberPresenting && x.Kind=="video");
-                              if (membertrackobject is not null)
-                              {
-                                         video_track = membertrackobject.TrackJSObject;
-                              }
-                              //Console.WriteLine($"[REC] Requested Member stream {MemberPresenting}  == participant {MemberPresenting}, is requesting : {RequestingMemberStream} video_track is not null: {video_track is not null} {data.Value.Item2} {data.Value.Item1}");
-                              if (video_track is not null)
-                              {
-                                        //AppLog.Log("Removing Main Video track");
-                                        // await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
-                                        AppLog.Log("Adding Video track for presenter");
+                              // Keep a start-order independent of the current meeting-list order.
+                              var recorderParticipantId = ViewModel.MeetingParticipant.Id;
+                              _screenPresenterStartOrder.RemoveAll(id => id == e.ParticipantId);
+                              if (e.ToggleAction && e.ParticipantId != recorderParticipantId)
+                                        _screenPresenterStartOrder.Add(e.ParticipantId);
 
+                              // Per requirement, the recording participant's camera remains the default;
+                              // only another participant's active screen share replaces it.
+                              if (e.ParticipantId == recorderParticipantId) return;
+                              if (!SHOULD_RECORD || BlazorJS is null || !_mixerInitialized) return;
+
+                              try
+                              {
+                                        await _presenterSwitchGate.WaitAsync();
                                         try
                                         {
-                                                  await BlazorJS.InvokeVoidAsync("AddVideoTrack", video_track);
-                                                  AppLog.Log("Set presenter video track");
+                                                  if (!SHOULD_RECORD) return;
+
+                                                  if (e.ToggleAction)
+                                                  {
+                                                            MemberPresenting = e.ParticipantId;
+                                                            IJSObjectReference? videoTrack = FindRemoteScreenVideoTrack(e.ParticipantId);
+
+                                                            if (videoTrack is not null)
+                                                            {
+                                                                      await SetMemberVideoTrackCore(e.ParticipantId, videoTrack);
+                                                            }
+                                                            else
+                                                            {
+                                                                      // The share notification can arrive before its consumer track.
+                                                                      // Keep the intended owner; OnMemberTrackReady will attach it when available.
+                                                                      RequestedMemebrStreamId = e.ParticipantId;
+                                                                      RequestingMemberStream = true;
+                                                            }
+                                                            return;
+                                                  }
+
+                                                  var recorderId = ViewModel.MeetingParticipant.Id;
+                                                  var activePresenterIds = _screenPresenterStartOrder
+                                                            .Where(id => id != e.ParticipantId && id != recorderId && ViewModel.JoinedParticipants.Any(x => x.Id == id && x.Screen))
+                                                            .ToList();
+                                                  var nextPresenterId = activePresenterIds.LastOrDefault()
+                                                            ?? ViewModel.JoinedParticipants.LastOrDefault(x => x.Screen && x.Id != e.ParticipantId && x.Id != recorderId)?.Id;
+
+                                                  if (!string.IsNullOrWhiteSpace(nextPresenterId))
+                                                  {
+                                                            MemberPresenting = nextPresenterId;
+                                                            var nextTrack = FindRemoteScreenVideoTrack(nextPresenterId);
+                                                            if (nextTrack is not null)
+                                                            {
+                                                                      await SetMemberVideoTrackCore(nextPresenterId, nextTrack);
+                                                            }
+                                                            else
+                                                            {
+                                                                      // Temporarily show the recorder's own camera while the next share consumer arrives.
+                                                                      var localCameraTrack = MeetService.CameraVideoTrack;
+                                                                      if (localCameraTrack is not null)
+                                                                                await BlazorJS.InvokeVoidAsync("AddVideoTrack", localCameraTrack);
+                                                                      RequestedMemebrStreamId = nextPresenterId;
+                                                                      RequestingMemberStream = true;
+                                                            }
+                                                  }
+                                                  else
+                                                  {
+                                                            await PresentUserStreamCore();
+                                                  }
                                         }
-                                        catch
+                                        finally
                                         {
-                                                  AppLog.Log("Failed to set presenter video track");
+                                                  _presenterSwitchGate.Release();
                                         }
-                                        RequestingMemberStream = false;
-                                        RequestedMemebrStreamId = string.Empty;
+                              }
+                              catch (Exception ex)
+                              {
+                                        AppLog.Log($"[REC] Failed to switch the recording video source for presenter event {e.ParticipantId}: {ex.Message}");
                               }
                     }
 
                     private async void MeetServiceOnRecordingSessionToken(object? sender, RecordSessionTokenEventArgs e)
                     {
-                              if (SHOULD_RECORD)
+                              if (!SHOULD_RECORD || BlazorJS is null) return;
+                              var completion = _recordingSessionReady;
+                              try
                               {
-                                        await BlazorJS.InvokeVoidAsync("InitiateSession",e.Token);
+                                        // InitiateSession awaits the recording SignalR connection and the
+                                        // server's InitiateRecordingSession call. The recorder must not emit
+                                        // chunks before this finishes, otherwise `connection` can still be null.
+                                        await BlazorJS.InvokeVoidAsync("InitiateSession", e.Token);
+                                        completion?.TrySetResult(true);
+                              }
+                              catch (Exception ex)
+                              {
+                                        completion?.TrySetException(ex);
+                                        AppLog.Log($"[REC] Failed to initialize upload session: {ex.Message}");
                               }
                     }
                     
                     public void DismissMeetSessionHandlers()
                     {
                               MeetService.OnMemberTrackReady -= MeetServiceOnMemberTrackReady;
+                              MeetService.OnLocalScreenAudioTrackReady -= MeetServiceOnLocalScreenAudioTrackReady;
                               MeetService.OnMemberLeft -= MeetServiceOnMemberLeft;
                               MeetService.OnMemberJoined -= MeetServiceOnMemberJoined;
                               MeetService.OnDisconnected -= MeetingServiceOnDisconnected;
@@ -217,18 +316,42 @@ namespace TrechtoStreamSDK.Client.Services
                               if (e.Kind == "audio")
                               {
                                         AppLog.Log($"[REC] Audio track ready: {e.ParticipantId}");
-                                        await SetMemberAudioTrack(e.ParticipantId, e.Track);
+                                        if (e.ParticipantId == ViewModel.MeetingParticipant.Id && !e.IsScreen)
+                                        {
+                                                  // The local microphone may be reacquired after a device toggle or
+                                                  // reconnect. Replace only the primary mic; keep tab/share audio.
+                                                  await ReplaceUserAudioTrack(e.Track);
+                                        }
+                                        else
+                                        {
+                                                  // Every remote audio producer and every screen-share audio producer
+                                                  // is additive; none should replace another participant's audio.
+                                                  await SetMemberAudioTrack(e.ParticipantId, e.Track);
+                                        }
                               }
                               else if (e.Kind == "video")
                               {
-                                        if (e.ParticipantId == ViewModel.MeetingParticipant.Id || MemberPresenting != string.Empty)
+                                        var recorderId = ViewModel.MeetingParticipant.Id;
+                                        if (e.ParticipantId == recorderId && e.IsScreen)
                                         {
-                                                  AppLog.Log($"[REC] Video track ready: {e.ParticipantId} {e.Track}");
-                                                  await SetMemberVideoTrack(e.ParticipantId, e.Track);
+                                                  // Keep the recorder camera as the baseline even if the recorder
+                                                  // starts their own screen share.
+                                                  return;
                                         }
-                              }
 
-                              if (e.Kind == "video" && e.ParticipantId == RequestedMemebrStreamId)
+                                        // Store the incoming track. If this participant is currently sharing,
+                                        // prefer their explicitly tagged screen producer; never let a camera
+                                        // consumer that arrives later replace the screen in the recording.
+                                        var activeRemoteShare = e.ParticipantId != recorderId &&
+                                                  e.ParticipantId == MemberPresenting &&
+                                                  ViewModel.JoinedParticipants.Any(x => x.Id == e.ParticipantId && x.Screen);
+                                        var preferredTrack = activeRemoteShare
+                                                  ? FindRemoteScreenVideoTrack(e.ParticipantId) ?? e.Track
+                                                  : e.Track;
+                                        await SetMemberVideoTrack(e.ParticipantId, preferredTrack);
+                              }
+                              var nopresenter = (e.ParticipantId == ViewModel.MeetingParticipant.Id && (MemberPresenting == string.Empty && RequestedMemebrStreamId == string.Empty));
+                              if (e.Kind == "video" &&( e.ParticipantId == RequestedMemebrStreamId || nopresenter))
                               {
                                         AppLog.Log($"[REC] Presenting requested peer video: {e.ParticipantId}");
                                         await PresentPeerStream(e.ParticipantId);
@@ -244,25 +367,126 @@ namespace TrechtoStreamSDK.Client.Services
                     public void SetBaseUrl(string url) => baseurl = url;
                     public void SetRecordingId(string id) => RecordingId = id;
 
-                    
-
+                
                     public double ToKBs(long b) => Math.Round(b / 1024.0, 2);
                     public double ToMBs(long b) => Math.Round(b / (1024.0 * 1024.0), 2);
 
-
-                    public async Task StartRecordingSession() 
+                    public async Task SetSurrogateMediaStream() 
                     {
-                              SHOULD_RECORD = true;
-                              await MeetService.InvokeGetRecordingSessionToken();
-                              await BlazorJS.InvokeVoidAsync("InitMixer");
-                              await BlazorJS.InvokeVoidAsync("StartRecordingSession");
-                    
-                              ViewModel.IsRecording = true;
+                              await BlazorJS.InvokeVoidAsync("SetWaitingForHost", true);
+                    }
+
+                    public Task StartRecordingSession()
+                    {
+                              return StartRecordingSession(ViewModel.MeetingParticipant.Id, MeetService.MicAudioTrack, MeetService.CameraVideoTrack);
+                    }
+
+                    public async Task StartRecordingSession(string recorderParticipantId, IJSObjectReference? recorderAudioTrack, IJSObjectReference? recorderVideoTrack)
+                    {
+                              await _recordingStartGate.WaitAsync();
+                              try
+                              {
+                                        if (SHOULD_RECORD || _jsRecorderRunning) return;
+                                        if (BlazorJS is null) throw new InvalidOperationException("Recording JavaScript module has not been initialized.");
+
+                                        // Initialize the JS mixer BEFORE enabling track callbacks or awaiting the token.
+                                        // Otherwise an audio callback can mark a track as handled while audioCtx is null,
+                                        // and that track will then be skipped by the initial track-seeding pass.
+                                        await BlazorJS.InvokeVoidAsync("InitMixer");
+                                        _mixerInitialized = true;
+
+                                        // Track capture can finish or be toggled while InitMixer awaits JS.
+                                        // Re-read the service's current tracks so startup does not seed an ended
+                                        // track reference captured before the mixer initialized.
+                                        recorderAudioTrack = ViewModel.MeetingParticipant.Mic
+                                                  ? MeetService.MicAudioTrack ?? recorderAudioTrack
+                                                  : null;
+                                        recorderVideoTrack = ViewModel.MeetingParticipant.Camera
+                                                  ? MeetService.CameraVideoTrack ?? recorderVideoTrack
+                                                  : null;
+                                        _recorderMicTrack = recorderAudioTrack;
+
+                                        await _presenterSwitchGate.WaitAsync();
+                                        try
+                                        {
+                                                  var activePresenterId = _screenPresenterStartOrder
+                                                            .LastOrDefault(id => id != recorderParticipantId && ViewModel.JoinedParticipants.Any(x => x.Id == id && x.Screen))
+                                                            ?? ViewModel.JoinedParticipants.LastOrDefault(x => x.Screen && x.Id != recorderParticipantId)?.Id;
+                                                  MemberPresenting = activePresenterId ?? recorderParticipantId;
+                                                  SHOULD_RECORD = true;
+
+                                                  // Seed the recorder camera and every local/remote audio source before
+                                                  // MediaRecorder starts. Local screen-share video is intentionally not
+                                                  // selected as the recording video source.
+                                                  if (recorderAudioTrack is not null)
+                                                            await SetMemberAudioTrack(recorderParticipantId, recorderAudioTrack);
+                                                  if (MeetService.ScreenAudioTrack is not null)
+                                                            await SetMemberAudioTrack(recorderParticipantId, MeetService.ScreenAudioTrack);
+                                                  if (recorderVideoTrack is not null)
+                                                            await SetMemberVideoTrackCore(recorderParticipantId, recorderVideoTrack);
+
+                                                  foreach (var track in ViewModel.MemberTracks.ToList())
+                                                  {
+                                                            if (track.TrackJSObject is null) continue;
+                                                            if (string.Equals(track.Kind, "audio", StringComparison.OrdinalIgnoreCase))
+                                                                      await SetMemberAudioTrack(track.ParticipantId, track.TrackJSObject);
+                                                            else if (string.Equals(track.Kind, "video", StringComparison.OrdinalIgnoreCase) && track.ParticipantId != MemberPresenting)
+                                                                      await SetMemberVideoTrackCore(track.ParticipantId, track.TrackJSObject);
+                                                  }
+
+                                                  if (activePresenterId is not null)
+                                                  {
+                                                            var activeScreenTrack = FindRemoteScreenVideoTrack(activePresenterId);
+                                                            if (activeScreenTrack is not null)
+                                                                      await SetMemberVideoTrackCore(activePresenterId, activeScreenTrack);
+                                                            else
+                                                            {
+                                                                      // Keep the recording's baseline camera while the first screen consumer arrives.
+                                                                      RequestedMemebrStreamId = activePresenterId;
+                                                                      RequestingMemberStream = true;
+                                                                      if (recorderVideoTrack is not null)
+                                                                                await BlazorJS.InvokeVoidAsync("AddVideoTrack", recorderVideoTrack);
+                                                            }
+                                                  }
+                                        }
+                                        finally
+                                        {
+                                                  _presenterSwitchGate.Release();
+                                        }
+
+                                        // The server returns the token via an event; that event also initializes
+                                        // the upload SignalR connection. Explicitly wait for that async event handler
+                                        // before starting MediaRecorder to eliminate the `connection is null` race.
+                                        _recordingSessionReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                                        await MeetService.InvokeGetRecordingSessionToken();
+                                        await _recordingSessionReady.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                                        await BlazorJS.InvokeVoidAsync("StartRecordingSession");
+                                        ViewModel.IsRecording = true;
+                              }
+                              catch
+                              {
+                                        SHOULD_RECORD = false;
+                                        ViewModel.IsRecording = false;
+                                        _mixerInitialized = false;
+                                        try { if (BlazorJS is not null) await BlazorJS.InvokeVoidAsync("DisposeMixer"); } catch { }
+                                        ParticipantAudioTracks.Clear();
+                                        ParticipantStreams.Clear();
+                                        _recorderMicTrack = null;
+                                        _screenPresenterStartOrder.Clear();
+                                        throw;
+                              }
+                              finally
+                              {
+                                        _recordingSessionReady = null;
+                                        _recordingStartGate.Release();
+                              }
                     }
                     public async Task StopRecordingSession() 
                     {
                               await Task.Run( async () =>
                               {
+                                        IsSavingRecording = true;
+                                        OnRecordingSaveStateChanged?.Invoke(this, EventArgs.Empty);
                                         await BlazorJS.InvokeVoidAsync("CompleteRecordingSession");
                               });
                              
@@ -384,9 +608,40 @@ namespace TrechtoStreamSDK.Client.Services
                     // ═══════════════════════════════════════════════════════════════════════
 
                     [JSInvokable]
-                    public async Task OnJSRecordingReady() 
+                    public async Task OnJSRecordingReady()
                     {
-                              await PresentUserStream();
+                              if (BlazorJS is null || !_mixerInitialized) return;
+                              await _presenterSwitchGate.WaitAsync();
+                              try
+                              {
+                                        if (!SHOULD_RECORD) return;
+                                        var recorderId = ViewModel.MeetingParticipant.Id;
+                                        var activePresenterId = _screenPresenterStartOrder
+                                                  .LastOrDefault(id => id != recorderId && ViewModel.JoinedParticipants.Any(x => x.Id == id && x.Screen))
+                                                  ?? ViewModel.JoinedParticipants.LastOrDefault(x => x.Screen && x.Id != recorderId)?.Id;
+                                        if (activePresenterId is not null)
+                                        {
+                                                  MemberPresenting = activePresenterId;
+                                                  var screenTrack = FindRemoteScreenVideoTrack(activePresenterId);
+                                                  if (screenTrack is not null)
+                                                            await SetMemberVideoTrackCore(activePresenterId, screenTrack);
+                                                  else
+                                                  {
+                                                            RequestedMemebrStreamId = activePresenterId;
+                                                            RequestingMemberStream = true;
+                                                            if (MeetService.CameraVideoTrack is not null)
+                                                                      await BlazorJS.InvokeVoidAsync("AddVideoTrack", MeetService.CameraVideoTrack);
+                                                  }
+                                        }
+                                        else
+                                        {
+                                                  await PresentUserStreamCore();
+                                        }
+                              }
+                              finally
+                              {
+                                        _presenterSwitchGate.Release();
+                              }
                     }
 
                     [JSInvokable]
@@ -446,7 +701,7 @@ namespace TrechtoStreamSDK.Client.Services
                               _jsSocketOpen = false;
                               OnRecordingInfo?.Invoke(this, new RecordingInfoEventArgs
                               {
-                                        Message = $"Recording connection lost — reconnecting (attempt {attempt})…"
+                                        Message = "Waiting for recorder to reconnect"
                               });
                               return Task.CompletedTask;
                     }
@@ -458,7 +713,7 @@ namespace TrechtoStreamSDK.Client.Services
                               _jsSocketOpen = true;
                               OnRecordingInfo?.Invoke(this, new RecordingInfoEventArgs
                               {
-                                        Message = "Recording upload connection restored."
+                                        Message = "Recorder reconnected"
                               });
                               return Task.CompletedTask;
                     }
@@ -487,10 +742,18 @@ namespace TrechtoStreamSDK.Client.Services
                               foreach (var peer in ViewModel.MemberTracks.ToList())
                                         await RemovePeerStream(peer.ParticipantId);
                               await BlazorJS.InvokeVoidAsync("DisposeMixer");
+                              _mixerInitialized = false;
+                              MemberPresenting = string.Empty;
+                              _screenPresenterStartOrder.Clear();
+                              ParticipantAudioTracks.Clear();
+                              ParticipantStreams.Clear();
+                              _recorderMicTrack = null;
                               _jsPendingBytes = 0;
                               ViewModel.IsRecording = false;
 
                               OnRecordUploadComplete?.Invoke(this, EventArgs.Empty);
+                              IsSavingRecording = false;
+                              OnRecordingSaveStateChanged?.Invoke(this, EventArgs.Empty);
                               //localStorage?.Clear();
                               if (MeetService.IsLeavingMeeting)
                               {
@@ -503,16 +766,17 @@ namespace TrechtoStreamSDK.Client.Services
                     //  Stream / track management  (IJSObjectReference handles only, no bytes)
                     // ═══════════════════════════════════════════════════════════════════════
 
-                    public async Task AddUserStreams(string userid, IJSObjectReference audioTrack, IJSObjectReference videoTrack)
+                    public async Task AddUserStreams(string userid, IJSObjectReference? audioTrack, IJSObjectReference? videoTrack)
                     {
-                              UserId = userid;
-                              await AddPeerStream(UserId, audioTrack, videoTrack);
+                              // This argument is the meeting participant ID, not the account/user ID
+                              // used in recording-session payloads.
+                              await AddPeerStream(userid, audioTrack, videoTrack);
                     }
 
                     public async Task UpdateUserVideoTrack(IJSObjectReference newTrack)
                     {
                              
-                              if (MemberPresenting == UserId)
+                              if (MemberPresenting == ViewModel.MeetingParticipant.Id)
                               {
                                         await ReplaceUserVideoTrack(newTrack);
                               }
@@ -531,146 +795,214 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task SetMemberAudioTrack(string participant, IJSObjectReference audioTrack)
                     {
-                              IJSObjectReference? audio_track = null;
-                              IJSObjectReference? video_track = null;
-                     
-                              if (ParticipantStreams.TryGetValue(participant, out var existing))
+                              if (audioTrack is null || BlazorJS is null) return;
+
+                              await _audioTrackGate.WaitAsync();
+                              try
                               {
-                                        if (audioTrack is not null)
+                                        ParticipantStreams.TryGetValue(participant, out var existing);
+                                        var primaryAudioTrack = existing?.Item1;
+                                        var videoTrack = existing?.Item2;
+
+                                        if (!ParticipantAudioTracks.TryGetValue(participant, out var audioTracks))
                                         {
-                                                    await BlazorJS.InvokeAsync<IJSObjectReference>("AddAudioTrack",  audioTrack);
+                                                  audioTracks = new HashSet<IJSObjectReference>();
+                                                  ParticipantAudioTracks[participant] = audioTracks;
                                         }
-                                        audio_track = audioTrack;
-                                        video_track = existing.Item2;
 
+                                        // Serialize interop and bookkeeping. A track only becomes "handled" in
+                                        // C# after the browser confirms that it was inserted into the mix.
+                                        if (!audioTracks.Contains(audioTrack))
+                                        {
+                                                  await BlazorJS.InvokeVoidAsync("AddAudioTrack", audioTrack);
+                                                  audioTracks.Add(audioTrack);
+                                        }
+
+                                        primaryAudioTrack ??= audioTrack;
+                                        ParticipantStreams[participant] = new(primaryAudioTrack, videoTrack);
                               }
-                              else
+                              catch (Exception ex)
                               {
-                                     //   audioStream = await CreateStream(audioTrack, null);
+                                        AppLog.Log($"[REC] Could not add audio track for {participant}; it remains retryable: {ex.Message}");
                               }
-
-                              ParticipantStreams[participant] = new(audio_track, video_track);
-                              //await BlazorJS.InvokeVoidAsync("mergerAddStream", _jsMergerRef, audioStream);
+                              finally
+                              {
+                                        _audioTrackGate.Release();
+                              }
                     }
 
                     public async Task SetMemberVideoTrack(string participant, IJSObjectReference videoTrack)
                     {
-                              IJSObjectReference? audio_track = null;
-                              IJSObjectReference? current_videotrack = null;
+                              await _presenterSwitchGate.WaitAsync();
+                              try { await SetMemberVideoTrackCore(participant, videoTrack); }
+                              finally { _presenterSwitchGate.Release(); }
+                    }
 
+                    private async Task SetMemberVideoTrackCore(string participant, IJSObjectReference videoTrack)
+                    {
+                              if (videoTrack is null || BlazorJS is null) return;
+                              IJSObjectReference? audioTrack = null;
                               if (ParticipantStreams.TryGetValue(participant, out var existing))
+                                        audioTrack = existing.Item1;
+
+                              var isLocalRecorder = participant == ViewModel.MeetingParticipant.Id;
+                              var isActiveRemoteScreenPresenter = !isLocalRecorder &&
+                                        ViewModel.JoinedParticipants.Any(x => x.Id == participant && x.Screen);
+                              var isExplicitScreenTrack = ViewModel.MemberTracks.Any(x =>
+                                        x.ParticipantId == participant &&
+                                        string.Equals(x.Kind, "video", StringComparison.OrdinalIgnoreCase) &&
+                                        x.IsScreen && ReferenceEquals(x.TrackJSObject, videoTrack));
+
+                              if (MemberPresenting == participant && (!isActiveRemoteScreenPresenter || isExplicitScreenTrack))
                               {
-                                        audio_track = existing.Item1;
-                                        current_videotrack = existing.Item2;
-                              }
-                              Console.WriteLine($"[RECC] Requested Member stream {MemberPresenting}  == participant {participant}, is requesting ?{RequestingMemberStream}");
-                              if (MemberPresenting == participant) 
+                                        try
                                         {
-                                                  //AppLog.Log("Removing Main Video track");
-                                                 // await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
-                                                  AppLog.Log("Adding Video track for presenter");
-                                                  try
-                                                  {
-                                                            await BlazorJS.InvokeVoidAsync("AddVideoTrack", videoTrack);
-                                                            AppLog.Log("Set presenter video track");
-                                                  }
-                                                  catch (Exception e)
-                                                  {
-                                                            AppLog.Log($"Failed to set presenter video track {e.Message} {e.InnerException.Message}");
-                                                  }
+                                                  await BlazorJS.InvokeVoidAsync("AddVideoTrack", videoTrack);
                                                   MemberPresenting = participant;
                                                   RequestingMemberStream = false;
                                                   RequestedMemebrStreamId = string.Empty;
                                         }
-                              ParticipantStreams[participant] = new(audio_track, videoTrack);
-                              
+                                        catch (Exception ex)
+                                        {
+                                                  AppLog.Log($"[REC] Failed to attach video track for presenter {participant}: {ex.Message}");
+                                        }
+                              }
+                              ParticipantStreams[participant] = new(audioTrack, videoTrack);
                     }
 
                     public async Task ReplaceUserAudioTrack(IJSObjectReference newTrack)
                     {
-                              if (!ParticipantStreams.TryGetValue(ViewModel.MeetingParticipant.Id, out var entry)) return;
+                              if (newTrack is null || BlazorJS is null) return;
+                              var participant = ViewModel.MeetingParticipant.Id;
 
-                              var audiotrack = entry.Item1;
-                              if (audiotrack is not null)
+                              await _audioTrackGate.WaitAsync();
+                              try
                               {
-                                        await BlazorJS.InvokeVoidAsync("RemoveAudioTrack", audiotrack);
-                              }
+                                        ParticipantStreams.TryGetValue(participant, out var entry);
+                                        if (ReferenceEquals(_recorderMicTrack, newTrack)) return;
 
-                              ParticipantStreams[ViewModel.MeetingParticipant.Id] = new(audiotrack, entry.Item2);
-                              await BlazorJS.InvokeVoidAsync("AddAudioStream", newTrack);
+                                        if (!ParticipantAudioTracks.TryGetValue(participant, out var currentAudioTracks))
+                                        {
+                                                  currentAudioTracks = new HashSet<IJSObjectReference>();
+                                                  ParticipantAudioTracks[participant] = currentAudioTracks;
+                                        }
+
+                                        // Add the replacement first to avoid a gap in the recording. Only remove
+                                        // the previous primary microphone; local screen/tab audio remains mixed.
+                                        await BlazorJS.InvokeVoidAsync("AddAudioTrack", newTrack);
+                                        currentAudioTracks.Add(newTrack);
+
+                                        var oldMicTrack = _recorderMicTrack;
+                                        _recorderMicTrack = newTrack;
+                                        if (oldMicTrack is not null && !ReferenceEquals(oldMicTrack, newTrack))
+                                        {
+                                                  try { await BlazorJS.InvokeVoidAsync("RemoveAudioTrack", oldMicTrack); }
+                                                  catch (Exception ex) { AppLog.Log($"[REC] Could not remove replaced microphone track: {ex.Message}"); }
+                                                  currentAudioTracks.Remove(oldMicTrack);
+                                        }
+
+                                        ParticipantStreams[participant] = new(newTrack, entry?.Item2);
+                              }
+                              catch (Exception ex)
+                              {
+                                        AppLog.Log($"[REC] Failed to replace recorder microphone track; the last successfully mixed mic remains active: {ex.Message}");
+                              }
+                              finally
+                              {
+                                        _audioTrackGate.Release();
+                              }
                     }
 
                     public async Task ReplaceUserVideoTrack(IJSObjectReference newTrack)
                     {
-                              if (!ParticipantStreams.TryGetValue(ViewModel.MeetingParticipant.Id, out var entry)) return;
-
-
-                             ParticipantStreams[ViewModel.MeetingParticipant.Id] = new(entry.Item1, newTrack);
-                              //await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
+                              if (newTrack is null) return;
+                              var participant = ViewModel.MeetingParticipant.Id;
+                              ParticipantStreams.TryGetValue(participant, out var entry);
+                              ParticipantStreams[participant] = new(entry?.Item1, newTrack);
+                              if (MemberPresenting == participant)
+                              {
+                                        await BlazorJS.InvokeVoidAsync("AddVideoTrack", newTrack);
+                              }
                     }
 
-                    public async Task AddPeerStream(string peerid, IJSObjectReference audioTrack, IJSObjectReference videoTrack)
+                    public async Task AddPeerStream(string peerid, IJSObjectReference? audioTrack, IJSObjectReference? videoTrack)
                     {
-
                               AppLog.Log($"[REC] AddPeerStream {peerid}");
                               ParticipantStreams[peerid] = new(audioTrack, videoTrack);
-                              try
+                              if (audioTrack is not null)
                               {
-                                        await BlazorJS.InvokeVoidAsync("AddAudioTrack", audioTrack);
+                                        if (!ParticipantAudioTracks.TryGetValue(peerid, out var tracks))
+                                        {
+                                                  tracks = new HashSet<IJSObjectReference>();
+                                                  ParticipantAudioTracks[peerid] = tracks;
+                                        }
+                                        if (tracks.Add(audioTrack))
+                                        {
+                                                  try { await BlazorJS.InvokeVoidAsync("AddAudioTrack", audioTrack); } catch { }
+                                        }
                               }
-                              catch { }
-                              try 
+                              // Adding the recorder's own tracks must not override a different
+                              // participant who is currently screen sharing.
+                              if (videoTrack is not null && MemberPresenting == peerid)
                               {
-                                        await BlazorJS.InvokeVoidAsync("AddVideoTrack", videoTrack);
+                                        try { await BlazorJS.InvokeVoidAsync("AddVideoTrack", videoTrack); } catch { }
                               }
-                              catch { }
                     }
-
 
                     public async Task RemovePeerStream(string peerid)
                     {
-                              if (!ParticipantStreams.TryGetValue(peerid, out var entry)) return;
-                              ParticipantStreams.Remove(peerid);
+                              if (!ParticipantStreams.TryGetValue(peerid, out var entry) &&
+                                        !ParticipantAudioTracks.ContainsKey(peerid)) return;
 
-                              if (entry.Item2 is not null)
+                              ParticipantStreams.Remove(peerid);
+                              await _audioTrackGate.WaitAsync();
+                              try
                               {
-                                        try
+                                        if (ParticipantAudioTracks.Remove(peerid, out var audioTracks))
                                         {
-                                                  AppLog.Log($"Removing video track for user id {peerid} from TrackMerger");
-                                                  await BlazorJS.InvokeVoidAsync("RemoveAudioTrack", entry.Item2);
-                                        }
-                                        catch (Exception e)
-                                        {
-                                                  AppLog.Log($"Error removing audio track for user {peerid} {e!.Message}");
-                                        }
-                                        if (MemberPresenting == peerid) 
-                                        {
-                                                  if (entry.Item1 is not null)
+                                                  foreach (var audioTrack in audioTracks)
                                                   {
-                                                            try
-                                                            {
-                                                                      AppLog.Log($"Removing video track for user id {peerid} from TrackMerger");
-                                                                      await BlazorJS.InvokeVoidAsync("RemoveVideoTrack", entry.Item2);
-                                                            }
-                                                            catch (Exception e)
-                                                            {
-                                                                      AppLog.Log($"Error removing video track for user {peerid} {e!.Message}");
-                                                            }
-                                                  } 
+                                                            try { await BlazorJS.InvokeVoidAsync("RemoveAudioTrack", audioTrack); }
+                                                            catch (Exception e) { AppLog.Log($"Error removing audio track for user {peerid}: {e.Message}"); }
+                                                  }
                                         }
+                                        else if (entry?.Item1 is not null)
+                                        {
+                                                  try { await BlazorJS.InvokeVoidAsync("RemoveAudioTrack", entry.Item1); }
+                                                  catch (Exception e) { AppLog.Log($"Error removing audio track for user {peerid}: {e.Message}"); }
+                                        }
+                              }
+                              finally
+                              {
+                                        _audioTrackGate.Release();
+                              }
+
+                              if (MemberPresenting == peerid && entry?.Item2 is not null)
+                              {
+                                        try { await BlazorJS.InvokeVoidAsync("RemoveVideoTrack"); }
+                                        catch (Exception e) { AppLog.Log($"Error removing video track for user {peerid}: {e.Message}"); }
                               }
 
                               if (peerid == MemberPresenting)
-                                        try
+                              {
+                                        var recorderId = ViewModel.MeetingParticipant.Id;
+                                        var nextPresenter = ViewModel.JoinedParticipants.LastOrDefault(x => x.Screen && x.Id != peerid && x.Id != recorderId);
+                                        var nextTrack = nextPresenter is null ? null : FindRemoteScreenVideoTrack(nextPresenter.Id);
+                                        if (nextPresenter is not null && nextTrack is not null)
                                         {
-                                                  await PresentUserStream();
+                                                  MemberPresenting = nextPresenter.Id;
+                                                  await SetMemberVideoTrack(nextPresenter.Id, nextTrack);
                                         }
-                                        catch { }
+                                        else
+                                        {
+                                                  try { await PresentUserStream(); } catch { }
+                                        }
+                              }
                     }
 
                     private async Task ClearStreamExceptUser()
                     {
-                              foreach (var id in ParticipantStreams.Keys.Where(k => k != UserId).ToList())
+                              foreach (var id in ParticipantStreams.Keys.Where(k => k != ViewModel.MeetingParticipant.Id).ToList())
                                         await RemovePeerStream(id);
                     }
 
@@ -678,70 +1010,79 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task PresentPeerStream(string peerid)
                     {
-                              if (!_jsSocketOpen || !_jsRecorderRunning) return;
-                              if (!ParticipantStreams.ContainsKey(peerid)) return;
-                              //Console.WriteLine9
-                              RequestingMemberStream = true;
-                              RequestedMemebrStreamId = peerid;
-
-                              /*       if (ParticipantStreams.TryGetValue(MemberPresenting, out var presenting) && presenting.Item2 is not null)
-                                               await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
-       */
-                              var user = ParticipantStreams.Where(x => x.Key == peerid).FirstOrDefault();
-                              AppLog.Log($"user is valid {user!.Value!.Item1 is null} {user!.Value!.Item2 is null}");
-                              if (ParticipantStreams.TryGetValue(peerid, out var peer) && peer.Item2 is not null)
+                              if (!SHOULD_RECORD || !_mixerInitialized || !_jsRecorderRunning) return;
+                              await _presenterSwitchGate.WaitAsync();
+                              try
                               {
-                                     //await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
-                                        try
+                                        var desiredTrack = ViewModel.JoinedParticipants.Any(x => x.Id == peerid && x.Screen)
+                                                  ? FindRemoteScreenVideoTrack(peerid)
+                                                  : FindLatestVideoTrack(peerid);
+                                        if (desiredTrack is not null)
                                         {
-                                                  await BlazorJS.InvokeVoidAsync("AddVideoTrack", peer.Item2);
+                                                  await SetMemberVideoTrackCore(peerid, desiredTrack);
+                                                  MemberPresenting = peerid;
+                                                  RequestingMemberStream = false;
+                                                  RequestedMemebrStreamId = string.Empty;
                                         }
-                                        catch { }
-                                        MemberPresenting = peerid;
-                                        RequestingMemberStream = false;
-                                        RequestedMemebrStreamId = string.Empty;
+                                        else
+                                        {
+                                                  RequestingMemberStream = true;
+                                                  RequestedMemebrStreamId = peerid;
+                                                  AppLog.Log($"[REC] Requested presenter video {peerid}; waiting for its consumer track.");
+                                        }
                               }
-                              else 
+                              catch (Exception ex)
                               {
-                                        RequestingMemberStream = true;
-                                        RequestedMemebrStreamId = peerid;
-                                        AppLog.Log($"Requesting stream for user  {peerid}");
+                                        AppLog.Log($"[REC] Failed to display recording presenter {peerid}: {ex.Message}");
+                              }
+                              finally
+                              {
+                                        _presenterSwitchGate.Release();
                               }
                     }
 
                     public async Task PresentPeerStream(string peerid, int width, int height)
                     {
-                            
-                              if (ParticipantStreams.TryGetValue(peerid, out var peer))
-                              {
-                                        try
-                                        {
-                                              //  await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
-                                        }
-                                        catch { }
-                                        await BlazorJS.InvokeVoidAsync("AddVideoTrack",  peer.Item2);
-                                        MemberPresenting = peerid;
-                              }
+                              await PresentPeerStream(peerid);
                     }
 
                     public async Task PresentUserStream()
                     {
-                            
+                              await _presenterSwitchGate.WaitAsync();
+                              try { await PresentUserStreamCore(); }
+                              finally { _presenterSwitchGate.Release(); }
+                    }
 
-                              if (ParticipantStreams.TryGetValue(UserId, out var user) && user.Item2 is not null)
+                    private async Task PresentUserStreamCore()
+                    {
+                              var participantId = ViewModel.MeetingParticipant.Id;
+                              ParticipantStreams.TryGetValue(participantId, out var user);
+                              var localCameraTrack = MeetService.CameraVideoTrack;
+                              if (localCameraTrack is not null)
                               {
-                                        if (user.Item2 is not null)
-                                        {
-                                                 
-                                                  await BlazorJS.InvokeVoidAsync("AddVideoTrack", user.Item2);
-                                        }
-                                        if (user.Item1 is not null)
-                                        {
-                                                  await BlazorJS.InvokeVoidAsync("AddAudioTrack", user.Item1);
-                                        }
-                                        MemberPresenting = UserId;
+                                        ParticipantStreams[participantId] = new(user?.Item1, localCameraTrack);
+                                        await BlazorJS.InvokeVoidAsync("AddVideoTrack", localCameraTrack);
                               }
+                              else
+                              {
+                                        // Don't keep a stopped screen-share track displayed after
+                                        // sharing ends when the local camera is unavailable/off.
+                                        ParticipantStreams[participantId] = new(user?.Item1, null);
+                                        await BlazorJS.InvokeVoidAsync("RemoveVideoTrack");
+                              }
+                              MemberPresenting = participantId;
 
+                              if (ParticipantAudioTracks.TryGetValue(participantId, out var audioTracks))
+                              {
+                                        foreach (var audioTrack in audioTracks)
+                                        {
+                                                  await BlazorJS.InvokeVoidAsync("AddAudioTrack", audioTrack);
+                                        }
+                              }
+                              else if (user?.Item1 is not null)
+                              {
+                                        await BlazorJS.InvokeVoidAsync("AddAudioTrack", user.Item1);
+                              }
                     }
 
                     // ═══════════════════════════════════════════════════════════════════════
@@ -780,6 +1121,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                   try { await stream.Value.Item2.DisposeAsync(); } catch { }
                               }
                               ParticipantStreams.Clear();
+                              ParticipantAudioTracks.Clear();
                     }
           }
 }

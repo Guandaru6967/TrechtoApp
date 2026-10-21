@@ -54,37 +54,21 @@ namespace TrechtoStreamSDK.Client.Components
                               }
                               else if (ViewModel.MeetingSettings.MeetingChatMode == MeetingChatMode.HOSTONLY)
                               {
-
-
-                                        if (ViewModel.MeetingParticipant.Id == ViewModel.Meeting.HostId)
+                                        // HOSTONLY is used here as host-moderated chat: the host
+                                        // receives the complete room conversation, while members can
+                                        // still speak to and see one another. Sending privately only
+                                        // to HostSubscribe made member-to-member chat impossible.
+                                        var request = new SendMessageRequest
                                         {
-                                                  var request = new SendMessageRequest
-                                                  {
-                                                            ChatRoomId = ViewModel.Meeting.ChatRoomId,
-                                                            MeetingId = ViewModel.Meeting.Id,
-                                                            Message = TextMessage,
-                                                            SenderId = ViewModel.MeetingParticipant.Id,
-                                                            SenderUserName = ViewModel.MeetingParticipant.UserName,
-                                                            Timestamp = DateTimeOffset.UtcNow
-                                                  };
-                                                  await MeetingService.SendMessageRequest(request);
-                                                  AppLog.Log($"Sending chat message to  all users by host ! \n {JsonSerializer.Serialize(request)}");
-                                        }
-                                        else
-                                        {
-                                                  var request = new MessageHostRequest
-                                                  {
-                                                            ChatRoomId = ViewModel.Meeting.ChatRoomId,
-                                                            MeetingId = ViewModel.Meeting.Id,
-                                                            Message = TextMessage,
-                                                            SenderId = ViewModel.MeetingParticipant.Id,
-                                                            SenderUserName = ViewModel.MeetingParticipant.UserName,
-                                                            HostId = ViewModel.Meeting.HostId,
-                                                            Timestamp = DateTimeOffset.UtcNow
-                                                  };
-                                                  await MeetingService.SendMessageToHost(request);
-                                                  AppLog.Log($"Sending chat message to host ! \n {JsonSerializer.Serialize(request)}");
-                                        }
+                                                  ChatRoomId = ViewModel.Meeting.ChatRoomId,
+                                                  MeetingId = ViewModel.Meeting.Id,
+                                                  Message = TextMessage,
+                                                  SenderId = ViewModel.MeetingParticipant.Id,
+                                                  SenderUserName = ViewModel.MeetingParticipant.UserName,
+                                                  Timestamp = DateTimeOffset.UtcNow
+                                        };
+                                        await MeetingService.SendMessageRequest(request);
+                                        AppLog.Log($"Sending host-moderated room message. \n {JsonSerializer.Serialize(request)}");
                               }
                               TextMessage = string.Empty;
                              

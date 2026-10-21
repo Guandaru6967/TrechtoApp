@@ -1,29 +1,38 @@
-﻿@using TrechtoStreamSDK.Client.ViewModels
+﻿@using TrechtoStreamSDK.Client.Services
+@using TrechtoStreamSDK.Client.ViewModels
 
-<div class="flex flex-col min-h-screen">
+@if (MeetingService.SignalrConnectionState == Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected)
+{
+          <div class="flex flex-col min-h-screen">
 
-          <div class="text-ThemeColorA text-center mt-8 text-4xl poppins-light">
-                    @(ViewModel.IsHostWaiting?"Waiting for host to join the meeting.":Message)
-          </div>
-
-          <dotlottie-player class="w-96 h-84 mx-auto"
-                            src="@(NavManager.BaseUri + "assets/animations/loading.json")"
-                            autoplay
-                            speed="2"
-                            loop>
-          </dotlottie-player>
-
-          <div class="mt-auto text-center">
-                    <div class="text-lg mt-2 text-ThemeColorA poppins-light">
-                              Trechto
+                    <div class="text-ThemeColorA text-center mt-8 text-4xl poppins-light">
+                              @(ViewModel.IsHostWaiting ? "Waiting for host to join the meeting." : Message)
                     </div>
 
-                    <div class="text-sm mt-2 poppins-light text-ThemeColorB">
-                              Online Meetings Simplified.
-                    </div>
-          </div>
+                    <dotlottie-player class="w-96 h-84 mx-auto"
+                                      src="@(NavManager.BaseUri + "assets/animations/loading.json")"
+                                      autoplay
+                                      speed="2"
+                                      loop>
+                    </dotlottie-player>
 
-</div>
+                    <div class="mt-auto text-center">
+                              <div class="text-lg mt-2 text-ThemeColorA poppins-light">
+                                        Trechto
+                              </div>
+
+                              <div class="text-sm mt-2 poppins-light text-ThemeColorB">
+                                        Online Meetings Simplified.
+                              </div>
+                    </div>
+
+          </div>
+}
+else
+{
+          <ConnectionStateComponent > </ConnectionStateComponent>
+}
+
 @code {
 
           [Parameter]
@@ -32,5 +41,20 @@
           NavigationManager NavManager{ get; set; }
           [Inject]
           MeetingViewModel ViewModel{ get; set; }
+          [Inject]
+          MeetingRoomService MeetingService { get; set; }
+          protected override void OnInitialized()
+          {
+                    base.OnInitialized();
+                    MeetingService.OnReconnecting += async (sender, args) =>
+                    {
+                              await InvokeAsync(StateHasChanged);
+                    };
+
+                    MeetingService.OnDisconnected += async (sender, args) =>
+                   {
+                             await InvokeAsync(StateHasChanged);
+                   };
+          }
 
 }

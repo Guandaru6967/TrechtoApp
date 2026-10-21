@@ -12,7 +12,7 @@
           <div class="flex flex-wrap justify-center gap-4 mt-8">
 
                     <!-- Screen -->
-                    <button onclick="@(() => AddScreen())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
+                    <button @onclick="@(() => AddScreen())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
                               <svg xmlns="http://www.w3.org/2000/svg"
                                    width="28"
                                    height="28"
@@ -29,7 +29,7 @@
                     </button>
 
                     <!-- Camera -->
-                    <button onclick="@(() => AddCamera())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
+                    <button @onclick="@(() => AddCamera())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
                               <svg xmlns="http://www.w3.org/2000/svg"
                                    width="28"
                                    height="28"
@@ -45,7 +45,7 @@
                     </button>
 
                     <!-- Mic -->
-                    <button onclick="@(() => AddMic())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
+                    <button @onclick="@(() => AddMic())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
                               <svg xmlns="http://www.w3.org/2000/svg"
                                    width="28"
                                    height="28"
@@ -63,7 +63,7 @@
                     </button>
 
                     <!-- Remove Audio -->
-                    <button onclick="@(() => RemoveMic())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
+                    <button @onclick="@(() => RemoveMic())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
                               <svg xmlns="http://www.w3.org/2000/svg"
                                    width="28"
                                    height="28"
@@ -84,7 +84,7 @@
                     </button>
 
                     <!-- Remove Screen -->
-                    <button onclick="@(() => RemoveScreen())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
+                    <button @onclick="@(() => RemoveScreen())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
                               <svg xmlns="http://www.w3.org/2000/svg"
                                    width="28"
                                    height="28"
@@ -103,7 +103,7 @@
                     </button>
 
                     <!-- Remove Camera -->
-                    <button onclick="@(() => RemoveCamera())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
+                    <button @onclick="@(() => RemoveCamera())" class="w-16 h-16 rounded-full border-2 border-blue-600 bg-white text-blue-600 flex items-center justify-center hover:bg-blue-50 transition">
                               <svg xmlns="http://www.w3.org/2000/svg"
                                    width="28"
                                    height="28"
@@ -120,7 +120,7 @@
                     </button>
 
                     <!-- REC -->
-                    <button onclick="@(() => StopRecording())" class="w-16 h-16 rounded-full border-2 border-red-600 bg-white text-red-600 flex items-center justify-center hover:bg-red-50 transition">
+                    <button @onclick="@(() => StopRecording())" class="w-16 h-16 rounded-full border-2 border-red-600 bg-white text-red-600 flex items-center justify-center hover:bg-red-50 transition">
                               <svg xmlns="http://www.w3.org/2000/svg"
                                    width="28"
                                    height="28"

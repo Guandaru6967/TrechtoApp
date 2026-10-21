@@ -1,4 +1,4 @@
-﻿using Microsoft.JSInterop;
+using Microsoft.JSInterop;
 using StreamingSDK.Domain.Entities;
 using TrechtoStreamSDK.Client.Services;
 
@@ -6,10 +6,12 @@ namespace TrechtoStreamSDK.Client.ViewModels
 {
           public class MemberTracks
           {
-                    public string ProducerId { get; set; }
-                    public string ParticipantId { get; set; }
+                    public string ProducerId { get; set; } = string.Empty;
+                    public string ParticipantId { get; set; } = string.Empty;
                     public string Kind { get; set; } = string.Empty;
-                    public IJSObjectReference TrackJSObject { get; set; }
+                    public string TrackId { get; set; } = string.Empty;
+                    public bool IsScreen { get; set; }
+                    public IJSObjectReference TrackJSObject { get; set; } = default!;
                     public int Width { get; set; } = 0;
                     public int Height { get; set; } = 0;
           }
@@ -27,6 +29,9 @@ namespace TrechtoStreamSDK.Client.ViewModels
           }
           public class MeetingViewModel
           {
+                    //Flag is true when requesting producers for a participant in the meeting.
+                    public bool OnMemberProducerRequest { get; set; } = false;
+                    public string ParticipantIdProducerRequested { get; set; } = string.Empty;
                     public List<MemberTracks> MemberTracks { get; set; } = new List<MemberTracks>();
                     public MeetingEntity Meeting { get; set; } = new MeetingEntity();
                     public MeetingParticipantEntity MeetingParticipant { get; set; } = new MeetingParticipantEntity();

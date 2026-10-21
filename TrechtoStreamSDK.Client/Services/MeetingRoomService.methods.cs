@@ -2,10 +2,15 @@
 using Microsoft.JSInterop;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
 using StreamingSDK.Application.RequestSchema;
+using System.Security.Cryptography.X509Certificates;
 namespace TrechtoStreamSDK.Client.Services
 {
           public partial class MeetingRoomService
           {
+                    public async Task InvokeGetMemberProducers(string participantid) 
+                    {
+                              await connection!.InvokeAsync("GetParticipantProducer",new ParticipantProducerRequest { ParticipantId=participantid,MeetingId=MeetingVM!.Meeting.Id});
+                    }
                     public async Task InvokeGetParticipantProducers() 
                     {
                               await connection!.InvokeAsync("GetParticipantProducers", new MembersStreamProducersRequest { MeetingId = MeetingVM!.Meeting.Id });
@@ -55,11 +60,15 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task InvokeRestoreMeetingSession() 
                     {
-                              await connection.InvokeAsync("RestoreUserMeetingSession",new SessionRestoreRequest {
+                              await connection!.InvokeAsync("RestoreUserMeetingSession",new SessionRestoreRequest {
                                         MeetingId=MeetingVM!.Meeting.Id,
                                         ParticipantId=MeetingVM!.MeetingParticipant.Id,
                                         UserName=MeetingVM.MeetingParticipant.UserName,
-                                        Email=MeetingVM.MeetingParticipant.Email});
+                                        Email=MeetingVM.MeetingParticipant.Email,
+                                        CameraEnabled = MeetingVM!.MeetingParticipant.Camera,
+                                        MicrophoneEnabled = MeetingVM!.MeetingParticipant.Mic,
+                                        IsPresenting = MeetingVM!.MeetingParticipant.Screen
+                              });
                     }
                     public async Task InvokeCreateRecvTransport()
                     {
@@ -73,18 +82,33 @@ namespace TrechtoStreamSDK.Client.Services
                               AppLog.Log("Creating participant transport .");
                               await connection!.InvokeAsync("CreateParticipantTransport", new ParticipantTransportRequest { IsReceiver = false, MeetingId = MeetingVM!.Meeting.Id, ParticipantId = MeetingVM!.MeetingParticipant.Id });
                     }
+                    public async Task InvokeRequestNewTransports()
+                    {
+                              await connection!.InvokeAsync("RequestNewTransports", new ParticipantTransportRequest
+                              {
+                                        MeetingId = MeetingVM!.Meeting.Id,
+                                        ParticipantId = MeetingVM.MeetingParticipant.Id
+                              });
+                    }
                     public async Task InvokeGetRouterRtpCapabilites() 
                     {
                               await connection!.InvokeAsync("GetMeetingRouterRtpCapabilities", new RouterRtpCapabilitiesRequest {MeetingId=MeetingVM!.Meeting.Id });
                     }
                     [JSInvokable]
-                    public async Task SendClientProducerRtpParams(string rtpParameters,string kind) 
+                    public async Task<string> SendClientProducerRtpParams(string rtpParameters, string kind, string requestId, bool isScreen)
                     {
-                              await connection!.InvokeAsync("CreateClientProducerRtpParams", new ServerCreateProducerRequest
-                              { MeetingId = MeetingVM!.Meeting.Id ,
-                                        ParticipantId=MeetingVM!.MeetingParticipant.Id,
-                                        Kind=kind,
-                                        RtpParameters= rtpParameters,});
+                              // The Hub waits for the SFU to create/register the producer and returns its
+                              // actual ID. This closes the race where the media page re-renders or SignalR
+                              // group membership changes before the out-of-band acknowledgement arrives.
+                              return await connection!.InvokeAsync<string>("CreateClientProducerRtpParams", new ServerCreateProducerRequest
+                              {
+                                        MeetingId = MeetingVM!.Meeting.Id,
+                                        ParticipantId = MeetingVM.MeetingParticipant.Id,
+                                        Kind = kind,
+                                        RtpParameters = rtpParameters,
+                                        RequestId = requestId,
+                                        IsScreen = isScreen
+                              });
                     }
                     public async Task InvokeLeaveMeeting() 
                     {
@@ -107,15 +131,33 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task InvokeCreateConsumer(string participantid,string rtpCapabilities,string producerid,string kind) 
                     {
-                            await   connection!.InvokeAsync("CreateClientConsumerRtpParams",new ServerCreateConsumerRequest 
+                              lock (ConsumerProducerRequestsLock)
                               {
-                                        MeetingId=MeetingVM!.Meeting.Id,
-                                        ParticipantId=MeetingVM!.MeetingParticipant.Id,
-                                        Kind=kind,
-                                        ProducerId=producerid,
-                                        RtpCabapilities=rtpCapabilities,
-                                        MemberId= participantid
-                            } );
+                                        if (!ConsumerProducerRequests.Add(producerid))
+                                        {
+                                                  return;
+                                        }
+                              }
+                              try
+                              {
+                                        await connection!.InvokeAsync("CreateClientConsumerRtpParams", new ServerCreateConsumerRequest
+                                        {
+                                                  MeetingId = MeetingVM!.Meeting.Id,
+                                                  ParticipantId = MeetingVM!.MeetingParticipant.Id,
+                                                  Kind = kind,
+                                                  ProducerId = producerid,
+                                                  RtpCabapilities = rtpCapabilities,
+                                                  MemberId = participantid
+                                        });
+                              }
+                              catch
+                              {
+                                        lock (ConsumerProducerRequestsLock)
+                                        {
+                                                  ConsumerProducerRequests.Remove(producerid);
+                                        }
+                                        throw;
+                              }
                     }
                     public async Task InvokeHostWaitingLobby() 
                     {

@@ -54,7 +54,9 @@ wwwroot/js/bundle.js*  # if using bundling
 *.bak
 *.tmp
 *.temp
-
+# Video files
+*.mp4
+*.webm
 # Logs
 logs/
 *.log

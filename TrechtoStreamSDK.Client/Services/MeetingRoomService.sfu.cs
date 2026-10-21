@@ -5,6 +5,7 @@ namespace TrechtoStreamSDK.Client.Services
           public partial class MeetingRoomService
           {
                     IJSObjectReference? JSModule { get; set; }
+                    private readonly SemaphoreSlim _memberTrackAttachmentGate = new(1, 1);
 
                     public async Task InitJSAsync(IJSObjectReference jsmodule)
                               {
@@ -31,11 +32,7 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task ProduceVideoTrack(IJSObjectReference track) 
                     {
-                              try
-                              {
-                                        await JSModule.InvokeVoidAsync("ProduceVideoTrack", track);
-                              }
-                              catch { }
+                              await JSModule!.InvokeVoidAsync("ProduceVideoTrack", track);
                     }
 
                     public async Task ProduceAudioTrack(IJSObjectReference track)
@@ -77,6 +74,10 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         await CreateRecvTransportAsync(transportparams);
                                         RecvTransportAvailable = true;
+                                        // Ask for a fresh producer snapshot first, then drain announcements
+                                        // which arrived while mediasoup-client was creating this transport.
+                                        await InvokeGetParticipantProducers();
+                                        await DrainPendingProducerAnnouncementsAsync();
                               }
                               else
                               {
@@ -85,6 +86,43 @@ namespace TrechtoStreamSDK.Client.Services
                                         SendTransportAvailable = true;
                               }
                              
+                    }
+
+                    private async Task DrainPendingProducerAnnouncementsAsync()
+                    {
+                              if (!RecvTransportAvailable || MeetingVM is null) return;
+
+                              ProducerAvailableEventResponse[] pending;
+                              lock (PendingProducerAnnouncementsLock)
+                              {
+                                        pending = PendingProducerAnnouncements.Values.ToArray();
+                              }
+                              if (pending.Length == 0) return;
+
+                              var rtpCapabilities = await GetRtpCapabilites();
+                              if (string.IsNullOrWhiteSpace(rtpCapabilities))
+                              {
+                                        AppLog.Log("Cannot drain queued producer announcements because RTP capabilities are not ready.");
+                                        return;
+                              }
+
+                              foreach (var announcement in pending)
+                              {
+                                        if (announcement.ParticipantId == MeetingVM.MeetingParticipant.Id || string.IsNullOrWhiteSpace(announcement.ProducerId))
+                                        {
+                                                  lock (PendingProducerAnnouncementsLock) PendingProducerAnnouncements.Remove(announcement.ProducerId);
+                                                  continue;
+                                        }
+                                        try
+                                        {
+                                                  await InvokeCreateConsumer(announcement.ParticipantId, rtpCapabilities, announcement.ProducerId, announcement.Kind);
+                                                  lock (PendingProducerAnnouncementsLock) PendingProducerAnnouncements.Remove(announcement.ProducerId);
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Could not consume queued producer {announcement.ProducerId} from participant {announcement.ParticipantId}: {exception.Message}");
+                                        }
+                              }
                     }
 
                     public async Task LoadDeviceAsync(string rtpCapabilities)
@@ -99,13 +137,21 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task ShowUserStream(string participantid)
                     {
-                              if (CameraStream is not null)
+                              if (MeetingVM!.MeetingParticipant.Screen && ScreenVideoTrack is not null)
                               {
-                                        await JSModule!.InvokeVoidAsync("AttachUserStream", CameraStream,participantid);
+                                        await JSModule!.InvokeVoidAsync("AttachUserStream", ScreenVideoTrack, participantid);
                               }
-                              if(ScreenStream is not null) 
+                              else if (MeetingVM.MeetingParticipant.Camera && CameraVideoTrack is not null)
+                              {
+                                        await JSModule!.InvokeVoidAsync("AttachUserStream", CameraVideoTrack, participantid);
+                              }
+                              else if (ScreenStream is not null && MeetingVM.MeetingParticipant.Screen)
                               {
                                         await JSModule!.InvokeVoidAsync("AttachUserStream", ScreenStream, participantid);
+                              }
+                              else if (CameraStream is not null)
+                              {
+                                        await JSModule!.InvokeVoidAsync("AttachUserStream", CameraStream, participantid);
                               }
                     }
                     public async Task ShowMemberVideoTrack(IJSObjectReference track,string participantid) 
@@ -116,23 +162,72 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule.InvokeVoidAsync("AttachMemberAudioTrack", track, participantid);
                     }
-                    public async Task ShowAllMembersStream() 
+                    public async Task ShowAllMembersStream()
                     {
+                              if (JSModule is null || MeetingVM is null)
+                              {
+                                        return;
+                              }
+
+                              // Blazor may call OnAfterRender again while an earlier interop call is
+                              // still running. Serialize attachment passes and enumerate a snapshot;
+                              // SignalR track callbacks can mutate MemberTracks between awaits.
+                              await _memberTrackAttachmentGate.WaitAsync();
                               try
                               {
-                                        foreach (var participant in MeetingVM!.MemberTracks)
+                                        var tracks = MeetingVM.MemberTracks.ToArray();
+                                        foreach (var memberTrack in tracks)
                                         {
-                                                  if (participant.Kind == "audio")
+                                                  if (memberTrack?.TrackJSObject is null || string.IsNullOrWhiteSpace(memberTrack.ParticipantId))
                                                   {
-                                                            await ShowMemberAudioTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                            continue;
                                                   }
-                                                  else if (participant.Kind == "video")
+
+                                                  // Skip stale snapshot entries replaced/removed while a
+                                                  // previous interop await yielded to SignalR callbacks.
+                                                  var isStillCurrent = MeetingVM.MemberTracks.Any(current =>
+                                                            current.TrackId == memberTrack.TrackId &&
+                                                            current.ProducerId == memberTrack.ProducerId &&
+                                                            current.ParticipantId == memberTrack.ParticipantId &&
+                                                            current.Kind == memberTrack.Kind);
+                                                  if (!isStillCurrent)
                                                   {
-                                                            await ShowMemberVideoTrack(participant.TrackJSObject, participant.ParticipantId);
+                                                            continue;
+                                                  }
+
+                                                  try
+                                                  {
+                                                            if (memberTrack.Kind == "audio")
+                                                            {
+                                                                      await ShowMemberAudioTrack(memberTrack.TrackJSObject, memberTrack.ParticipantId);
+                                                            }
+                                                            else if (memberTrack.Kind == "video")
+                                                            {
+                                                                      await ShowMemberVideoTrack(memberTrack.TrackJSObject, memberTrack.ParticipantId);
+                                                            }
+                                                  }
+                                                  catch (JSDisconnectedException)
+                                                  {
+                                                            // The renderer or JS runtime may be going away while reconnecting.
+                                                  }
+                                                  catch (ObjectDisposedException)
+                                                  {
+                                                            // A consumer can end while a snapshot is being attached.
+                                                  }
+                                                  catch (JSException exception)
+                                                  {
+                                                            AppLog.Log($"JS could not attach {memberTrack.Kind} track for participant {memberTrack.ParticipantId}: {exception.Message}");
+                                                  }
+                                                  catch (Exception exception)
+                                                  {
+                                                            AppLog.Log($"Failed to attach {memberTrack.Kind} track for participant {memberTrack.ParticipantId}: {exception.Message}");
                                                   }
                                         }
                               }
-                              catch { }
+                              finally
+                              {
+                                        _memberTrackAttachmentGate.Release();
+                              }
                     }
                     public async Task<string?> GetRtpCapabilites() 
                     {
@@ -158,6 +253,10 @@ namespace TrechtoStreamSDK.Client.Services
                               
                               await JSModule!.InvokeVoidAsync("CloseAllProducers");
                     }
+                    public async Task CloseAllProducersForReconnect()
+                    {
+                              await JSModule!.InvokeVoidAsync("CloseAllProducersForReconnect");
+                    }
                     public async Task CloseAudioProducers()
                     {
                               await JSModule!.InvokeVoidAsync("CloseAudioProducers");
@@ -172,7 +271,53 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task ToggleCameraTrack(bool action)
                     {
-                              await JSModule!.InvokeVoidAsync("ToggleVideoTracks", CameraStream, action);
+                              if (CameraVideoTrack is not null)
+                              {
+                                        await JSModule!.InvokeVoidAsync("SetTrackEnabled", CameraVideoTrack, action);
+                              }
+                    }
+                    public async Task<bool> SetMicrophoneEnabled(bool enabled)
+                    {
+                              if (enabled && MicAudioTrack is null)
+                              {
+                                        await OpenMic();
+                              }
+                              if (MicAudioTrack is null)
+                              {
+                                        return !enabled;
+                              }
+
+                              await JSModule!.InvokeVoidAsync("SetTrackEnabled", MicAudioTrack, enabled);
+                              if (enabled)
+                              {
+                                        await ProduceAudioTrack(MicAudioTrack);
+                              }
+                              return true;
+                    }
+                    public async Task<bool> SetCameraEnabled(bool enabled)
+                    {
+                              if (enabled && CameraVideoTrack is null)
+                              {
+                                        await OpenCamera();
+                              }
+                              if (CameraVideoTrack is null)
+                              {
+                                        return !enabled;
+                              }
+
+                              await JSModule!.InvokeVoidAsync("SetTrackEnabled", CameraVideoTrack, enabled);
+                              if (enabled)
+                              {
+                                        if (await HasVideoProducer())
+                                        {
+                                                  await SwapVideoProducerTrack(CameraVideoTrack);
+                                        }
+                                        else
+                                        {
+                                                  await ProduceVideoTrack(CameraVideoTrack);
+                                        }
+                              }
+                              return true;
                     }
                     public async Task PauseAudioProducers() 
                     {
@@ -204,7 +349,10 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task ToggleAudioTracks(bool action) 
                     {
-                              await JSModule!.InvokeVoidAsync("ToggleAudioTracks", CameraStream,action);
+                              if (MicAudioTrack is not null)
+                              {
+                                        await JSModule!.InvokeVoidAsync("SetTrackEnabled", MicAudioTrack, action);
+                              }
                     }
                     public async Task  GetUserMediaAsync(string audiodevice,string videodevice,bool offset=true) 
                     {
@@ -246,11 +394,10 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               return await JSModule!.InvokeAsync<bool>("HasAudioProducer");
                     }
-                    public async Task<IJSObjectReference> GetScreenShareMediaAsync() 
+                    public async Task StartScreenShareAsync() 
                     {
-                              return await JSModule!.InvokeAsync<IJSObjectReference>("StartScreenShare");
+                              await JSModule!.InvokeVoidAsync("StartScreenShare");
                     }
-                    //, bool video,IJSObjectReference usermedia,bool addusermedia=true)=> await JSModule.InvokeAsync<IJSObjectReference>("StartScreenShare", audio, video,usermedia,addusermedia);
 
                     public async Task  ProduceAudioAsync(IJSObjectReference stream)
                     {
@@ -272,7 +419,7 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule!.InvokeVoidAsync("CloseStream", ScreenStream);
                     }
-                    public async Task<IJSObjectReference> OpenMic() 
+                    public async Task<IJSObjectReference?> OpenMic() 
                     {
                        /*       try
                               {*/
@@ -281,9 +428,20 @@ namespace TrechtoStreamSDK.Client.Services
                               catch { return null; }*/
                             
                     }
-                    public async Task  OpenCamera() 
+                    public async Task OpenCamera()
                     {
-                               await JSModule!.InvokeAsync<IJSObjectReference>("LoadCamera");
+                              try
+                              {
+                                        await JSModule!.InvokeVoidAsync("LoadCamera");
+                              }
+                              catch (Exception exception)
+                              {
+                                        OnMediaDeviceError?.Invoke(this, new DeviceErrorArgs
+                                        {
+                                                  ErrorTitle = "Error opening camera",
+                                                  ErrorMessage = exception.Message
+                                        });
+                              }
                     }
 
                     public async Task ProduceVideoAsync(IJSObjectReference stream)
@@ -293,7 +451,7 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task CreateConsumerAsync(string participantid, string kind, string consumerid, string producerid, string options)
                     {
-                              Console.WriteLine("CreatingConsumerAsync .....");
+                              Console.WriteLine($"CreatingConsumerAsync for user {participantid} of kind {kind} targeting producer id {producerid}");
                                await JSModule!.InvokeVoidAsync("CreateConsumer", participantid, kind, consumerid, producerid, options);
                               Console.WriteLine("Executed Create consumer");
                     }

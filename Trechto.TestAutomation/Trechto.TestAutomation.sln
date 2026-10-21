@@ -1,0 +1,33 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.8.12009.203 stable
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trechto.TestContracts", "src\Trechto.TestContracts\Trechto.TestContracts.csproj", "{C6F3062B-1648-4C92-9DBA-75E9E4E7EB01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trechto.TestController", "src\Trechto.TestController\Trechto.TestController.csproj", "{C6F3062B-1648-4C92-9DBA-75E9E4E7EB02}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trechto.TestAgent", "src\Trechto.TestAgent\Trechto.TestAgent.csproj", "{C6F3062B-1648-4C92-9DBA-75E9E4E7EB03}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB01}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB02}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB02}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB03}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB03}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB03}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C6F3062B-1648-4C92-9DBA-75E9E4E7EB03}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

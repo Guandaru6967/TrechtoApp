@@ -1,0 +1,564 @@
+@using Microsoft.JSInterop
+@using System.Text.Json
+@using StreamingSDK.Domain.Entities
+@using StreamingSDK.Domain.Interfaces
+@using TrechtoStreamSDK.Client.Services
+@using TrechtoStreamSDK.Client.ViewModels
+@inject MeetingRoomService MeetingService
+@inject MeetingViewModel ViewModel
+
+
+<div class="trechto-room poppins-regular bg-background-50 text-themeColorB h-full min-h-screen overflow-hidden">
+
+          <!-- Main App Container -->
+          <div class="trechto-room__viewport relative w-full h-screen flex flex-col overflow-hidden bg-background-100">
+
+                    <!-- Header / Top Bar -->
+                    <header class="trechto-room__topbar absolute top-0 left-0 w-full z-10 px-6 py-4 flex justify-between items-center pointer-events-none">
+                              <div class="trechto-room__meeting-info pointer-events-auto flex items-center gap-3 glass-panel px-4 py-2 rounded-full shadow-sm">
+                                        <div class="trechto-room__live-dot w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></div>
+                                        <span class="text-sm font-semibold text-neutral-700">@ViewModel?.Meeting?.StartTime.ToString(@"hh\:mm tt")</span>
+                                        <div class="w-px h-4 bg-neutral-300 mx-1">
+                                        </div>
+                                        <span class="trechto-room__meeting-title text-sm font-medium text-neutral-600">@ViewModel?.Meeting?.Title</span>
+                                        @if (ViewModel?.IsHostWaiting == true)
+                                        {
+                                                  <span class="trechto-room__waiting-host-pill" role="status"><span class="trechto-room__waiting-host-dot"></span>Waiting for host</span>
+                                        }
+                                        <div class="trechto-room__meeting-separator w-px h-4 bg-neutral-300 mx-1"></div>
+                                        <span class="trechto-room__participant-count" aria-label="Participants in meeting">
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                                  <span>@(ViewModel?.Participants?.Count ?? 0)</span>
+                                        </span>
+                              </div>
+
+                              <!-- View Toggle Buttons -->
+                              @*      <div class="bg-neutral-100 p-1 rounded-small flex gap-1 border border-neutral-200">
+                                        <button onclick="@(async () => await SetGridMode())" id="btn-grid" class="p-1.5 rounded-small bg-white shadow-xs text-primary-600 transition-all hover:text-primary-700" title="Grid View">
+                                                  <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                                        </button>
+                                        <button onclick="@(async ()=>await SetSpotlightMode())" id="btn-spotlight" class="p-1.5 rounded-small text-neutral-500 hover:bg-white hover:shadow-xs hover:text-neutral-900 transition-all" title="Spotlight View">
+                                                  <i data-lucide="layout" class="w-4 h-4"></i>
+                                        </button>
+                              </div> *@
+
+                              <div onclick="@(async () => await ToggleView())" role="button" tabindex="0" aria-label="@(IsGridMode ? "Switch to spotlight view" : "Switch to grid view")" class="trechto-room__view-toggle pointer-events-auto glass-panel p-2 rounded-full shadow-sm hover:bg-white transition-colors cursor-pointer">
+                                        @if (IsGridMode)
+                                        {
+
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-neutral-600"><rect width="18" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /></svg>
+                                        }
+                                        else
+                                        {
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-neutral-600"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>
+                                        }
+
+                              </div>
+                    </header>
+
+                    <!-- Main Content Area: Flex Container to prevent overlap -->
+                    <main class="trechto-room__main flex-1 flex flex-row h-full relative overflow-hidden pt-20 pb-24 px-4 lg:px-6 gap-4">
+
+                              <!-- Video Grid Container (Flex-1 to take available space) -->
+                              @if (IsGridMode)
+                              {
+                                        <!-- GRID MODE (Default) -->
+                                        <!--div id="grid-view" class="grid h-full w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 auto-rows-fr gap-4"-->
+                                        <div class="trechto-room__grid-scroll @(ViewModel.IsChatActive ? "trechto-room__grid-scroll--chat-open" : "") flex-1 min-w-0 h-full overflow-y-auto">
+                                                  <div id="grid-view" class="trechto-room__grid grid w-full">
+                                                            @foreach (var member in ViewModel!.Participants)
+                                                            {
+                                                                      var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == member.ParticipantId);
+                                                                      var IsUser = member.ParticipantId == ViewModel.MeetingParticipant.Id;
+                                                                      var userClassName = IsUser ? "user-video" : participant?.UserId;
+                                                                      var nameTag = IsUser ? "YOU" : (participant?.UserName ?? member.ParticipantId);
+                                                                      var membertrack = ViewModel.MemberTracks.LastOrDefault(x => x.ParticipantId == member.ParticipantId && x.Kind == "video");
+                                                                      bool hasVideoTrack = membertrack is not null;
+                                                                      int resolutionWidth = IsUser ? MeetingService.Width : membertrack?.Width ?? 0;
+                                                                      int resolution = IsUser ? MeetingService.Height : membertrack?.Height ?? 0;
+                                                                      string resolutionText = resolutionWidth > 0 && resolution > 0 ? $"{resolutionWidth} × {resolution}" : $"{resolution}p";
+                                                                      bool audioEnabled = participant is null ? member.IsAudioEnabled : participant.Mic;
+                                                                      bool videoEnabled = hasVideoTrack || member.IsVideoEnabled ||
+                                                                                (participant is not null && (participant.Camera || participant.Screen));
+                                                                      <div id="tile-@member.ParticipantId" @key="member.ParticipantId" class="trechto-room__tile relative rounded-lg group cursor-pointer @(videoEnabled ? "bg-black" : "bg-ThemeColorA")" ondblclick="@(() => ToggleView(member.ParticipantId))">
+                                                                                <audio id="audio-@member.ParticipantId" class="trechto-room__audio-sink" autoplay></audio>
+                                                                                @if (videoEnabled)
+                                                                                {
+                                                                                          <video id="video-@member.ParticipantId" data-testid="@(IsUser ? "local-video" : "remote-video")" data-screen-sharing="@(participant?.Screen == true ? "true" : "false")" class="trechto-room__video @userClassName w-full object-cover aspect-video rounded-lg"></video>
+                                                                                }
+                                                                                else
+                                                                                {
+                                                                                          <div class="trechto-room__placeholder w-full aspect-video rounded-lg grid bg-ThemeColorA">
+                                                                                                    <div class="trechto-room__avatar h-4/5 grid aspect-square rounded-full text-black text-xl bg-ThemeColorD self-center place-self-center items-center">
+                                                                                                              <div class="self-center text-6xl content-center text-center place-self-center items-center place-items-center"> @(participant?.UserName?.FirstOrDefault().ToString().ToUpper() ?? nameTag?.FirstOrDefault().ToString().ToUpper() ?? "?")</div>
+                                                                                                    </div>
+                                                                                          </div>
+                                                                                }
+
+                                                                                <div class="trechto-room__resolution-anchor absolute top-2 left-2 flex space-x-2 p-1 rounded">
+                                                                                          @if (resolutionWidth > 0 && resolution > 0 && videoEnabled)
+                                                                                          {
+                                                                                                    <span class="trechto-resolution-pill @(resolution >= 720 ? "trechto-resolution-pill--hd" : resolution >= 480 ? "trechto-resolution-pill--sd" : "trechto-resolution-pill--low")" title="Actual received video resolution: @resolutionText" aria-label="Actual received video resolution @resolutionText">
+                                                                                                              <span class="trechto-resolution-pill__dot" aria-hidden="true"></span>
+                                                                                                              <span class="trechto-resolution-pill__quality">@(resolution >= 2160 ? "4K" : resolution >= 1080 ? "1080P" : resolution >= 720 ? "720P" : resolution >= 480 ? "480P" : "LOW")</span>
+                                                                                                              <span class="trechto-resolution-pill__value">@resolutionText</span>
+                                                                                                    </span>
+                                                                                          }
+                                                                                          else if (videoEnabled)
+                                                                                          {
+                                                                                                    <span class="trechto-resolution-pill trechto-resolution-pill--pending" title="Waiting for decoded video dimensions" aria-label="Waiting for video resolution">
+                                                                                                              <span class="trechto-resolution-pill__dot" aria-hidden="true"></span>
+                                                                                                              <span class="trechto-resolution-pill__quality">CONNECTING</span>
+                                                                                                    </span>
+                                                                                          }
+                                                                                          @*          else
+                                                                                {
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6  text-green-500">
+                                                                                                    <path fill-rule="evenodd" d="M2.25 12c0-5.385 4.365-9.75 9.75-9.75s9.75 4.365 9.75 9.75-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12Zm13.36-1.814a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd" />
+                                                                                          </svg>
+                                                                                } *@
+
+                                                                                </div>
+                                                                                <div class="absolute top-2 right-2 flex space-x-2   text-white p-1 rounded">
+                                                                                          <div>
+                                                                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(audioEnabled == false)" class="size-6">
+                                                                                                              <path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM18.584 5.106a.75.75 0 0 1 1.06 0c3.808 3.807 3.808 9.98 0 13.788a.75.75 0 0 1-1.06-1.06 8.25 8.25 0 0 0 0-11.668.75.75 0 0 1 0-1.06Z" />
+                                                                                                              <path d="M15.932 7.757a.75.75 0 0 1 1.061 0 6 6 0 0 1 0 8.486.75.75 0 0 1-1.06-1.061 4.5 4.5 0 0 0 0-6.364.75.75 0 0 1 0-1.06Z" />
+                                                                                                    </svg>
+                                                                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(audioEnabled == true)" class="size-6">
+                                                                                                              <path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.659 1.905h1.93l4.5 4.5c.945.945 2.561.276 2.561-1.06V4.06ZM17.78 9.22a.75.75 0 1 0-1.06 1.06L18.44 12l-1.72 1.72a.75.75 0 1 0 1.06 1.06l1.72-1.72 1.72 1.72a.75.75 0 1 0 1.06-1.06L20.56 12l1.72-1.72a.75.75 0 1 0-1.06-1.06l-1.72 1.72-1.72-1.72Z" />
+                                                                                                    </svg>
+
+                                                                                          </div>
+
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(videoEnabled == false)" class="size-6">
+                                                                                                    <path d="M4.5 4.5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h8.25a3 3 0 0 0 3-3v-9a3 3 0 0 0-3-3H4.5ZM19.94 18.75l-2.69-2.69V7.94l2.69-2.69c.944-.945 2.56-.276 2.56 1.06v11.38c0 1.336-1.616 2.005-2.56 1.06Z" />
+                                                                                          </svg>
+                                                                                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden="@(videoEnabled == true)" class="size-6">
+                                                                                                    <path d="M.97 3.97a.75.75 0 0 1 1.06 0l15 15a.75.75 0 1 1-1.06 1.06l-15-15a.75.75 0 0 1 0-1.06ZM17.25 16.06l2.69 2.69c.944.945 2.56.276 2.56-1.06V6.31c0-1.336-1.616-2.005-2.56-1.06l-2.69 2.69v8.12ZM15.75 7.5v8.068L4.682 4.5h8.068a3 3 0 0 1 3 3ZM1.5 16.5V7.682l11.773 11.773c-.17.03-.345.045-.523.045H4.5a3 3 0 0 1-3-3Z" />
+                                                                                          </svg>
+
+                                                                                </div>
+                                                                                <div class="trechto-room__nameplate absolute left-2 bottom-2 bg-white poppins-light text-ThemeColorA p-1 rounded rounded-md">
+                                                                                          <span class="text-ThemeColorA text-sm">@(nameTag?.Length > 20 ? nameTag.Substring(0, 7) + "..." : nameTag)</span>
+                                                                                </div>
+                                                                                <button type="button" data-fullscreen-target="tile-@member.ParticipantId" aria-label="Toggle full screen for @nameTag" title="Toggle full screen" class="trechto-room__tile-action w-8 h-8 absolute poppins-light bottom-2 text-sm bg-white text-ThemeColorA right-2 p-1 rounded opacity-50 group-hover:opacity-100">⛶</button>
+                                                                      </div>
+
+                                                            }
+
+                                                  </div>
+                                        </div>
+                              }
+                              else
+                              {
+                                        if (SelectedParticipant is null)
+                                        {
+                                                  SelectedParticipant = ViewModel.Participants.FirstOrDefault();
+
+                                        }
+                                        else if (ViewModel.JoinedParticipants.Any(x => x.Id == SelectedParticipant!.ParticipantId) == false)
+                                        {
+                                                  SelectedParticipant = ViewModel.Participants.FirstOrDefault();
+                                        }
+                                        if (SelectedParticipant is null && ViewModel.Participants.Count == 0)
+                                        {
+                                                  SelectedParticipant = new ParticipantModel { ParticipantId = ViewModel.MeetingParticipant.Id, IsAudioEnabled = false, IsVideoEnabled = false };
+                                                  //IsGridMode = true;
+                                                  //StateHasChanged();
+                                        }
+                                        Console.WriteLine(JsonSerializer.Serialize(SelectedParticipant));
+                                        Console.WriteLine(JsonSerializer.Serialize(ViewModel));
+                                        Console.WriteLine(JsonSerializer.Serialize(ViewModel.JoinedParticipants));
+                                        var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == SelectedParticipant!.ParticipantId);
+                                        var IsUser = SelectedParticipant!.ParticipantId == ViewModel.MeetingParticipant.Id;
+                                        var userClassName = IsUser ? "user-video" : participant?.UserId;
+                                        var nameTag = IsUser ? "YOU" : (participant?.UserName ?? SelectedParticipant.ParticipantId);
+                                        var membertrack = ViewModel.MemberTracks.FirstOrDefault(x => x.ParticipantId == SelectedParticipant.ParticipantId && x.Kind == "video");
+                                        bool hasVideoTrack = membertrack is not null;
+                                        bool audioEnabled = participant is null ? SelectedParticipant.IsAudioEnabled : participant.Mic;
+                                        bool videoEnabled = participant is null
+                                                  ? (SelectedParticipant.IsVideoEnabled || hasVideoTrack)
+                                                  : (participant.Camera || participant.Screen || SelectedParticipant.IsVideoEnabled);
+                                        int resolutionWidth = IsUser ? MeetingService.Width : membertrack?.Width ?? 0;
+                                        int resolution = IsUser ? MeetingService.Height : membertrack?.Height ?? 0;
+                                        string resolutionText = resolutionWidth > 0 && resolution > 0 ? $"{resolutionWidth} × {resolution}" : $"{resolution}p";
+
+                                        <!-- SPOTLIGHT MODE (Hidden by default) -->
+                                        <div id="spotlight-view" class="trechto-room__spotlight w-full h-full flex flex-row">
+                                                  <!-- Main Stage: takes 3/4 of the remaining height -->
+                                                  <div id="spotlight-stage" class="trechto-room__stage flex-3 rounded-md object-center p-4 content-center overflow-hidden self-center relative w-2/3 min-h-[50vh] aspect-video">
+                                                            <audio id="audio-@SelectedParticipant?.ParticipantId" class="trechto-room__audio-sink" autoplay></audio>
+                                                            @if (videoEnabled)
+                                                            {
+                                                                      <video id="video-@SelectedParticipant?.ParticipantId" data-testid="@(IsUser ? "local-video" : "remote-video")" data-screen-sharing="@(participant?.Screen == true ? "true" : "false")" class="trechto-room__stage-video @userClassName bg-black inset-0 shrink-0 h-full aspect-video object-fit rounded-md">
+                                                                      </video>
+                                                            }
+                                                            else
+                                                            {
+                                                                      <div class="trechto-room__stage-placeholder shrink-0 h-full aspect-video object-cover rounded rounded-md grid bg-ThemeColorA">
+                                                                                <div class="h-4/5 grid aspect-square rounded-full text-black text-xl bg-ThemeColorD self-center place-self-center items-center">
+                                                                                          <div class="self-center text-6xl content-center text-center place-self-center items-center place-items-center">
+                                                                                                    @(SelectedMember?.UserName?.FirstOrDefault().ToString().ToUpper() ?? nameTag?.FirstOrDefault().ToString().ToUpper() ?? "?")
+                                                                                          </div>
+                                                                                </div>
+                                                                      </div>
+                                                            }
+
+                                                            <!-- Overlays (name, mic, camera, fullscreen button) – same as before -->
+                                                            <div class="trechto-room__resolution-anchor absolute top-2 left-2 flex space-x-2 p-1 rounded">
+                                                                      @if (resolutionWidth > 0 && resolution > 0 && videoEnabled)
+                                                                      {
+                                                                                <span class="trechto-resolution-pill @(resolution >= 720 ? "trechto-resolution-pill--hd" : resolution >= 480 ? "trechto-resolution-pill--sd" : "trechto-resolution-pill--low")" title="Actual received video resolution: @resolutionText" aria-label="Actual received video resolution @resolutionText">
+                                                                                          <span class="trechto-resolution-pill__dot" aria-hidden="true"></span>
+                                                                                                              <span class="trechto-resolution-pill__quality">@(resolution >= 2160 ? "4K" : resolution >= 1080 ? "1080P" : resolution >= 720 ? "720P" : resolution >= 480 ? "480P" : "LOW")</span>
+                                                                                                              <span class="trechto-resolution-pill__value">@resolutionText</span>
+                                                                                </span>
+                                                                      }
+                                                                      else if (videoEnabled)
+                                                                      {
+                                                                                <span class="trechto-resolution-pill trechto-resolution-pill--pending" title="Waiting for decoded video dimensions" aria-label="Waiting for video resolution">
+                                                                                          <span class="trechto-resolution-pill__dot" aria-hidden="true"></span>
+                                                                                          <span class="trechto-resolution-pill__quality">CONNECTING</span>
+                                                                                </span>
+                                                                      }
+                                                                      <!-- user icon, etc. -->
+                                                            </div>
+                                                            <div class="absolute top-2 right-2 flex space-x-2 text-white p-1 rounded">
+                                                                      <!-- audio/video indicators -->
+                                                            </div>
+                                                            <div class="trechto-room__nameplate absolute left-2 bottom-2 poppins-regular bg-white bg-opacity-60 poppins-bold text-ThemeColorA p-1 rounded-large">
+                                                                      <span class="text-sm">@(nameTag?.Length > 20 ? nameTag.Substring(0, 18) + "..." : nameTag)</span>
+                                                            </div>
+                                                            <button type="button" data-fullscreen-target="spotlight-stage" aria-label="Toggle full screen for the spotlight stage" title="Toggle full screen" class="trechto-room__tile-action absolute poppins-light bottom-2 text-sm bg-white text-ThemeColorA right-2 p-1 rounded rounded-md">⛶ Fullscreen</button>
+                                                  </div>
+
+                                                  <!-- Bottom Participants Row: takes 1/4 of the remaining height, scrolls horizontally -->
+                                                  <div class="trechto-room__participant-rail flex-1 w-full overflow-x-auto flex flex-col flex-nowrap gap-3 py-3 px-2 min-h-0">
+                                                            @foreach (var member in ViewModel.Participants.Where(x => x.ParticipantId != SelectedParticipant.ParticipantId))
+                                                            {
+                                                                      participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == member.ParticipantId);
+                                                                      IsUser = member.ParticipantId == ViewModel.MeetingParticipant.Id;
+                                                                      userClassName = IsUser ? "user-video" : participant?.UserId;
+                                                                      nameTag = IsUser ? "YOU" : participant?.UserName;
+                                                                      audioEnabled = participant is null ? member.IsAudioEnabled : participant.Mic;
+                                                                      membertrack = ViewModel.MemberTracks.LastOrDefault(x => x.ParticipantId == member.ParticipantId && x.Kind == "video");
+                                                                      videoEnabled = membertrack is not null || member.IsVideoEnabled ||
+                                                                                (participant is not null && (participant.Camera || participant.Screen));
+
+                                                                      <div id="mini-tile-@member.ParticipantId" @key="member.ParticipantId"
+                                                                           class="trechto-room__mini-tile relative flex rounded-large group cursor-pointer min-h-[15vh] aspect-video shrink-0 @(videoEnabled ? "bg-black" : "bg-ThemeColorA")"
+                                                                           ondblclick="@(async () => await ToggleView(member.ParticipantId))">
+                                                                                <audio id="audio-@member.ParticipantId" class="trechto-room__audio-sink" autoplay></audio>
+                                                                                @if (videoEnabled)
+                                                                                {
+                                                                                          <video id="video-@member.ParticipantId"
+                                                                                                 data-testid="@(IsUser ? "local-video" : "remote-video")"
+                                                                                                 data-screen-sharing="@(participant?.Screen == true ? "true" : "false")"
+                                                                                                 class="trechto-room__mini-video @userClassName w-full h-full object-cover rounded-lg">
+                                                                                          </video>
+                                                                                }
+                                                                                else
+                                                                                {
+                                                                                          <div class="trechto-room__placeholder w-full aspect-video rounded-lg grid bg-ThemeColorA">
+                                                                                                    <div class="h-4/5 grid aspect-square rounded-full text-black text-xl bg-ThemeColorD self-center place-self-center items-center">
+                                                                                                              <div class="self-center text-6xl content-center text-center place-self-center items-center place-items-center">
+                                                                                                                        @(participant?.UserName?.FirstOrDefault().ToString().ToUpper() ?? nameTag?.FirstOrDefault().ToString().ToUpper() ?? "?")
+                                                                                                              </div>
+                                                                                                    </div>
+                                                                                          </div>
+                                                                                }
+
+                                                                                <!-- Overlays (same as main stage) -->
+                                                                                <div class="trechto-room__resolution-anchor absolute top-2 left-2 flex space-x-2 p-1 rounded">
+                                                                                          <!-- user icon -->
+                                                                                </div>
+                                                                                <div class="absolute top-2 right-2 flex space-x-2 text-white p-1 rounded">
+                                                                                          <!-- mic/video indicators -->
+                                                                                </div>
+                                                                                <div class="trechto-room__nameplate absolute left-2 bottom-2 bg-white bg-opacity-50 poppins-bold text-ThemeColorA p-1 rounded-large">
+                                                                                          <span class="text-ThemeColorA text-sm poppins-light">@(nameTag?.Length > 20 ? nameTag.Substring(0, 18) + "..." : nameTag)</span>
+                                                                                </div>
+                                                                                <button type="button" data-fullscreen-target="mini-tile-@member.ParticipantId" aria-label="Toggle full screen for @nameTag" title="Toggle full screen" class="trechto-room__tile-action absolute poppins-light bottom-2 text-sm bg-white text-ThemeColorA right-2 p-1 rounded opacity-0 group-hover:opacity-100">⛶</button>
+                                                                      </div>
+                                                            }
+                                                  </div>
+                                        </div>
+                              }
+                              <!-- Right Sidebar Panel (Chat) - Static on Desktop to prevent overlap -->
+                              <ChatComponent @ref="MeetingChatComponent"></ChatComponent>
+                    </main>
+
+                    <!-- Bottom Control Bar Zone -->
+                    <div class="trechto-room__controls-wrap absolute bottom-0 left-0 w-full z-30 flex justify-center items-end pb-6 pointer-events-none">
+
+                              <!-- Floating Control Bar -->
+                              <div class="trechto-room__controls glass-control-bar px-2 sm:px-4 py-2 sm:py-3 rounded-2xl flex items-center gap-2 sm:gap-3 shadow-custom pointer-events-auto mx-4 max-w-[95%] sm:max-w-none overflow-x-auto no-scrollbar">
+
+                                        <!-- Mic Toggle -->
+                                        <button onclick="@(async () => await ToggleAudio())" data-testid="meeting-microphone-toggle" aria-pressed="@ViewModel.MeetingParticipant.Mic" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="@(ViewModel.MeetingParticipant.Mic ? "Mute microphone" : "Unmute microphone")" aria-label="@(ViewModel.MeetingParticipant.Mic ? "Mute microphone" : "Unmute microphone")">
+                                                  @if (ViewModel.MeetingParticipant.Mic)
+                                                  {
+                                                            <!--svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M12 19v3" /><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" /><path d="M16.95 16.95A7 7 0 0 1 5 12v-2" /><path d="M18.89 13.23A7 7 0 0 0 19 12v-2" /><path d="m2 2 20 20" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12" /></!svg-->
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" /></svg>
+
+                                                  }
+                                                  else
+                                                  {
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M12 19v3" /><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" /><path d="M16.95 16.95A7 7 0 0 1 5 12v-2" /><path d="M18.89 13.23A7 7 0 0 0 19 12v-2" /><path d="m2 2 20 20" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12" /></svg>
+
+                                                  }
+                                        </button>
+
+                                        <!-- Camera Toggle -->
+                                        <button onclick="@(async () => await ToggleVideo())" data-testid="meeting-camera-toggle" aria-pressed="@ViewModel.MeetingParticipant.Camera" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="@(ViewModel.MeetingParticipant.Camera ? "Turn off camera" : "Turn on camera")" aria-label="@(ViewModel.MeetingParticipant.Camera ? "Turn off camera" : "Turn on camera")">
+                                                  @if (ViewModel.MeetingParticipant.Camera)
+                                                  {
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-ThemeColorA group-hover:text-neutral-900 hover-scale"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /><rect x="2" y="6" width="14" height="12" rx="2" /></svg>
+
+                                                  }
+                                                  else
+                                                  {
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196" /><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2" /><path d="m2 2 20 20" /></svg>
+
+                                                  }
+                                        </button>
+
+                                        <!-- Divider -->
+                                        <div class="w-px h-6 sm:h-8 bg-neutral-300 mx-1"></div>
+
+                                        <!-- Screen Share -->
+                                        <button onclick="@(async () => await ToggleScreenShare())" data-testid="meeting-screen-share-toggle" aria-pressed="@MeetingService.IsScreenSharing" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-primary-50 focus:ring-2 focus:ring-primary-500/20 @(MeetingService.IsScreenSharing ? "bg-primary-100 text-ThemeColorA shadow-inner" : "")" title="@(MeetingService.IsScreenSharing ? "Stop screen sharing" : "Share screen")" aria-label="@(MeetingService.IsScreenSharing ? "Stop screen sharing" : "Share screen")">
+                                                  @if (!MeetingService.IsScreenSharing)
+                                                  {
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-primary-600 hover-scale"><path d="m9 10 3-3 3 3" /><path d="M12 13V7" /><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M12 17v4" /><path d="M8 21h8" /></svg>
+                                                  }
+                                                  else
+                                                  {
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-ThemeColorA group-hover:text-primary-600 hover-scale"><path d="M13 3H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3" /><path d="M8 21h8" /><path d="M12 17v4" /><path d="m22 3-5 5" /><path d="m17 3 5 5" /></svg>
+                                                  }
+                                        </button>
+
+                                        <!-- Chat (Active State) -->
+                                        <button onclick="@(async () => await ToggleChat())" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition bg-primary-100 text-ThemeColorA shadow-inner focus:ring-2 focus:ring-primary-500/20" title="Chat">
+
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 hover-scale fill-current"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /></svg>
+                                                  @if (ViewModel.HasNewMessage)
+                                                  {
+                                                            <span class="absolute top-2 right-2 w-2 h-2 bg-primary-500 rounded-full border border-white"></span>
+                                                  }
+                                        </button>
+
+                                        <!-- Recording -->
+                                        @if ((ViewModel.Meeting.IsHostFirstProtocol && ViewModel.Meeting.HostId == ViewModel.MeetingParticipant.Id) || ViewModel.Meeting.IsHostFirstProtocol == false)
+                                        {
+                                                  <button onclick="@(async () => await ToggleRecordingModal())" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20" title="Recording">
+
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 @(RecordService.IsCurrentlyRecording ? "text-ThemeColorA" : "text-neutral-700") group-hover:text-neutral-900 hover-scale">
+                                                                      <rect width="18" height="18" x="3" y="3" rx="2" />
+                                                                      <circle cx="12" cy="12" r="5" />
+                                                                      <path d="M12 12h.01" />
+                                                            </svg>
+                                                  </button>
+                                        }
+
+                                        <!-- Info -->
+                                        <button onclick="@(async () => { await JSModule.InvokeVoidAsync("ToggleInfoModal"); StateHasChanged(); })" class="group relative w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center btn-transition hover:bg-neutral-100 focus:ring-2 focus:ring-primary-500/20 hidden sm:flex" title="Meeting Info">
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-neutral-700 group-hover:text-neutral-900 hover-scale"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+
+                                        </button>
+
+                                        <!-- Divider -->
+                                        <div class="w-px h-6 sm:h-8 bg-neutral-300 mx-1"></div>
+
+                                        <!-- Leave Button -->
+                                        <button onclick="@(async () => await LeaveMeeting())" class="group relative px-4 sm:px-6 h-10 sm:h-12 rounded-xl bg-danger-500 hover:bg-danger-600 flex items-center justify-center gap-2 btn-transition shadow-lg shadow-danger-500/30 hover:shadow-danger-500/40 focus:ring-2 focus:ring-danger-500/20 ml-1">
+                                                  <span class="text-white font-semibold text-sm hidden sm:block">End Call</span>
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-white hover-scale"><path d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272" /><path d="M22 2 2 22" /><path d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473" /></svg>
+                                        </button>
+                              </div>
+                    </div>
+
+          </div>
+
+          <!-- INFO MODAL (Hidden by default) -->
+          <div id="info-modal" class="fixed inset-0 z-50 hidden">
+                    <!-- Backdrop -->
+                    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onclick="@(async () => await JSModule.InvokeVoidAsync("ToggleInfoModal"))"></div>
+                    <!-- Modal Content -->
+                    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
+                              <div class="flex justify-between items-start mb-6">
+                                        <div>
+                                                  <h2 class="font-heading text-xl font-bold text-neutral-900">Meeting Details</h2>
+                                                  <p class="text-sm text-neutral-500 mt-1">@ViewModel.Meeting.Title</p>
+                                        </div>
+                                        <button onclick="@(async () => await JSModule.InvokeVoidAsync("ToggleInfoModal"))" class="p-1 hover:bg-neutral-100 rounded-full text-neutral-400 transition-colors">
+                                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                                        </button>
+                              </div>
+
+                              <div class="space-y-6">
+                                        <!-- Info Grid -->
+                                        <div class="grid grid-cols-2 gap-4">
+                                                  <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
+                                                            <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-1">Start Time</p>
+                                                            <p class="text-sm font-semibold text-neutral-900">@ViewModel.Meeting.StartTime.ToString(@"hh\:mm tt")</p>
+                                                  </div>
+                                                  <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
+                                                            <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-1">Duration</p>
+                                                            <p class="text-sm font-semibold text-neutral-900">@ViewModel.Meeting.Duration min</p>
+                                                  </div>
+                                        </div>
+                                        @if (ViewModel.Meeting.Description != string.Empty && ViewModel.Meeting.Description is not null)
+                                        {
+                                                  <!-- Description -->
+                                                  <div>
+                                                            <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Description</p>
+                                                            <p class="text-sm text-neutral-600 leading-relaxed">
+                                                                      @ViewModel.Meeting.Description
+                                                            </p>
+                                                  </div>
+                                        }
+
+                                        <!-- Link Copy -->
+                                        <div>
+                                                  <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Joining Info</p>
+                                                  <div class="flex gap-2">
+                                                            <input type="text" value="@NavManager.BaseUri/@ViewModel.Meeting.Id/@Guid.NewGuid().ToString().Replace("-", "")" readonly class="flex-1 bg-neutral-50 border border-neutral-200 rounded-small px-3 py-2 text-sm text-neutral-600 focus:outline-hidden">
+                                                            <button class="px-4 py-2 bg-primary-50 text-primary-600 font-medium text-sm rounded-small hover:bg-primary-100 transition-colors flex items-center gap-2">
+
+                                                                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
+                                                                      Copy
+                                                            </button>
+                                                  </div>
+                                        </div>
+                              </div>
+
+                              <div class="mt-6 pt-6 border-t border-neutral-100 flex justify-end">
+                                        <button onclick="@(async () => await JSModule.InvokeVoidAsync("ToggleInfoModal"))" class="px-4 py-2 bg-neutral-900 text-white text-sm font-medium rounded-small hover:bg-neutral-800 transition-colors">
+                                                  Done
+                                        </button>
+                              </div>
+                    </div>
+          </div>
+          <!--RecordingModal-->
+          @if (IsRecordingModalVisible)
+          {
+                    <div class="fixed inset-0 z-50">
+                              <!-- Backdrop -->
+                              <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onclick="@(async () => await ToggleRecordingModal())"></div>
+                              <!-- Modal Content -->
+                              <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
+                                        <div class="flex justify-between items-start mb-6">
+                                                  <div>
+                                                            <h2 class="font-heading text-xl font-bold text-ThemeColorA">Recording Session</h2>
+                                                  </div>
+                                                  <button onclick="@(async () => await ToggleRecordingModal())" class="p-1 hover:bg-neutral-100 rounded-full text-neutral-400 transition-colors">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                                                  </button>
+                                        </div>
+
+                                        <div class="space-y-6">
+                                                  <!-- Info Grid -->
+                                                  <div class="grid grid-cols-2 gap-4">
+                                                            <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
+                                                                      <p class="text-xs text-ThemeColorA uppercase font-bold tracking-wider mb-1">Start Time</p>
+                                                                      <p class="text-sm font-semibold text-neutral-900">@RecordService.RecordStartTime.ToString(@"hh\:mm")</p>
+                                                            </div>
+
+                                                            <div class="bg-neutral-50 p-3 rounded-small border border-neutral-100">
+                                                                      <p class="text-xs text-ThemeColorA uppercase font-bold tracking-wider mb-1">Duration</p>
+                                                                      <p class="text-sm font-semibold text-neutral-900">@TimeSpan.FromSeconds(RecordService.RecordingTimeinSeconds).ToString(@"hh\:mm\:ss") </p>
+                                                            </div>
+                                                            <div class="bg-ThemeColorD p-3 rounded-small border border-neutral-100 flex flex-row">
+                                                                      <div>
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 text-ThemeColorA"><path d="M12 13v8" /><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="m8 17 4-4 4 4" /></svg>
+                                                                      </div>
+                                                                      <div class="w-6 h-6 flex flex-row">
+                                                                                <span> @RecordService.ToMBs(RecordService.BYTES_SENT)</span><span>  MBS</span>
+                                                                                @*        @RecordService.recordingSocket.State @RecordService.MediaRecorderService.State *@
+                                                                      </div>
+                                                            </div>
+                                                  </div>
+
+                                                  <!-- Description -->
+                                                  <div>
+                                                            <p class="text-xs text-ThemeColorA uppercase font-bold tracking-wider mb-2">Status</p>
+                                                            <p class="text-sm text-neutral-600 leading-relaxed">
+                                                                      @((RecordService.IsCurrentlyRecording ? "Recording" : "Not recording"))
+                                                            </p>
+                                                  </div>
+
+                                                  
+                                                  <!-- Link Copy -->
+                                                  <div>
+                                                            <p class="text-xs text-neutral-400 uppercase font-bold tracking-wider mb-2">Recording Options</p>
+                                                            <div class="flex gap-2">
+                                                                      <Microsoft.AspNetCore.Components.Forms.InputText type="text" @bind-Value="RecordService.RecordFileName" readonly class="flex-1 bg-neutral-50 border border-neutral-200 rounded-small px-3 py-2 text-sm text-neutral-600 focus:outline-hidden">
+                                                                      </Microsoft.AspNetCore.Components.Forms.InputText>
+                                                                      <button class="px-4 py-2 bg-primary-50 text-primary-600 font-medium text-sm rounded-small hover:bg-primary-100 transition-colors flex items-center gap-2">
+                                                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="2" /></svg>
+                                                                                Local Record
+                                                                      </button>
+                                                            </div>
+                                                  </div>
+                                        </div>
+
+                                        <div class="mt-6 pt-6 space-x-6 border-t border-neutral-100 flex wrap-around justify-end">
+                                                  @if (!RecordService.IsCurrentlyRecording && MeetingConnectionState != ConnectionState.Connected)
+                                                  {
+                                                            <button onclick="@(async () => await StartCloudRecording())" class="px-4 py-2 bg-ThemeColorA text-white text-sm font-medium rounded rounded-sm hover:bg-neutral-800 transition-colors">
+                                                                      Start
+                                                            </button>
+                                                  }
+                                                  else
+                                                  {
+
+                                                            <button onclick="@(async () => await StopCloudRecording())" class="px-4 py-2 bg-ThemeColorA text-white text-sm font-medium rounded rounded-sm hover:bg-neutral-800 transition-colors">
+                                                                      Stop
+                                                            </button>
+                                                  }
+
+                                        </div>
+                              </div>
+                    </div>
+
+          }
+    
+
+          <!--Disconnected Modal-->
+          @if (MeetingConnectionState != ConnectionState.Connected)
+          {
+                    <div class="fixed inset-0 z-50">
+                              <!-- Backdrop -->
+                              <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" onclick="@(async () => await ToggleRecordingModal())"></div>
+                              <!-- Modal Content -->
+                              <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
+
+                                        <div class="bg-white p-8 rounded-lg text-center w-full max-w-sm">
+                                                  <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-ThemeColorD rounded-full">
+                                                            <dotlottie-player class="w-20 h-20 place-self-center content-center object-center" src="@(NavManager.BaseUri + "/assets/animations/internet_animation.json")" autoplay loop></dotlottie-player>
+                                                  </div>
+                                                  <h2 class="text-xl text-ThemeColorA poppins-bold mb-2">@ConnectionMessage.Item1</h2>
+                                                  <p class="mb-6 poppins-regular">@ConnectionMessage.Item2</p>
+                                                  @if (MeetingConnectionState == ConnectionState.Disconnected)
+                                                  {
+                                                            <button class="bg-ThemeColorA p-2  text-white rounded rounded-md content-center " onclick="@RefreshMeeting">
+                                                                      Reconnect
+                                                            </button>
+                                                  }
+                                        </div>
+                              </div>
+
+                    </div>
+
+          }
+
+
+</div>
+
+@if (RecordService.IsSavingRecording)
+{
+          <SavingRecordingPopupComponent></SavingRecordingPopupComponent>
+
+}

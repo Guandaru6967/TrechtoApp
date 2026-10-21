@@ -1,0 +1,84 @@
+﻿@import "tailwindcss";
+@source "../**/*.razor";
+@source "../**/*.cshtml";
+@source "../**/*.html";
+@source "../../../TrechtoStreamSDK.Client/**/*.{razor,html,js,ts}";
+@source "../../TrechtoStreamSDK.Client/**/*.{razor,html,cshtml,js}";
+@config "../../tailwind.config.js";
+/* Custom Scrollbar for Chat */
+.custom-scrollbar::-webkit-scrollbar {
+	width: 6px;
+}
+.swiper {
+	width: 100%;
+	padding-top: 50px;
+	padding-bottom: 50px;
+}
+
+.swiper-slide {
+	background-position: center;
+	background-size: cover;
+	width: 600px; /* Video slide width */
+	height: 400px;
+}
+
+.chapter-slide {
+	width: 320px; /* Chapter slides width */
+	height: 400px;
+}
+
+.swiper-slide-shadow-left, .swiper-slide-shadow-right {
+	border-radius: 1rem;
+}
+@theme 
+{
+	--font-heading-name: 'Poppins';
+	--font-body-name: 'Poppins';
+	--font-heading: 'Poppins', sans-serif;
+	--font-body: 'Poppins', sans-serif;
+	--space-base: 1rem;
+	--radius-small: 8px;
+	--radius-large: 16px;
+	--border-width: 1px;
+	--shadow-custom: 0px 4px 24px -4px rgba(0, 0, 0, 0.08);
+	--shadow-custom-hover: 0px 12px 32px -8px rgba(0, 0, 0, 0.12);
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+	background-color: #E2E8F0;
+	border-radius: 20px;
+}
+
+/* Transition for Chat Sidebar */
+.chat-sidebar {
+	transition: width 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+}
+
+.chat-hidden {
+	width: 0;
+	opacity: 0;
+	overflow: hidden;
+	padding: 0;
+	border: none;
+}
+
+.chat-visible {
+	width: 320px;
+	opacity: 1;
+}
+
+/* Mobile Chat Override */
+@media (max-width: 768px) {
+	.chat-visible {
+		position: absolute;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		width: 100%;
+		z-index: 40;
+	}
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trechto Test Controller</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><p class="eyebrow">MULTI-DEVICE QA</p><h1>Trechto Test Controller</h1></div>
+    <div class="connection"><span id="health-dot" class="dot"></span><span id="health-label">Checking controller…</span></div>
+  </header>
+  <main>
+    <section class="panel auth-panel">
+      <div><h2>Controller access</h2><p>Enter the controller admin token. It is kept in this browser tab only.</p></div>
+      <div class="token-row"><input id="token" type="password" autocomplete="off" placeholder="Admin token"><button id="connect" class="primary">Connect</button></div>
+      <p id="notice" class="notice" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">LIVE FLEET</p><h2>Connected agents</h2></div><button id="refresh" class="secondary">Refresh</button></div>
+      <div id="agents" class="empty">Connect to load registered agents.</div>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">SCENARIO LAUNCHER</p><h2>Run one or many meetings</h2><p>Each row starts independently. Select different scenarios, meetings and device groups to run in parallel.</p></div><button id="add-run" class="secondary">Add meeting</button></div>
+      <div id="run-rows"></div>
+      <div class="actions"><button id="launch" class="primary" disabled>Launch selected runs</button><span id="launch-state"></span></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-heading"><div><p class="eyebrow">HISTORY</p><h2>Runs and reports</h2></div><button id="refresh-runs" class="secondary">Refresh reports</button></div>
+      <div id="runs" class="empty">Connect to load reports.</div>
+    </section>
+  </main>
+  <template id="run-template">
+    <article class="run-card">
+      <div class="run-card-head"><h3>Meeting run</h3><button class="remove secondary" type="button">Remove</button></div>
+      <div class="form-grid">
+        <label>Scenario<select class="scenario"></select></label>
+        <label>Meeting ID<input class="meeting-id" placeholder="Existing Trechto meeting ID"></label>
+        <label class="wide">Meeting URL<input class="meeting-url" type="url" placeholder="https://your-trechto-host/your/join/path"></label>
+        <label class="wide">Recording URL (optional)<input class="recording-url" type="url" placeholder="Defaults to /recordings/{meetingId} on the meeting host"></label>
+        <label>Available recording selector (optional)<input class="recording-selector" placeholder="[data-testid='recording-item']"></label>
+        <label>Unavailable status selector (optional)<input class="unavailable-selector" placeholder="[data-testid='recording-unavailable']"></label>
+      </div>
+      <h4>Participants on this meeting</h4>
+      <div class="assignments empty">Connect to load agents.</div>
+      <p class="run-result"></p>
+    </article>
+  </template>
+  <script src="/app.js" defer></script>
+</body>
+</html>

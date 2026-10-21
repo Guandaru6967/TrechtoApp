@@ -14,11 +14,31 @@ namespace TrechtoStreamSDK.Client.Services
                     public string ParticipantId { get; set; } = string.Empty;
                     public string Kind { get; set; } = string.Empty;
           }
-          public class ParticipantTrackReadyArgs :EventArgs
+          public class ParticipantTrackReadyArgs : EventArgs
           {
                     public IJSObjectReference Track { get; set; }
                     public string ParticipantId { get; set; } = string.Empty;
                     public string Kind { get; set; } = string.Empty;
+                    public string ProducerId { get; set; } = string.Empty;
+                    public bool IsScreen { get; set; }
+          }
+
+          // Local DTO for producer-available notifications. The shared Application DTO in
+          // older deployments doesn't contain IsScreen, but the hub can safely send this extra field.
+          public sealed class ProducerRegistrationFailureResponse
+          {
+                    public string MeetingId { get; set; } = string.Empty;
+                    public string ParticipantId { get; set; } = string.Empty;
+                    public string RequestId { get; set; } = string.Empty;
+                    public string Error { get; set; } = string.Empty;
+          }
+
+          public sealed class ProducerAvailableEventResponse
+          {
+                    public string ParticipantId { get; set; } = string.Empty;
+                    public string ProducerId { get; set; } = string.Empty;
+                    public string Kind { get; set; } = string.Empty;
+                    public bool IsScreen { get; set; }
           }
           public class RecordSessionTokenEventArgs : EventArgs
           {
@@ -77,6 +97,7 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler<ParticipantStreamToggleEventArgs> OnMemberToggleStream;
 
                     public event EventHandler<ParticipantTrackReadyArgs> OnMemberTrackReady;
+                    public event EventHandler<ParticipantTrackReadyArgs> OnLocalScreenAudioTrackReady;
                     public event EventHandler<ParticipantTrackDisposeArgs> OnMemberTrackDisposed;
 
                     public event EventHandler OnAllParticipantsLoaded;

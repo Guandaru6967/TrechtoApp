@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Client.ViewModels;
@@ -32,14 +32,32 @@ namespace TrechtoStreamSDK.Client.Pages
                     [Inject]
                     MeetingRecordingSessionService? RecordService { get; set; }
 
+                    private string _lastRouteSessionKey = string.Empty;
+
                     protected override async Task OnParametersSetAsync()
                     {
+                              Console.WriteLine("v0.2.2");
                               await base.OnParametersSetAsync();
+                              // MeetingViewModel is shared with the room service. Reset admission
+                              // state when this page is opened for a new route/session so a stale
+                              // IsWaitingRoom=false from a previous meeting cannot render the room
+                              // before the server admits this connection.
+                              var routeSessionKey = $"{MeetingId}\u001f{UserId}";
+                              if (!string.Equals(_lastRouteSessionKey, routeSessionKey, StringComparison.Ordinal))
+                              {
+                                        _lastRouteSessionKey = routeSessionKey;
+                                        ViewModel.IsWaitingRoom = true;
+                                        ViewModel.IsJoining = false;
+                                        ViewModel.IsHostWaiting = false;
+                                        ViewModel.Participants.Clear();
+                                        ViewModel.JoinedParticipants.Clear();
+                                        ViewModel.MemberTracks.Clear();
+                              }
 #if DEBUG
-                              BaseUrl = "https://2rdcgsn2-5000.uks1.devtunnels.ms/";// "http://localhost:5181/";
+                              BaseUrl = "https://9vs66dp9-5000.eun1.devtunnels.ms/";// "http://localhost:5181/";
 #elif RELEASE
-                             BaseUrl = "https://meet.trechto.in/";
-                                          // BaseUrl = "https://2rdcgsn2-5000.uks1.devtunnels.ms/";
+                              BaseUrl = "https://meet.trechto.in/";
+                                //  BaseUrl = "https://g2wjls04-5000.euw.devtunnels.ms/";
 #endif
                               RecordService!.SetBaseUrl(BaseUrl);
                               if (BaseUrl != string.Empty)
@@ -47,7 +65,7 @@ namespace TrechtoStreamSDK.Client.Pages
                                         MeetingService.BaseUrl = BaseUrl;
                                         RecordService.SetBaseUrl(BaseUrl);
                               }
-                          /*    if (Sm) 
+                              /* if (Sm) 
                               {
                                         ViewModel.IsStudentMode = true;
                                         ViewModel.Meeting.IsHostFirstProtocol = true;
@@ -61,27 +79,23 @@ namespace TrechtoStreamSDK.Client.Pages
                               base.OnInitialized();
                               MeetingService.OnMeetingLoaded += (sender, e) =>
                               {
-                                        StateHasChanged();
+                                        _ = InvokeAsync(StateHasChanged);
                               };
                               MeetingService.OnMemberJoined += (sender,e) =>
                               {
-                                        StateHasChanged();
-
+                                        _ = InvokeAsync(StateHasChanged);
                               };
                               MeetingService.OnMemberLeft += (sender, e) =>
                               {
-                                        StateHasChanged();
-
+                                        _ = InvokeAsync(StateHasChanged);
                               };
                               MeetingService.OnMemberToggleStream += (sender, e) =>
                               {
-
-                                        StateHasChanged();
+                                        _ = InvokeAsync(StateHasChanged);
                               };
                               MeetingService.OnUserJoined += (sender, e) =>
                               {
-
-                                        StateHasChanged();
+                                        _ = InvokeAsync(StateHasChanged);
                               };
                               MeetingService.OnMeetingJoined += (sender, e) =>
                               {
@@ -104,10 +118,17 @@ namespace TrechtoStreamSDK.Client.Pages
                               {
                                        
                                         ViewModel.IsJoining = true;
-                                        ViewModel.IsWaitingRoom = false;
-                                        await MeetingService.JoinMeeting(string.Empty, UserId);
-                                        //AppLog.Log();
-
+                                        await InvokeAsync(StateHasChanged);
+                                        try
+                                        {
+                                                  await MeetingService.JoinMeeting(string.Empty, UserId);
+                                        }
+                                        catch
+                                        {
+                                                  ViewModel.IsJoining = false;
+                                                  await InvokeAsync(StateHasChanged);
+                                                  throw;
+                                        }
                                         //Remove for exported component and Ensure its there for Azure hosted
 
                                         //SER
@@ -123,6 +144,7 @@ namespace TrechtoStreamSDK.Client.Pages
                                         
                               }
                     }
+                   
 
           }
 }

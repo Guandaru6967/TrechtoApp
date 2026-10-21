@@ -759,3 +759,60 @@ function _pendingBytes() {
 function _sleep(ms) {
  return new Promise(r => setTimeout(r, ms));
 }
+
+// Keep fullscreen requests directly inside the trusted click event. Calling
+// requestFullscreen through an async Blazor/.NET round trip can lose the
+// browser's transient user activation and be rejected by the browser.
+let trechtoFullscreenHandlerInstalled = false;
+export function InitializeFullScreenButtons() {
+    if (trechtoFullscreenHandlerInstalled) return;
+    trechtoFullscreenHandlerInstalled = true;
+
+    document.addEventListener("click", (event) => {
+        const button = event.target?.closest?.("[data-fullscreen-target]");
+        if (!button) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const targetId = button.getAttribute("data-fullscreen-target");
+        const target = targetId ? document.getElementById(targetId) : null;
+        if (!target) {
+            console.warn("Trechto fullscreen target not found:", targetId);
+            return;
+        }
+
+        const currentFullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+        if (currentFullscreen === target) {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) {
+                const result = exit.call(document);
+                result?.catch?.(error => console.warn("Could not exit fullscreen:", error));
+            }
+            return;
+        }
+
+        // Invoke the request synchronously in the trusted click handler.
+        const requestFullscreen = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
+        if (requestFullscreen) {
+            try {
+                const result = requestFullscreen.call(target);
+                result?.catch?.(error => console.warn("Could not enter fullscreen:", error));
+            } catch (error) {
+                console.warn("Could not enter fullscreen:", error);
+            }
+        } else if (target.tagName === "VIDEO" && typeof target.webkitEnterFullscreen === "function") {
+            target.webkitEnterFullscreen();
+        }
+    }, true);
+
+    const updateFullscreenClass = () => {
+        document.querySelectorAll(".trechto-room__fullscreen-active").forEach(element => {
+            element.classList.remove("trechto-room__fullscreen-active");
+        });
+        const active = document.fullscreenElement || document.webkitFullscreenElement;
+        if (active) active.classList.add("trechto-room__fullscreen-active");
+    };
+    document.addEventListener("fullscreenchange", updateFullscreenClass);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenClass);
+}

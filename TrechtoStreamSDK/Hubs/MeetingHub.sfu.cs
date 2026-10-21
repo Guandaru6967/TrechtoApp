@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.DataProtection.KeyManagement.Internal;
+using Microsoft.AspNetCore.DataProtection.KeyManagement.Internal;
 using Microsoft.AspNetCore.SignalR;
 using StreamingSDK.Application;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
@@ -66,7 +66,10 @@ namespace TrechtoStreamSDK.Hubs
                                                                        string.Equals(connection.Id, disconnectedMeeting.HostId, StringComparison.Ordinal));
                                                             if (disconnectedMeeting?.IsHostFirstProtocol == true && disconnectedUserIsHost)
                                                             {
+                                                                      // Waiting-room connections and already-admitted connections belong to
+                                                                      // different SignalR groups. Notify both so host absence always gates media UI.
                                                                       await Clients.Group($"host-first-waiting:{connection.MeetingId}").SendAsync("HostFirstHostUnavailable");
+                                                                      await Clients.Group(connection.MeetingId).SendAsync("HostFirstHostUnavailable");
                                                             }
                                                   }
                                                   catch (Exception notifyError)
@@ -764,7 +767,10 @@ namespace TrechtoStreamSDK.Hubs
 
                               if (meeting.IsHostFirstProtocol && callerIsHost)
                               {
+                                        // Wake both pre-admission lobby users and already-admitted
+                                        // users whose UI was gated while the host was away.
                                         await Clients.Group($"host-first-waiting:{request.MeetingId}").SendAsync("HostFirstHostAvailable");
+                                        await Clients.Group(request.MeetingId).SendAsync("HostFirstHostAvailable");
                               }
 
                               if (!meetingSession.IsFetchingRtp && string.IsNullOrWhiteSpace(meetingSession.RouterRtpCapabilites))
@@ -1170,6 +1176,7 @@ namespace TrechtoStreamSDK.Hubs
                               if (meeting?.IsHostFirstProtocol == true && leavingParticipantIsHost)
                               {
                                         await Clients.Group($"host-first-waiting:{request.MeetingId}").SendAsync("HostFirstHostUnavailable");
+                                        await Clients.Group(request.MeetingId).SendAsync("HostFirstHostUnavailable");
                               }
                               
                             //  RecordSessionComplete(participantSession.UserId);

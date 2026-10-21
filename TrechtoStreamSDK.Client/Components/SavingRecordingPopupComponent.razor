@@ -1,0 +1,17 @@
+﻿<div id="autodisconnect" class="fixed z-20 inset-0 flex items-center justify-center min-h-screen bg-gray-500 popping-regular">
+          <div class="bg-white p-8 rounded-lg shadow-lg text-center w-full max-w-sm">
+                    <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-ThemeColorD rounded-full">
+
+                              <dotlottie-player class="w-20 h-20 place-self-center content-center object-center" src="@(NavManager!.BaseUri + "assets/animations/loading.json")" autoplay loop></dotlottie-player>
+
+                    </div>
+                    <h2 class="text-2xl poppins-bold mb-2">Recording Session.</h2>
+                    <p class="text-ThemeColorA mb-6 poppins-regular">Saving recording session. Please be patient.</p>
+
+          </div>
+</div>
+@code
+{
+          [Inject]
+          NavigationManager? NavManager{ get; set; }
+}

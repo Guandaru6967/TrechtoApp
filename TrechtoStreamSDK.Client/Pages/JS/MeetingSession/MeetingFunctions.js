@@ -1,4 +1,4 @@
-﻿// mediaSfu.js – ES module
+// mediaSfu.js – ES module
 import * as mediasoupClient from "mediasoup-client";
 
 let PageReference = null;
@@ -7,10 +7,34 @@ let SendTransport = null;
 let RecvTransport = null;
 let Producers = new Map();
 let Consumers = new Map();
+const MemberVideoTracks = new Map();
+let suppressProducerCloseNotifications = false;
+let ScreenVideoTrackId = null;
+let ScreenAudioTrackIds = new Set();
 let MeetingRoom = null;
 let MeetingRoomService = null;
 let sendTransportParams = null;
-RequestNotificationPermission();
+let producerRequestSequence = 0;
+const pendingProducerRequests = new Map();
+let pendingSendTransportPromise = null;
+let sendTransportReadyWaiter = null;
+let hostWaitingPlaybackPaused = false;
+
+function ResolveSendTransportWaiter(transport) {
+ if (!sendTransportReadyWaiter) return;
+ const waiter = sendTransportReadyWaiter;
+ sendTransportReadyWaiter = null;
+ clearTimeout(waiter.timeout);
+ waiter.resolve(transport);
+}
+
+function RejectSendTransportWaiter(error) {
+ if (!sendTransportReadyWaiter) return;
+ const waiter = sendTransportReadyWaiter;
+ sendTransportReadyWaiter = null;
+ clearTimeout(waiter.timeout);
+ waiter.reject(error);
+}
 // (Optional TURN servers)
 const turnServers = [
  {
@@ -25,32 +49,114 @@ const turnServers = [
  { urls: "turn:relay2.expressturn.com:3478?transport=tcp", username: "000000002100953023", credential: "wyl/NC8MHDy6TBmZfvfSVRdUswM=" }
 ];
 
+function HasScreenVideoProducer() {
+ const videoProducers = Producers.get("video");
+ if (!ScreenVideoTrackId || !videoProducers) return false;
+
+ for (const producer of videoProducers.values()) {
+  if (producer.track && producer.track.id === ScreenVideoTrackId) {
+   return true;
+  }
+ }
+ return false;
+}
+
+function RemoveVideoProducer(producer) {
+ const videoProducers = Producers.get("video");
+ if (!videoProducers) return;
+
+ videoProducers.delete(producer.id);
+ if (videoProducers.size === 0) {
+  Producers.delete("video");
+ }
+}
+
+function RemoveAudioProducer(producer) {
+ const audioProducers = Producers.get("audio");
+ if (!audioProducers) return;
+
+ audioProducers.delete(producer.id);
+ if (audioProducers.size === 0) {
+  Producers.delete("audio");
+ }
+}
+
+function RegisterAudioProducer(producer) {
+ if (!Producers.has("audio")) {
+  Producers.set("audio", new Map());
+ }
+ Producers.get("audio").set(producer.id, producer);
+ producer.on("close", async () => {
+  RemoveAudioProducer(producer);
+  if (!suppressProducerCloseNotifications) {
+   await MeetingRoomService.invokeMethodAsync("NotifyServerProducerStopped", producer.id, "audio");
+  }
+ });
+}
+
+function FindProducerForTrack(kind, trackId) {
+ const producers = Producers.get(kind);
+ if (!producers) return null;
+
+ for (const producer of producers.values()) {
+  if (producer.track && producer.track.id === trackId) {
+   return producer;
+  }
+ }
+ return null;
+}
+
+async function UpdateScreenVideoProducerAvailability() {
+ await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", HasScreenVideoProducer());
+}
+
+export function ResolveProducerRequest(requestId, producerId, errorMessage = null) {
+ const pending = pendingProducerRequests.get(requestId);
+ if (!pending) return;
+
+ clearTimeout(pending.timeout);
+ pendingProducerRequests.delete(requestId);
+ if (errorMessage) {
+  pending.reject(new Error(errorMessage));
+ } else {
+  pending.resolve(producerId);
+ }
+}
+
 //const codec = mediasoupClient.getSupportedRtpCapabilities().codecs.find(c => c.mimeType.ToLowerCase() === "vide0/vp8");
 //console.log(codec, mediasoupClient.getSupportedRtpCapabilities().codecs);
 console.log(mediasoupClient);
 
 export function NotifyDisconnected() {
- let notif_permission = Notification.permission;
- if (notif_permission === "default" || notif_permission === "granted") {
-
-  var notif = new Notification("Internet disconected!", {
-   body: "You have been disconnected from the internet."
-  });
-
+ if (typeof Notification === "undefined" || Notification.permission !== "granted") {
+  return;
  }
+ new Notification("Internet disconnected!", {
+  body: "You have been disconnected from the internet."
+ });
 }
 
 export function NotifyReconnected() {
- let notif_permission = Notification.permission;
- if (notif_permission === "default" || notif_permission === "granted") {
+ if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+ try { new Notification("Connected to the Internet!", { body: "You have been reconnected to the internet." }); }
+ catch (error) { console.debug("Could not show the reconnection notification:", error); }
+}
 
-  var notif = new Notification("Connected to the Internet !", {
-   body: "You have been reconnected from the internet."
-  });
-
+export function NotifySignalRReconnecting() {
+ const title = "Reconnecting to meeting";
+ const body = "Your meeting connection was interrupted. Trying to reconnect…";
+ // This event supports a visible in-app notice even when browser notification permission is denied.
+ try { window.dispatchEvent(new CustomEvent("trechto:signalr-reconnecting", { detail: { title, body } })); } catch { }
+ if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+  try { new Notification(title, { body, tag: "trechto-signalr-reconnecting", renotify: false }); }
+  catch (error) { console.debug("Could not show the reconnecting notification:", error); }
  }
 }
 export const RegisterNetworkEvents = () => {
+ if (typeof Notification !== "undefined" && Notification.permission === "default") {
+  // Best effort. Browsers requiring a user gesture may defer permission; in-app notice still works.
+  RequestNotificationPermission().catch(() => {});
+ }
  window.addEventListener("offline", async () => {
   if (MeetingRoomService) {
    await MeetingRoomService.invokeMethodAsync("OnOffline");
@@ -65,8 +171,16 @@ export const RegisterNetworkEvents = () => {
 
 }
 
-export function RequestNotificationPermission() {
- Notification.requestPermission().then().catch(error => console.error(" error requesting notification permission: ", error));
+export async function RequestNotificationPermission() {
+ if (typeof Notification === "undefined" || typeof Notification.requestPermission !== "function") {
+  return;
+ }
+
+ try {
+  return await Notification.requestPermission();
+ } catch (error) {
+  console.error("Error requesting notification permission:", error);
+ }
 }
 // All functions
 export function InitializePageReference(pageref) { PageReference = pageref; }
@@ -133,21 +247,22 @@ export async function StartUserMedia(audio = true, video = true) {
   var stream = await navigator.mediaDevices.getUserMedia({
    video: video === false ? false :
     {
-     width: { ideal: 1920 },   // try Full HD
-     height: { ideal: 1080 },
-     frameRate: { ideal: 30, max: 60 }
+     width: { ideal: 1280 },
+     height: { ideal: 720 },
+     frameRate: { ideal: 30, max: 30 }
     },
    audio: audio
   });
   for (var track of stream.getAudioTracks()) {
-   track.onended += async () => {
-    await MeetingRoomService.invokeMethodAsync("OnScreenAudioTrackEnded");
-   };
+   track.addEventListener("ended", async () => {
+    await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "audio", track.id);
+   });
   }
   for (var track of stream.getVideoTracks()) {
-   track.onended += async () => {
-    await MeetingRoomService.invokeMethodAsync("OnScreenVideoTrackEnded");
-   };
+   track.addEventListener("ended", async () => {
+    await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS", track.id);
+    await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
+   });
   }
   await GetUserStreamResolution(stream);
   await MeetingRoomService.invokeMethodAsync("LoadUserStream", stream);
@@ -166,19 +281,22 @@ export async function StartScreenShare() {
    audio: true
   });
   for (var track of stream.getAudioTracks()) {
-   track.onended += async () => {
-    await MeetingRoomService.invokeMethodAsync("OnScreenAudioTrackEnded");
-   };
+   ScreenAudioTrackIds.add(track.id);
+   track.addEventListener("ended", async () => {
+    await CloseAudioProducerForTrack(track.id);
+   });
    await MeetingRoomService.invokeMethodAsync("LoadScreenAudioTrack", DotNet.createJSObjectReference(track));
   }
   for (var track of stream.getVideoTracks()) {
+   ScreenVideoTrackId = track.id;
+   await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
 
-   track.onended += async () => {
+   track.addEventListener("ended", async () => {
     await MeetingRoomService.invokeMethodAsync("OnScreenVideoTrackEnded");
 
     await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
 
-   };
+   });
    await MeetingRoomService.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(track));
   }
   await GetUserStreamResolution(stream);
@@ -246,6 +364,52 @@ export async function ToggleVideoTracks(stream, action) {
  }
 }
 
+export async function SetTrackEnabled(track, enabled) {
+ if (track && track.readyState === "live") {
+  track.enabled = enabled;
+ }
+}
+
+// MediaStreamTrack objects can remain non-null in .NET after the browser has
+// ended them. Always validate readyState before attempting to produce one.
+export function IsTrackLive(track) {
+ try {
+  return !!track && track.readyState === "live";
+ } catch {
+  return false;
+ }
+}
+
+export function GetTrackId(track) {
+ try {
+  return track?.id ?? null;
+ } catch {
+  return null;
+ }
+}
+
+// Keep the local preview/recording stream in sync when a stale capture track
+// has to be reacquired after reconnect or a device interruption. Removing a
+// track from a MediaStream does not stop it; callers invoke this only while
+// replacing a missing/ended capture track.
+export function ReplaceStreamTrack(stream, newTrack, kind) {
+ if (!(stream instanceof MediaStream) || !newTrack || newTrack.readyState !== "live") {
+  return false;
+ }
+ const trackKind = kind || newTrack.kind;
+ for (const oldTrack of stream.getTracks()) {
+  if (oldTrack.kind === trackKind) stream.removeTrack(oldTrack);
+ }
+ stream.addTrack(newTrack);
+ return true;
+}
+
+export function CreateStreamWithTrack(track) {
+ if (!track || track.readyState !== "live") return null;
+ // Return a JS object reference because the C# caller stores this as IJSObjectReference.
+ return DotNet.createJSObjectReference(new MediaStream([track]));
+}
+
 export async function CloseVideoProducers() {
  if (Producers.has("video")) {
   var videoproducers = Producers.get("video");
@@ -253,7 +417,53 @@ export async function CloseVideoProducers() {
    producer.close();
    videoproducers.delete(id);
   }
+  Producers.delete("video");
  }
+ await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+ await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+}
+
+export async function StopScreenShare() {
+ const tracksToClose = new Set([ScreenVideoTrackId, ...ScreenAudioTrackIds].filter(Boolean));
+ const closedProducers = [];
+ const previousSuppressNotifications = suppressProducerCloseNotifications;
+ suppressProducerCloseNotifications = true;
+ try {
+  for (const kind of ["video", "audio"]) {
+   const producers = Producers.get(kind);
+   if (!producers) continue;
+
+   for (const producer of [...producers.values()]) {
+    if (producer.track && tracksToClose.has(producer.track.id)) {
+     closedProducers.push({ id: producer.id, kind });
+     producer.close();
+     if (kind === "video") {
+      RemoveVideoProducer(producer);
+     } else {
+      RemoveAudioProducer(producer);
+     }
+    }
+   }
+  }
+ } finally {
+  suppressProducerCloseNotifications = previousSuppressNotifications;
+ }
+
+ ScreenVideoTrackId = null;
+ ScreenAudioTrackIds.clear();
+ await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+
+ for (const producer of closedProducers) {
+  await MeetingRoomService.invokeMethodAsync("NotifyServerProducerStopped", producer.id, producer.kind);
+ }
+}
+
+async function CloseAudioProducerForTrack(trackId) {
+ const producer = FindProducerForTrack("audio", trackId);
+ if (!producer) return;
+
+ producer.close();
+ RemoveAudioProducer(producer);
 }
 
 export async function CloseAudioProducers() {
@@ -285,7 +495,8 @@ export async function SwapVideoTracks(newTrack) {
    return;
   }
   await producer.replaceTrack({ track: newTrack });
-  return true;
+   await UpdateScreenVideoProducerAvailability();
+   return true;
  }
 }
 
@@ -320,7 +531,7 @@ export async function OpenMediaStream(audioenabled, videoenabled, audioDeviceId 
    }
    audiostream.removeTrack(track);
   }
-  await MeetingRoomService.invokeMethodAsync("SetAudioState", true);
+  await MeetingRoomService.invokeMethodAsync("SetAudioState", audioenabled && stream.getAudioTracks().length > 0);
  }
  catch (err) {
   console.log(err, parseMediaError(err));
@@ -332,9 +543,9 @@ export async function OpenMediaStream(audioenabled, videoenabled, audioDeviceId 
   {
    video: videoenabled ? {
     deviceId: videoDeviceId && videoDeviceId != "" ? { exact: videoDeviceId } : undefined,
-    width: { ideal: 1920 },   // try Full HD
-    height: { ideal: 1080 },
-    frameRate: { ideal: 30, max: 60 }
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30, max: 30 }
    } : false,
    audio: false
   }
@@ -343,13 +554,13 @@ export async function OpenMediaStream(audioenabled, videoenabled, audioDeviceId 
    await MeetingRoomService.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
    stream.addTrack(track);
    track.onended = async () => {
-    await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS");
+    await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS", track.id);
     await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
    }
    videostream.removeTrack(track);
   }
   await GetUserStreamResolution(stream);
-  await MeetingRoomService.invokeMethodAsync("SetVideoState", true);
+  await MeetingRoomService.invokeMethodAsync("SetVideoState", videoenabled && stream.getVideoTracks().length > 0);
  }
  catch (err) {
   await MeetingRoomService.invokeMethodAsync("OnDeviceError", parseMediaError(err), "camera");
@@ -406,9 +617,9 @@ export async function OpenMediaStreamWithoutOffset(audioenabled, videoenabled, a
   {
    video: videoenabled ? {
     deviceId: videoDeviceId && videoDeviceId != "" ? { exact: videoDeviceId } : undefined,
-    width: { ideal: 1920 },   // try Full HD
-    height: { ideal: 1080 },
-    frameRate: { ideal: 30, max: 60 }
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30, max: 30 }
    } : false,
    audio: false
   }
@@ -417,7 +628,7 @@ export async function OpenMediaStreamWithoutOffset(audioenabled, videoenabled, a
    await MeetingRoomService.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
    stream.addTrack(track);
    track.onended = async () => {
-    await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS");
+    await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS", track.id);
     await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
    }
    videostream.removeTrack(track);
@@ -466,50 +677,164 @@ export function CloseStream(stream) {
  });
 }
 
-export function AttachUserStream(stream, participantid) {
- var videoelement = document.getElementById(`video-${participantid}`);
- if (videoelement) {
-  videoelement.srcObject = stream;
-  videoelement.muted = true;
-  videoelement.autoplay = true;
+export async function AttachUserStream(streamOrTrack, participantid) {
+ const videoelement = document.getElementById(`video-${participantid}`);
+ if (!videoelement || !streamOrTrack) return;
+
+ const nextTracks = streamOrTrack instanceof MediaStreamTrack
+  ? [streamOrTrack]
+  : (streamOrTrack instanceof MediaStream ? streamOrTrack.getTracks() : []);
+ if (nextTracks.length === 0 || nextTracks.some(track => track.readyState !== "live")) return;
+
+ const currentTracks = videoelement.srcObject instanceof MediaStream
+  ? videoelement.srcObject.getTracks()
+  : [];
+ const alreadyAttached = currentTracks.length === nextTracks.length &&
+  nextTracks.every(track => currentTracks.some(current => current.id === track.id && current.readyState === "live"));
+ if (!alreadyAttached) {
+  videoelement.srcObject = streamOrTrack instanceof MediaStreamTrack
+   ? new MediaStream([streamOrTrack])
+   : streamOrTrack;
+ }
+ videoelement.muted = true;
+ videoelement.autoplay = true;
+ videoelement.playsInline = true;
+ try {
+  if (videoelement.paused) await videoelement.play();
+ } catch (error) {
+  console.warn(`Could not start local video playback for participant ${participantid}:`, error);
  }
 }
 
 export function AttachMemberVideoTrack(track, participantid) {
- var videoelement = document.getElementById(`video-${participantid}`);
- //console.log(videoelement);
- if (videoelement) {
-  var stream = new MediaStream([track])
-  videoelement.onloadedmetadata = async () => {
-   console.log('Width:', videoelement.videoWidth);
-   console.log('Height:', videoelement.videoHeight);
-   await MeetingRoomService.invokeMethodAsync("SetMemberResolution", participantid, videoelement.videoWidth, videoelement.videoHeight);
-  };
-  videoelement.srcObject = stream;
-  videoelement.autoplay = true;
+ if (!track || track.kind !== "video" || track.readyState !== "live") return;
 
+ // Retain the track even if this layout's element has not been rendered yet. The
+ // Blazor component retries attachment after the next render.
+ let participantTracks = MemberVideoTracks.get(participantid);
+ if (!participantTracks) {
+  participantTracks = new Map();
+  MemberVideoTracks.set(participantid, participantTracks);
+ }
+ participantTracks.set(track.id, track);
+
+ const videoelement = document.getElementById(`video-${participantid}`);
+ if (!videoelement) return;
+
+ const reportResolution = () => {
+  const width = videoelement.videoWidth;
+  const height = videoelement.videoHeight;
+  if (!width || !height) return;
+  if (videoelement.dataset.trechtoReportedWidth === String(width) &&
+      videoelement.dataset.trechtoReportedHeight === String(height)) return;
+
+  videoelement.dataset.trechtoReportedWidth = String(width);
+  videoelement.dataset.trechtoReportedHeight = String(height);
+  MeetingRoomService.invokeMethodAsync("SetMemberResolution", participantid, width, height)
+   .catch(error => console.debug(`Could not report resolution for ${participantid}:`, error));
+ };
+ videoelement.onloadedmetadata = reportResolution;
+ videoelement.onresize = reportResolution;
+
+ const currentTracks = videoelement.srcObject instanceof MediaStream
+  ? videoelement.srcObject.getVideoTracks()
+  : [];
+ const alreadyAttached = currentTracks.length === 1 && currentTracks[0].id === track.id && currentTracks[0].readyState === "live";
+ if (!alreadyAttached) {
+  // A newly consumed track can have the same dimensions as the last one.
+  // Clear the prior track's telemetry cache so this stream reports its own size.
+  delete videoelement.dataset.trechtoReportedWidth;
+  delete videoelement.dataset.trechtoReportedHeight;
+  videoelement.srcObject = new MediaStream([track]);
+ }
+ videoelement.autoplay = true;
+ videoelement.muted = true;
+ videoelement.playsInline = true;
+ if (videoelement.readyState >= HTMLMediaElement.HAVE_METADATA) reportResolution();
+ // Avoid calling play() on every Blazor render: doing so can interrupt an in-flight
+ // play request and cause flicker/rejected AbortErrors.
+ if (hostWaitingPlaybackPaused) {
+  videoelement.pause();
+ } else if (!alreadyAttached || videoelement.paused) {
+  videoelement.play().catch(error => console.warn(`Could not play remote video for participant ${participantid}:`, error));
  }
 }
 
-export function AttachMemberAudioTrack(track, participantid) {
+function RemoveMemberVideoTrack(participantid, trackId) {
+ const participantTracks = MemberVideoTracks.get(participantid);
+ if (!participantTracks) return;
+ participantTracks.delete(trackId);
+ if (participantTracks.size === 0) MemberVideoTracks.delete(participantid);
 
- var elementname = `audio-${participantid}`;
- var audioelement = document.getElementById(elementname);
- //console.log(audioelement);
- if (!audioelement) {
-  audioelement = document.createElement("audio");
-  audioelement.id = elementname;
-  // important for mobile
+ const videoelement = document.getElementById(`video-${participantid}`);
+ if (!videoelement) return;
+ const displayedTracks = videoelement.srcObject instanceof MediaStream
+  ? videoelement.srcObject.getVideoTracks()
+  : [];
+ const displayedTrackEnded = displayedTracks.length === 0 || displayedTracks.some(track => track.id === trackId || track.readyState !== "live");
+ if (!displayedTrackEnded) return;
 
-  document.body.appendChild(audioelement);
+ const fallbackTrack = [...(participantTracks?.values() ?? [])].reverse().find(track => track.readyState === "live");
+ videoelement.srcObject = fallbackTrack ? new MediaStream([fallbackTrack]) : null;
+ if (fallbackTrack) {
+  videoelement.play().catch(error => console.warn(`Could not resume fallback video for participant ${participantid}:`, error));
  }
+}
 
- var stream = new MediaStream([track])
- audioelement.srcObject = stream;
+export async function AttachMemberAudioTrack(track, participantid) {
+ if (!track || track.kind !== "audio" || track.readyState !== "live") return;
+
+ const audioelement = document.getElementById(`audio-${participantid}`);
+ // Do not create a duplicate <audio> element under body when Blazor is between
+ // renders. The view model retains the track and retries after the sink exists.
+ if (!audioelement) return;
+
+ const currentTracks = audioelement.srcObject instanceof MediaStream
+  ? audioelement.srcObject.getAudioTracks()
+  : [];
+ const alreadyAttached = currentTracks.length === 1 && currentTracks[0].id === track.id && currentTracks[0].readyState === "live";
+ if (!alreadyAttached) audioelement.srcObject = new MediaStream([track]);
  audioelement.playsInline = true;
- audioelement.muted = false;
  audioelement.autoplay = true;
+ if (hostWaitingPlaybackPaused) {
+  if (!Object.prototype.hasOwnProperty.call(audioelement.dataset, "trechtoHostPreviousMuted")) {
+   audioelement.dataset.trechtoHostPreviousMuted = String(audioelement.muted);
+  }
+  audioelement.muted = true;
+  audioelement.pause();
+  return;
+ }
+ audioelement.muted = false;
+ try {
+  if (audioelement.paused) await audioelement.play();
+ } catch (error) {
+  console.warn(`Could not play remote audio for participant ${participantid}:`, error);
+ }
+}
 
+export async function SetHostWaitingPlayback(paused) {
+ hostWaitingPlaybackPaused = Boolean(paused);
+ const elements = [...document.querySelectorAll('audio[id^="audio-"], video[id^="video-"]')];
+ for (const element of elements) {
+  if (hostWaitingPlaybackPaused) {
+   if (!Object.prototype.hasOwnProperty.call(element.dataset, "trechtoHostPreviousMuted")) {
+    element.dataset.trechtoHostPreviousMuted = String(element.muted);
+   }
+   element.pause();
+   if (element.tagName === "AUDIO") element.muted = true;
+   continue;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(element.dataset, "trechtoHostPreviousMuted")) {
+   element.muted = element.dataset.trechtoHostPreviousMuted === "true";
+   delete element.dataset.trechtoHostPreviousMuted;
+  }
+  const stream = element.srcObject;
+  if (stream instanceof MediaStream && stream.getTracks().some(track => track.readyState === "live")) {
+   try { await element.play(); }
+   catch (error) { console.debug("Could not resume media sink after host returned:", element.id, error); }
+  }
+ }
 }
 
 export function StopConsumerObject(consumer, videoElement, audioElement) {
@@ -526,18 +851,18 @@ export async function StopProducerObject(producer) {
  producer.close();
  //if (track) track.stop();
  console.log(track.kind);
- await MeetingRoomService?.invokeMethodAsync("NotifyServerProducerStopped", producer.id, track.kind);
 }
 export function CloseConsumerOfProducerId(producerid) {
- const consumer = [...Consumers.values()].find(c => c.producerId === producerid);
- if (consumer) {
-  console.log("closing consumer for producer id: ", producerid);
-  consumer.close();
-  Consumers.delete(producerid);
- }
-
-
-
+ const entry = [...Consumers.entries()].find(([, consumer]) => consumer.producerId === producerid);
+ if (!entry) return;
+ const [consumerId, consumer] = entry;
+ console.log("closing consumer for producer id: ", producerid);
+ const participantid = consumer.appData?.participantId;
+ const track = consumer.track;
+ try { consumer.close(); } catch (error) { console.warn("Error closing consumer", consumerId, error); }
+ Consumers.delete(consumerId);
+ if (participantid && track?.kind === "video") RemoveMemberVideoTrack(participantid, track.id);
+ if (track && track.readyState !== "ended") track.stop();
 }
 export function LoadMeetingRoom(meetingRoomInstance) { MeetingRoom = meetingRoomInstance; }
 
@@ -564,7 +889,9 @@ export function CloseAllTransports() {
 
 export async function LoadDeviceRtpCapabilities(routerRtpCapabilities) {
  console.log("Executing Device load ", Device);
- if (!Device) {
+ if (!Device)
+ {
+  console.log("device is null");
   await CreateDevice();
  }
 
@@ -580,122 +907,233 @@ export async function LoadDeviceRtpCapabilities(routerRtpCapabilities) {
 export function GetRtpCapabilities() {
  return Device ? JSON.stringify(Device.rtpCapabilities) : null;
 }
-async function ReCreateSendTransport() {
- if (sendTransportParams) {
-  SendTransport = Device.createSendTransport(sendTransportParams);
-  SendTransport.on("connectionstatechange", async (state) => {
-   console.log("Send transport state : ", state);
-   switch (state) {
-    case "disconnected":
-     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
-     break;
-    case "connecting":
-     break;
-    case "connected":
-     console.log("getting send transport stats");
-     var stats = await SendTransport.getStats();
-     //console.warn("send transport stats after connection:" ,stats);
-     break;
-    case "failed":
-     SendTransport.close();
-     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
-     break;
-    case "closed":
-     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
-     console.log("send trasnport closed for user");
-     break
+
+async function LogSendTransportFailureDiagnostics(transport, state) {
+ const selectedStats = [];
+ try {
+  const report = await transport.getStats();
+  const rows = report && typeof report.values === "function" ? [...report.values()] : [];
+  for (const stat of rows) {
+   if (["transport", "candidate-pair", "local-candidate", "remote-candidate"].includes(stat.type)) {
+    const row = { type: stat.type };
+    for (const key of ["id", "state", "nominated", "selected", "bytesSent", "bytesReceived", "localCandidateId", "remoteCandidateId", "currentRoundTripTime", "requestsSent", "responsesReceived", "address", "port", "protocol", "candidateType", "url", "iceRole", "dtlsState", "iceState", "selectedCandidatePairId"]) {
+     if (stat[key] !== undefined) row[key] = stat[key];
+    }
+    selectedStats.push(row);
    }
-  });
-  SendTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
-   console.log("send transport on connect event invoked");
-   try {
-    await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
-    callback();
-   } catch (err) {
-    console.log("error: ", err);
-    errback(err);
-   }
-  });
-  SendTransport.on("produce", async ({ kind, rtpParameters }, callback, errback) => {
-   try {
-    console.log("SendTransport on 'produce'  event triggered ", kind, rtpParameters);
-    const producerId = await MeetingRoomService.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind);
-    callback({ id: producerId });
-   } catch (err) { errback(err); }
-  });
-
-
-
-  await MeetingRoomService.invokeMethodAsync("SetSenderTransportAvailability", true);
+  }
+ } catch (error) {
+  console.warn(`[WEBRTC] Could not read stats for failed send transport ${transport.id}:`, error);
  }
+ console.error("[WEBRTC] Send transport failure diagnostics", {
+  transportId: transport.id,
+  state,
+  isCurrentTransport: SendTransport === transport,
+  closed: transport.closed,
+  stats: selectedStats
+ });
 }
 
-export async function CreateSendTransport(transportOptions) {
-
- if (!Device) throw new Error("Device not loaded");
- const params = JSON.parse(transportOptions);
- params.iceServers = turnServers;
- console.log(params, Device.loaded);
- sendTransportParams = params;
- SendTransport = Device.createSendTransport(params);
-
- console.log("created send transport")
- SendTransport.on("connectionstatechange", async (state) => {
-  console.log("Send transport state : ", state);
+async function ReCreateSendTransport() {
+ if (!sendTransportParams) return;
+ const transport = Device.createSendTransport(sendTransportParams);
+ SendTransport = transport;
+ transport.on("connectionstatechange", async (state) => {
+  const isCurrent = SendTransport === transport;
+  console.log(`[WEBRTC] Send transport state=${state}; id=${transport.id}; current=${isCurrent}; closed=${transport.closed}`);
+  if (!isCurrent) {
+   console.warn(`[WEBRTC] Ignoring state '${state}' from stale send transport ${transport.id}; current=${SendTransport?.id ?? "none"}`);
+   return;
+  }
   switch (state) {
    case "disconnected":
     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SendTransportDisconnected");
+    break;
+   case "connecting":
+    break;
+   case "connected":
+    try { await transport.getStats(); }
+    catch (error) { console.debug("Could not read connected send-transport stats:", error); }
+    break;
+   case "failed":
+    await LogSendTransportFailureDiagnostics(transport, state);
+    if (SendTransport !== transport) return;
+    console.error(`[WEBRTC] Current send transport ${transport.id} failed; closing only that instance.`);
+    try { transport.close(); } catch (error) { console.warn("Could not close failed send transport:", error); }
+    await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
+    break;
+   case "closed":
+    if (SendTransport !== transport) return;
+    await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
+    console.log("send transport closed for user", transport.id);
+    break;
+  }
+ });
+ transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
+  try {
+   await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   callback();
+  } catch (err) {
+   console.error("Could not connect send transport", transport.id, err);
+   errback(err);
+  }
+ });
+ transport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
+  const requestId = `${Date.now()}-${++producerRequestSequence}`;
+  const isScreen = appData?.isScreen === true;
+  let resolveProducer;
+  let rejectProducer;
+  const producerIdPromise = new Promise((resolve, reject) => { resolveProducer = resolve; rejectProducer = reject; });
+  const timeout = setTimeout(() => {
+   pendingProducerRequests.delete(requestId);
+   rejectProducer(new Error(`Timed out waiting for SFU producer registration (${requestId})`));
+  }, 15000);
+  pendingProducerRequests.set(requestId, { resolve: resolveProducer, reject: rejectProducer, timeout });
+  try {
+   const registeredProducerId = await MeetingRoomService.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind, requestId, isScreen);
+   if (typeof registeredProducerId === "string" && registeredProducerId.length > 0) ResolveProducerRequest(requestId, registeredProducerId);
+   const producerId = await producerIdPromise;
+   if (!producerId) throw new Error(`SFU returned an empty producer ID for ${kind}`);
+   callback({ id: producerId });
+  } catch (err) {
+   const pending = pendingProducerRequests.get(requestId);
+   if (pending) { clearTimeout(pending.timeout); pendingProducerRequests.delete(requestId); }
+   errback(err);
+  }
+ });
+ await MeetingRoomService.invokeMethodAsync("SetSenderTransportAvailability", true);
+}
+
+export async function CreateSendTransport(transportOptions) {
+ if (!Device) throw new Error("Device not loaded");
+ const params = JSON.parse(transportOptions);
+ params.iceServers = turnServers;
+
+ if (SendTransport && !SendTransport.closed && SendTransport.id === params.id) {
+  console.warn("Ignoring duplicate send-transport parameters for", params.id);
+  return SendTransport.id;
+ }
+
+ const previousTransport = SendTransport;
+ const transport = Device.createSendTransport(params);
+ sendTransportParams = params;
+ // Publish the new instance before closing the previous one. Any asynchronous
+ // close/failure callback from the previous instance will therefore be stale.
+ SendTransport = transport;
+ console.log("created send transport", transport.id);
+
+ transport.on("connectionstatechange", async (state) => {
+  const isCurrent = SendTransport === transport;
+  console.log(`[WEBRTC] Send transport state=${state}; id=${transport.id}; current=${isCurrent}; closed=${transport.closed}`);
+  if (!isCurrent) {
+   console.warn(`[WEBRTC] Ignoring state '${state}' from stale send transport ${transport.id}; current=${SendTransport?.id ?? "none"}`);
+   return;
+  }
+  switch (state) {
+   case "disconnected":
+    await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
     break;
    case "connecting":
     break;
    case "connected":
     break;
    case "failed":
-    console.log("failed closing send transport");
-    SendTransport.close();
+    await LogSendTransportFailureDiagnostics(transport, state);
+    // A replacement may have arrived while getStats() was awaited. Never close
+    // that replacement from this older connection-state callback.
+    if (SendTransport !== transport) return;
+    console.error(`[WEBRTC] Current send transport ${transport.id} failed; closing only that instance.`);
+    try { transport.close(); } catch (error) { console.warn("Could not close failed send transport:", error); }
     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
     break;
    case "closed":
+    if (SendTransport !== transport) return;
     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
-    break
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    break;
   }
  });
- SendTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
-  console.log("send transport on connect event invoked");
+ transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
+  console.log("send transport on connect event invoked", transport.id);
   try {
    await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
    callback();
   } catch (err) {
-   console.log("error: ", err);
+   console.error("Could not forward send-transport DTLS parameters", transport.id, err);
    errback(err);
   }
  });
- SendTransport.on("produce", async ({ kind, rtpParameters }, callback, errback) => {
+ transport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
+  const requestId = `${Date.now()}-${++producerRequestSequence}`;
+  const isScreen = appData?.isScreen === true;
+  let resolveProducer;
+  let rejectProducer;
+  const producerIdPromise = new Promise((resolve, reject) => { resolveProducer = resolve; rejectProducer = reject; });
+  const timeout = setTimeout(() => {
+   pendingProducerRequests.delete(requestId);
+   rejectProducer(new Error(`Timed out waiting for SFU producer registration (${requestId})`));
+  }, 15000);
+  pendingProducerRequests.set(requestId, { resolve: resolveProducer, reject: rejectProducer, timeout });
   try {
-   console.log("SendTransport on 'produce'  event triggered ", kind, rtpParameters);
-   const producerId = await MeetingRoomService.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind);
+   console.log("SendTransport on 'produce' event triggered", kind, rtpParameters, "transport", transport.id);
+   const registeredProducerId = await MeetingRoomService.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind, requestId, isScreen);
+   if (typeof registeredProducerId === "string" && registeredProducerId.length > 0) ResolveProducerRequest(requestId, registeredProducerId);
+   const producerId = await producerIdPromise;
+   if (!producerId) throw new Error(`SFU returned an empty producer ID for ${kind}`);
    callback({ id: producerId });
-  } catch (err) { errback(err); }
+  } catch (err) {
+   const pending = pendingProducerRequests.get(requestId);
+   if (pending) { clearTimeout(pending.timeout); pendingProducerRequests.delete(requestId); }
+   errback(err);
+  }
  });
 
+ // Safe now: this instance is already the current transport, so callbacks from
+ // previousTransport cannot alter the new transport's state.
+ if (previousTransport && !previousTransport.closed) {
+  try { previousTransport.close(); }
+  catch (error) { console.warn("Could not close previous send transport:", previousTransport.id, error); }
+ }
 
  await MeetingRoomService.invokeMethodAsync("SetSenderTransportAvailability", true);
-
- return SendTransport.id;
-
+ ResolveSendTransportWaiter(transport);
+ return transport.id;
 }
 
 export async function CreateRecvTransport(transportOptions) {
  if (!Device) throw new Error("Device not loaded");
- console.log("Creating Recv Transport");
  const params = JSON.parse(transportOptions);
+
+ // Make repeated transport notifications harmless. The consumer snapshot is
+ // requested by ProcessTransportParamsAsync after this function returns.
+ if (RecvTransport && !RecvTransport.closed && RecvTransport.id === params.id) {
+  console.warn("Ignoring duplicate receive-transport parameters for", params.id);
+  return RecvTransport.id;
+ }
+ if (RecvTransport && !RecvTransport.closed) {
+  // Close local consumers before swapping the receive transport. Their IDs and
+  // tracks belong to the old SFU transport and must be rediscovered on the new one.
+  try { CloseAllConsumers(); }
+  catch (error) { console.warn("Could not clear consumers before replacing the receive transport:", error); }
+  try { RecvTransport.close(); }
+  catch (error) { console.warn("Could not close the previous receive transport:", error); }
+ }
+
+ console.log("Creating Recv Transport");
 /* RecvTransport.on("connectionstatechange", async (state) => {
   var stats = await RecvTransport.getStats();
   console.log("recv transport stats :", stats);
-  if (state === "connected") {
-   await MeetingRoomService.invokeMethodAsync("SetReceiverTransportAvailability", true);
+  if (state === "connected") 
+  {
+  // await MeetingRoomService.invokeMethodAsync("SetReceiverTransportAvailability", true);
   }
   if (state === "failed") {
    console.log("Recv transport failed ");
@@ -720,31 +1158,59 @@ export async function CreateRecvTransport(transportOptions) {
 }
 
 export async function LoadCamera() {
- var stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60 } } });
- for (var track of stream.getVideoTracks()) {
-  await MeetingRoomService.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
-  track.onended += async () => {
-   await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS");
+ try {
+  const stream = await navigator.mediaDevices.getUserMedia({
+   audio: false,
+   video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
+  });
+  const tracks = stream.getVideoTracks();
+  if (!tracks.length) throw new Error("The camera did not return a video track.");
+
+  for (const track of tracks) {
+   await MeetingRoomService.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
+   track.addEventListener("ended", async () => {
+    try {
+     await MeetingRoomService.invokeMethodAsync("OnCloseCameraJS", track.id);
+     await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
+    } catch (error) {
+     console.warn("Could not report ended camera track:", error);
+    }
+   }, { once: true });
   }
+ } catch (error) {
+  console.error("Failed to acquire camera track:", error);
+  await MeetingRoomService.invokeMethodAsync("OnDeviceError", parseMediaError(error), "camera");
  }
 }
 
 export async function LoadMic() {
  try {
-  var stream = navigator.mediaDevices.getUserMedia({
+  const stream = await navigator.mediaDevices.getUserMedia({
    audio: {
     echoCancellation: true,
     noiseSuppression: true,
     autoGainControl: true
    }, video: false
   });
+  const tracks = stream.getAudioTracks();
+  if (!tracks.length) throw new Error("The microphone did not return an audio track.");
+
+  for (const track of tracks) {
+   await MeetingRoomService.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(track));
+   track.addEventListener("ended", async () => {
+    try {
+     await MeetingRoomService.invokeMethodAsync("OnUserTrackDisposed", "audio", track.id);
+    } catch (error) {
+     console.warn("Could not report ended microphone track:", error);
+    }
+   }, { once: true });
+  }
+  return stream;
+ } catch (error) {
+  console.error("Failed to acquire microphone track:", error);
+  await MeetingRoomService.invokeMethodAsync("OnDeviceError", parseMediaError(error), "microphone");
+  return null;
  }
- catch { }
- for (var track of (await stream).getAudioTracks()) {
-  console.log(DotNet);
-  await MeetingRoomService.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(track));
- }
- return stream;
 }
 
 export async function OpenScreen() {
@@ -755,21 +1221,8 @@ export async function OpenScreen() {
 
 export async function ProduceAudio(stream) {
  if (!SendTransport) throw new Error("SendTransport not created");
- console.log("aa", stream.getAudioTracks());
- if (stream.getAudioTracks().length < 1) {
-  return;
- }
- var track = stream.getAudioTracks()[0];
- if (SendTransport.closed) {
-  ReCreateSendTransport();
- }
- const producer = await SendTransport.produce({ track });
- console.log("producing audio.....");
- if (!Producers.has("audio")) {
-  Producers.set("audio", new Map([[producer.id, producer]]));
- }
- else {
-  Producers.get("audio").set(producer.id, producer);
+ for (const track of stream.getAudioTracks()) {
+  await ProduceAudioTrack(track);
  }
 }
 
@@ -785,9 +1238,65 @@ export async function GetUserStreamResolution(stream) {
 
 }
 
+export function HasLiveVideoTrack(stream) {
+ return stream instanceof MediaStream &&
+  stream.getVideoTracks().some(track => track.readyState === "live");
+}
+
 export function RedirectToUrl(url) {
  window.location.assign(url);
 
+}
+
+async function ConfigureVideoTrackForSend(track, isScreen) {
+ if (!track || track.kind !== "video" || track.readyState !== "live") return;
+
+ // Bias both webcam and display content toward preserving detail. Browser and
+ // network congestion may still reduce quality, but the 1x encoding below no
+ // longer advertises a lower simulcast resolution layer to remote consumers.
+ try { track.contentHint = "detail"; } catch { }
+ if (!isScreen) {
+  try {
+   await track.applyConstraints({
+    width: { ideal: 1280, max: 1920 },
+    height: { ideal: 720, max: 1080 },
+    frameRate: { ideal: 30, max: 30 }
+   });
+  } catch (error) {
+   // If a device cannot satisfy 720p, keep its existing live track rather than
+   // failing to publish audio/video during join.
+   console.debug("Camera cannot satisfy the preferred 720p/30 profile; retaining device settings.", error);
+  }
+ }
+
+ try {
+  const settings = track.getSettings();
+  if (settings.width > 0 && settings.height > 0) {
+   await MeetingRoomService.invokeMethodAsync("SetUserResolution", settings.width, settings.height);
+  }
+ } catch (error) {
+  console.debug("Could not refresh local capture resolution", error);
+ }
+}
+
+async function PreferStableVideoResolution(producer, isScreen) {
+ try {
+  const sender = producer?.rtpSender;
+  if (!sender?.getParameters || !sender?.setParameters) return;
+  const parameters = sender.getParameters();
+  if (!parameters.encodings?.length) return;
+  // maintain-resolution asks WebRTC to reduce frame rate before shrinking image
+  // dimensions when bandwidth is constrained. This is best-effort by design.
+  parameters.degradationPreference = "maintain-resolution";
+  parameters.encodings[0].maxBitrate = isScreen ? 6_000_000 : 4_000_000;
+  parameters.encodings[0].maxFramerate = 30;
+  if (parameters.encodings[0].scaleResolutionDownBy !== undefined) {
+   parameters.encodings[0].scaleResolutionDownBy = 1;
+  }
+  await sender.setParameters(parameters);
+ } catch (error) {
+  console.debug("Could not apply maintain-resolution encoder preference; using producer defaults.", error);
+ }
 }
 
 export async function ProduceVideo(stream) {
@@ -802,39 +1311,35 @@ export async function ProduceVideo(stream) {
  }
 
  var track = stream.getVideoTracks()[0];
+ if (!track || track.readyState !== "live") return;
  console.log(11);
- var encodings = [
-  { rid: "r1", maxBitrate: 500_000, scaleResolutionDownBy: 8, maxFramerate: 60 }, // ~540p
-  { rid: "r2", maxBitrate: 1_500_000, scaleResolutionDownBy: 4, maxFramerate: 60 }, // 1080p,
-  { rid: "r3", maxBitrate: 6_000_000, scaleResolutionDownBy: 1, maxFramerate: 60 } // 1080p
- ]
- console.log("closed ?", SendTransport.closed)
+ console.log("closed ?", SendTransport.closed);
+
  if (SendTransport.closed) { ReCreateSendTransport(); }
+ const isScreen = track.id === ScreenVideoTrackId;
+ await ConfigureVideoTrackForSend(track, isScreen);
  const producer = await SendTransport.produce({
   track,
-  encodings: [
-   //{ rid: "r0", maxBitrate: 150_000, scaleResolutionDownBy: 4 }, // ~270p
-   { rid: "r1", maxBitrate: 1_500_000, scaleResolutionDownBy: 10, maxFramerate: 60 }, // ~540p
-   { rid: "r2", maxBitrate: 2_500_000, scaleResolutionDownBy: 2, maxFramerate: 60 }, // 1080p,
-   { rid: "r3", maxBitrate: 5_000_000, scaleResolutionDownBy: 1, maxFramerate: 60 } // 1080p
-  ]
-  , codecOptions: {
-   videoGoogleStartBitrate: 3000,
-   videoGoogleMinBitrate: 1600,
-   videoGoogleMaxBitrate: 2500
-  }
-/*  encodings: [
-   { maxBitrate: 100000 },
-   { maxBitrate: 300000 },
-   { maxBitrate: 900000 }
-  ],*/,
-  appData: { mediaTag: "video" }
+  stopTracks: false,
+  // A single full-size encoding removes the 360p simulcast rung that the
+  // receiver could select even when a 720p camera stream was available.
+  encodings: [{ maxBitrate: isScreen ? 6_000_000 : 4_000_000, scaleResolutionDownBy: 1, maxFramerate: 30 }],
+  codecOptions: {
+   videoGoogleStartBitrate: isScreen ? 4000 : 2500,
+   videoGoogleMinBitrate: 1500,
+   videoGoogleMaxBitrate: isScreen ? 6000 : 4000
+  },
+  appData: { mediaTag: "video", isScreen }
  });
+ await PreferStableVideoResolution(producer, isScreen);
  console.log(22);
  console.log("producer ,", producer);
  producer.on("close", async () => {
-  Producers.delete("video")
-  await MeetingRoomService.invokeMethodAsync("NotifyServerProducerStopped", producer.id, "video");
+  RemoveVideoProducer(producer);
+  await UpdateScreenVideoProducerAvailability();
+  if (!suppressProducerCloseNotifications) {
+   await MeetingRoomService.invokeMethodAsync("NotifyServerProducerStopped", producer.id, "video");
+  }
 
  });
  if (!Producers.has("video")) {
@@ -843,50 +1348,52 @@ export async function ProduceVideo(stream) {
  else {
   Producers.get("video").set(producer.id, producer);
  }
+ await UpdateScreenVideoProducerAvailability();
  await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", true);
  console.log("returning video producer id");
 
 }
 
 export async function ProduceVideoTrack(track) {
- // if (!SendTransport) return await MeetingRoomService.invokeMethodAsync("");
+ // A stale .NET IJSObjectReference can still point at a MediaStreamTrack whose
+ // capture source has ended. Fail before mediasoup-client throws a less useful
+ // InvalidStateError from Transport.produce().
+ if (!track || track.readyState !== "live") {
+  throw new DOMException("The camera/screen track has ended. Reacquire media before producing.", "InvalidStateError");
+ }
  console.log(track);
 
  console.log(11);
- var encodings = [
-  { maxBitrate: 100_000, scaleResolutionDownBy: 4 }, // 180p
-  { maxBitrate: 300_000, scaleResolutionDownBy: 2 }, // 360p
-  { maxBitrate: 900_000, scaleResolutionDownBy: 1 }  // 720p
-  ,
- ]
- if (SendTransport.closed) {
-  ReCreateSendTransport();
+ const existingProducer = FindProducerForTrack("video", track.id);
+ if (existingProducer) {
+  return;
  }
+ if (await CheckAndOpenSendTransport()) {
+  return;
+ }
+ const isScreen = track.id === ScreenVideoTrackId;
+ await ConfigureVideoTrackForSend(track, isScreen);
  const producer = await SendTransport.produce({
   track,
-  encodings: [
-   //{ rid: "r0", maxBitrate: 150_000, scaleResolutionDownBy: 4 }, // ~270p
-   { rid: "r1", maxBitrate: 500_000, scaleResolutionDownBy: 2, maxFramerate: 60 }, // ~540p
-   { rid: "r2", maxBitrate: 3_000_000, scaleResolutionDownBy: 1, maxFramerate: 60 } // 1080p
-  ],
+  stopTracks: false,
+  encodings: [{ maxBitrate: isScreen ? 6_000_000 : 4_000_000, scaleResolutionDownBy: 1, maxFramerate: 30 }],
   codecOptions: {
-   videoGoogleStartBitrate: 3000,
-   videoGoogleMinBitrate: 1600,
-   videoGoogleMaxBitrate: 2500
-  }
-/*  encodings: [
-   { maxBitrate: 100000 },
-   { maxBitrate: 300000 },
-   { maxBitrate: 900000 }
-  ],*/,
-  appData: { mediaTag: "video" }
+   videoGoogleStartBitrate: isScreen ? 4000 : 2500,
+   videoGoogleMinBitrate: 1500,
+   videoGoogleMaxBitrate: isScreen ? 6000 : 4000
+  },
+  appData: { mediaTag: "video", isScreen }
  });
+ await PreferStableVideoResolution(producer, isScreen);
  console.log(22);
  console.log("producer ,", producer);
  producer.on("close", async () => {
   console.log("a producer has been closed");
-  Producers.delete("video");
-  await MeetingRoomService.invokeMethodAsync("NotifyServerProducerStopped", producer.id, "video");
+  RemoveVideoProducer(producer);
+  await UpdateScreenVideoProducerAvailability();
+  if (!suppressProducerCloseNotifications) {
+   await MeetingRoomService.invokeMethodAsync("NotifyServerProducerStopped", producer.id, "video");
+  }
  });
  if (!Producers.has("video")) {
   Producers.set("video", new Map([[producer.id, producer]]));
@@ -895,21 +1402,64 @@ export async function ProduceVideoTrack(track) {
 
   Producers.get("video").set(producer.id, producer);
  }
+ await UpdateScreenVideoProducerAvailability();
  await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", true);
  console.log("returning video producer id");
 
 }
 
+export async function CheckAndOpenSendTransport()
+{
+ if (SendTransport && !SendTransport.closed) return false;
+
+ // Wait until the server's replacement transport parameters have been processed.
+ // Returning immediately here loses the first mic/camera/share operation and forces
+ // the user to click again after reconnect.
+ if (!pendingSendTransportPromise) {
+  pendingSendTransportPromise = new Promise((resolve, reject) => {
+   const timeout = setTimeout(() => {
+    if (sendTransportReadyWaiter && sendTransportReadyWaiter.resolve === resolve) {
+     sendTransportReadyWaiter = null;
+    }
+    reject(new Error("Timed out waiting for the replacement send transport."));
+   }, 15000);
+   sendTransportReadyWaiter = { resolve, reject, timeout };
+   MeetingRoomService.invokeMethodAsync("RequestNewSendTransport").catch(error => {
+    RejectSendTransportWaiter(error);
+   });
+  }).finally(() => {
+   pendingSendTransportPromise = null;
+  });
+ }
+
+ await pendingSendTransportPromise;
+ if (!SendTransport || SendTransport.closed) {
+  throw new Error("The replacement send transport was returned but is not usable.");
+ }
+ return false;
+}
 export async function ProduceAudioTrack(track) {
- if (!SendTransport) throw new Error("SendTransport not created");
+ if (!track || track.readyState !== "live") {
+  throw new DOMException("The microphone track has ended. Reacquire media before producing.", "InvalidStateError");
+ }
  console.log(track);
 
  console.log(11);
- if (track.readyState !== "live") {
+
+ if (FindProducerForTrack("audio", track.id)) {
   return;
  }
+
+ // A reconnect can leave the old transport reference closed. Request a fresh
+ // transport rather than throwing before the existing recovery path runs.
+ if (await CheckAndOpenSendTransport()) {
+  return;
+ }
+
  const producer = await SendTransport.produce({
-  track
+  track,
+  stopTracks: false,
+  appData: { isScreen: ScreenAudioTrackIds.has(track.id) }
   /*  encodings: [
      { maxBitrate: 100000 },
      { maxBitrate: 300000 },
@@ -918,19 +1468,7 @@ export async function ProduceAudioTrack(track) {
  });
  console.log(22);
  console.log("producer ,", producer);
- producer.on("close", () => { Producers.delete("audio") });
- if (!Producers.has("audio")) {
-  Producers.set("audio", new Map([[producer.id, producer]]));
- }
- else {
-
-  Producers.get("audio").set(producer.id, producer);
-  for (var [id, pr] of Producers.get("audio").entries()) {
-   console.log("audio producer :", pr, "track to be swapped:", track);
-   pr.replaceTrack(track);
-
-  }
- }
+ RegisterAudioProducer(producer);
  console.log("returning audio producer id");
 
 }
@@ -981,18 +1519,33 @@ export function PauseAudioProducer() {
 }
 
 export async function CloseAllProducers() {
+ return CloseAllProducersWithNotification(true);
+}
+
+export async function CloseAllProducersForReconnect() {
+ return CloseAllProducersWithNotification(false);
+}
+
+async function CloseAllProducersWithNotification(notifyServer) {
  if (!Producers) return;
 
- for (const [kind, producerMap] of Producers.entries()) {
-  for (const [id, producer] of producerMap.entries()) {
-   try {
-    await StopProducerObject(producer);
-   } catch (err) {
-    console.warn("Error closing producer", id, err);
+ const previousSuppressNotifications = suppressProducerCloseNotifications;
+ suppressProducerCloseNotifications = !notifyServer;
+ try {
+  for (const [kind, producerMap] of Producers.entries()) {
+   for (const [id, producer] of producerMap.entries()) {
+    try {
+     await StopProducerObject(producer);
+    } catch (err) {
+     console.warn("Error closing producer", id, err);
+    }
    }
   }
+  Producers.clear();
+  await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+ } finally {
+  suppressProducerCloseNotifications = previousSuppressNotifications;
  }
- Producers.clear();
  await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
 }
 
@@ -1010,24 +1563,18 @@ export async function CloseProducer(producerId) {
  }
  if (producer) {
   producer.close();
-  Producers.delete(producerId);
+  RemoveVideoProducer(producer);
+  RemoveAudioProducer(producer);
  }
  await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+ await UpdateScreenVideoProducerAvailability();
 }
 
 export function ToggleAudioProducer(action) {
  if (Producers.has("audio")) {
-  var audio_producers = Producers.get("audio");
-  if (audio_producers.size > 0) {
-   var [producerid, producer] = audio_producers.entries().next().value;
-   if (action) {
-    producer.resume();
-
-   }
-   else {
-    producer.pause();
-   }
-
+  for (const producer of Producers.get("audio").values()) {
+   if (action) producer.resume();
+   else producer.pause();
   }
  }
 
@@ -1035,19 +1582,55 @@ export function ToggleAudioProducer(action) {
 
 export function ToggleVideoProducer(action) {
  if (Producers.has("video")) {
-  var audio_producers = Producers.get("video");
-  if (audio_producers.size > 0) {
-   var [producerid, producer] = audio_producers.entries().next().value;
-   if (action) {
-    producer.resume();
-
-   }
-   else {
-    producer.pause();
-   }
-
+  for (const producer of Producers.get("video").values()) {
+   if (action) producer.resume();
+   else producer.pause();
   }
  }
+}
+
+function ConsumerChecker(participantid,consumer,track)
+{
+ let lastBytes = 0;
+ let lastFrame = 0;
+ let failures = 0;
+ let interval = null;
+ interval = setInterval(async () => {
+const stats = await consumer.getStats(track);
+
+  for (const r of stats.values()) {
+
+   if (r.type !== "inbound-rtp")
+    continue;
+
+   if (
+    r.bytesReceived === lastBytes &&
+    r.framesDecoded === lastFrame
+   ) {
+
+    failures++;
+
+   } else {
+
+    failures = 0;
+   }
+
+   lastBytes = r.bytesReceived;
+   lastFrame = r.framesDecoded;
+
+   if (failures >= 3)
+   {
+
+    console.log("No incoming media");
+    //await MeetingRoomService.invokeMethodAsync("ReConsumeParticipant", participantid, track.kind);
+    
+    console.log("requested keyframe");
+    clearInterval(interval);
+   
+   }
+  }
+
+ }, 1000);
 }
 
 export async function CreateConsumer(participantid, kind, consumerid, producerid, consumerOptions) {
@@ -1058,16 +1641,13 @@ export async function CreateConsumer(participantid, kind, consumerid, producerid
  const params = JSON.parse(consumerOptions);
  console.log(121, params);
  const consumer = await RecvTransport.consume({
-  //id: params.id ,
   id: consumerid,
   producerId: producerid,
   kind: kind,
   rtpParameters: params,
-  preferredLayers: {
-   spatialLayer: 0,
-   temporalLayer: 0
-  }
+  appData: { participantId: participantid }
  });
+ console.log("consuming from ", producerid, "for user id ", participantid);
  console.log(122);
  consumer.on("error", () => { });
  consumer.on("producerpause", async () => {
@@ -1078,18 +1658,16 @@ export async function CreateConsumer(participantid, kind, consumerid, producerid
   await MeetingRoomService.invokeMethodAsync("OnProducerResume", participantid, kind);
  });
  console.log(consumer);
- /*await consumer.setPreferredLayers({
-  spatialLayer: 1, // start medium (safe default)
-  temporalLayer: 2
- });*/
- Consumers.set(consumer.id, consumer);
- console.log(123, consumer.track);
- consumer.track.onended = async () => {
-  track.onended = async () => {
-   await MeetingRoomService.invokeMethodAsync("OnTrackDisposed", participantid, "audio", consumer.track.id);
-  }
- };
- await MeetingRoomService.invokeMethodAsync("AddMemberTrack", participantid, kind, consumerid, producerid, DotNet.createJSObjectReference(consumer.track));
+	Consumers.set(consumer.id, consumer);
+	console.log(123, consumer.track);
+ //ConsumerChecker(participantid, consumer, consumer.track);
+ consumer.track.addEventListener("ended", async () => {
+  if (kind === "video") RemoveMemberVideoTrack(participantid, consumer.track.id);
+  await MeetingRoomService.invokeMethodAsync("OnTrackDisposed", participantid, kind, consumer.track.id);
+ });
+ await MeetingRoomService.invokeMethodAsync("AddMemberTrack", participantid, kind, consumerid, producerid, consumer.track.id, DotNet.createJSObjectReference(consumer.track));
+ // Start RTP only after the browser consumer and the app's track record exist.
+ await MeetingRoomService.invokeMethodAsync("ResumeConsumer", consumer.id);
  console.log(124);
  /* return {
     consumerId: consumer.id,
@@ -1123,12 +1701,14 @@ export function CloseAllConsumers() {
 
  for (const [id, consumer] of Consumers.entries()) {
   try {
+   if (consumer.track && consumer.track.readyState !== "ended") consumer.track.stop();
    consumer.close();
   } catch (err) {
    console.warn("Error closing consumer", id, err);
   }
  }
  Consumers.clear();
+ MemberVideoTracks.clear();
 }
 
 export async function LeaveMeetingCleanup() {
@@ -1138,15 +1718,18 @@ export async function LeaveMeetingCleanup() {
 }
 
 export async function ResumeConsumer(consumerId) {
- await MeetingRoomService.invokeMethodAsync("ResumeConsumer", { consumerId });
+ await MeetingRoomService.invokeMethodAsync("ResumeConsumer", consumerId);
 }
 
 export function CloseConsumer(consumerId) {
  const consumer = Consumers.get(consumerId);
- if (consumer) {
-  consumer.close();
-  Consumers.delete(consumerId);
- }
+ if (!consumer) return;
+ const participantid = consumer.appData?.participantId;
+ const track = consumer.track;
+ try { consumer.close(); } catch (error) { console.warn("Error closing consumer", consumerId, error); }
+ Consumers.delete(consumerId);
+ if (participantid && track?.kind === "video") RemoveMemberVideoTrack(participantid, track.id);
+ if (track && track.readyState !== "ended") track.stop();
 }
 
 export function GetSendTransportId() { return SendTransport?.id || null; }
@@ -1154,4 +1737,3 @@ export function GetSendTransportId() { return SendTransport?.id || null; }
 export function GetRecvTransportId() { return RecvTransport?.id || null; }
 
 export function GetDeviceLoaded() { return Device !== null && Device.loaded; }
-

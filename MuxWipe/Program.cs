@@ -22,7 +22,17 @@ while (true)
          // var text = Console.ReadLine();
           if (true)//text == "y")
           {
-                    var response = await client.GetAsync("https://api.mux.com/video/v1/assets?limit=200");
+                    HttpResponseMessage response = null;
+                    try
+                    {
+                              response = await client.GetAsync("https://api.mux.com/video/v1/assets?limit=200");
+                    }
+                    catch(Exception e) 
+                    {
+                              Console.WriteLine($"Error fetching assets :  {e.Message} \n Attempting to fetch assets again.");
+                              continue;  
+                    }
+                    
                     try
                     {
                               response!.EnsureSuccessStatusCode();

@@ -1,0 +1,57 @@
+﻿@using TrechtoStreamSDK.Client.Services
+
+<div class="fixed inset-0 z-50">
+          <!-- Backdrop -->
+                              <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" ></div>
+                              <!-- Modal Content -->
+                              <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
+
+                                        <div class="bg-white p-8 rounded-lg text-center w-full max-w-sm">
+                                                  <div class="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-ThemeColorD rounded-full">
+                                                            <dotlottie-player class="w-20 h-20 place-self-center content-center object-center" src="@( NavManager.BaseUri + "/assets/animations/internet_animation.json")" autoplay loop></dotlottie-player>
+                                                  </div>
+                                                  <h2 class="text-xl text-ThemeColorA poppins-bold mb-2">@ConnectionMessage.Item1</h2>
+                                                  <p class="mb-6 poppins-regular">@ConnectionMessage.Item2</p>
+                      
+                                                            <button class="bg-ThemeColorA p-2  text-white rounded rounded-md content-center " @onclick="@RefreshMeeting">
+                                                                      Reconnect
+                                                            </button>
+                                                  
+                                        </div>
+                              </div>
+
+                    </div>
+                    @code
+{
+          [Inject]
+          MeetingRoomService MeetingService{ get; set; }
+          [Inject]
+          NavigationManager NavManager{ get; set; }
+          public Tuple<string, string> ConnectionMessage
+          {
+                    get
+                    {
+                              return new("Disconnected from meeting.", "Failed to reconnect to meeting.You have been disconnected from the meeting.");
+                    }
+          }
+
+          public async Task RefreshMeeting()
+          {
+                    await MeetingService.RefreshMeetingPage();
+          }
+          protected override void OnInitialized()
+          {
+                    base.OnInitialized();
+                    MeetingService.OnReconnecting += async (sender, args) =>
+                    {
+                            await InvokeAsync(StateHasChanged);
+                    };
+
+                    MeetingService.OnDisconnected +=async (sender, args) =>
+                   {
+                             await InvokeAsync(StateHasChanged);
+                   };
+          }
+
+
+                    }

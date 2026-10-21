@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/reports/
+**/agent-artifacts/
+**/playwright-report/
+**/TestResults/
+**/storage-state*.json
+**/*auth*.json
+*.user
+*.suo
+**/downloaded-reports/
+**/publish/
+**/*.pfx

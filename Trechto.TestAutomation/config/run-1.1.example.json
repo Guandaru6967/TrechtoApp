@@ -1,0 +1,13 @@
+{
+  "scenarioId": "1.1-trainer-first",
+  "meetingId": "REPLACE_WITH_REAL_MEETING_ID",
+  "meetingUrl": "https://YOUR-TRECHTO-HOST/REPLACE-WITH-YOUR-REAL-JOIN-URL",
+  "assignments": [
+    { "deviceId": "trainer-pc", "role": "trainer", "participantName": "Trainer" },
+    { "deviceId": "student-pc-1", "role": "student-1", "participantName": "Student 1" },
+    { "deviceId": "student-pc-2", "role": "student-2", "participantName": "Student 2" },
+    { "deviceId": "student-pc-3", "role": "student-3", "participantName": "Student 3" },
+    { "deviceId": "student-pc-4", "role": "student-4", "participantName": "Student 4" }
+  ],
+  "variables": {}
+}

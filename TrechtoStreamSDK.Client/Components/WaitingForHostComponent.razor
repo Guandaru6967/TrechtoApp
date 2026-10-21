@@ -1,0 +1,29 @@
+@using TrechtoStreamSDK.Client.ViewModels
+@inject MeetingViewModel ViewModel
+
+<div class="fixed inset-0 z-[9999] flex min-h-screen items-center justify-center bg-neutral-950 px-6 py-12 text-white" role="status" aria-live="polite">
+    <section class="w-full max-w-lg text-center">
+        <div class="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-full border border-white/15 bg-white/5">
+            <svg class="h-10 w-10 animate-pulse text-amber-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v3" />
+                <path d="M12 18v3" />
+                <path d="M3 12h3" />
+                <path d="M18 12h3" />
+                <circle cx="12" cy="12" r="6" />
+            </svg>
+        </div>
+        <p class="mb-3 text-xs font-semibold uppercase tracking-[0.28em] text-amber-400">Host-first meeting</p>
+        <h1 class="mb-4 text-3xl font-semibold tracking-tight sm:text-4xl">Waiting for the host</h1>
+        <p class="mx-auto max-w-md text-base leading-7 text-neutral-300">
+            The host has left the meeting. This room will reopen automatically when the host returns.
+        </p>
+        @if (!string.IsNullOrWhiteSpace(ViewModel?.Meeting?.Title))
+        {
+            <p class="mt-8 text-sm text-neutral-500">@ViewModel.Meeting.Title</p>
+        }
+        <div class="mx-auto mt-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-neutral-300">
+            <span class="h-2 w-2 animate-pulse rounded-full bg-amber-400"></span>
+            Still connected to the meeting
+        </div>
+    </section>
+</div>

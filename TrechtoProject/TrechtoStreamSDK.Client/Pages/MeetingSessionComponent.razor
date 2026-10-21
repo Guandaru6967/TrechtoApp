@@ -1,0 +1,25 @@
+@page "/meeting-session/{meetingId}/{userId}"
+@using Microsoft.AspNetCore.Components.Web
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender:false){})
+
+@* A participant must remain on the waiting-room page until the server sends JoinSuccess.
+   IsHostWaiting is also used for an already-admitted room when the host temporarily leaves, so
+   it must not take precedence over IsWaitingRoom here. *@
+@if (ViewModel.IsWaitingRoom)
+{
+          <TrechtoStreamSDK.Client.Components.WaitingRoomComponent UserId="@UserId" JoinMeetingFunction="JoinRoomFunction" UserName="@UserName"></TrechtoStreamSDK.Client.Components.WaitingRoomComponent>
+}
+else if (ViewModel.IsHostWaiting)
+{
+          <TrechtoStreamSDK.Client.Components.RoomComponent Username="@UserName"></TrechtoStreamSDK.Client.Components.RoomComponent>
+}
+else if (ViewModel.IsJoining)
+{
+          <TrechtoStreamSDK.Client.Components.LoadingComponent Message="Joining Meeting"></TrechtoStreamSDK.Client.Components.LoadingComponent>
+}
+else
+{
+          <TrechtoStreamSDK.Client.Components.RoomComponent Username="@UserName"></TrechtoStreamSDK.Client.Components.RoomComponent>
+}
+
+<TrechtoStreamSDK.Client.Components.NotificationComponent  ParentStateChange="StateHasChanged" ></TrechtoStreamSDK.Client.Components.NotificationComponent>

@@ -1,11 +1,10 @@
-﻿using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.JSInterop;
 using StreamingSDK.Application;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
 using StreamingSDK.Application.RequestSchema;
 using StreamingSDK.Application.ResponseSchema;
-using StreamingSDK.Application.Service;
 using StreamingSDK.Domain.Entities;
 using StreamingSDK.Domain.IService;
 using System.Diagnostics.CodeAnalysis;
@@ -115,6 +114,13 @@ namespace TrechtoStreamSDK.Client.Services
                     bool RecvTransportAvailable { get; set; } = false;
 
                     bool VideoProducerAvailable { get; set; } = false;
+                    bool ScreenVideoProducerAvailable { get; set; } = false;
+                    public bool IsScreenSharing => MeetingVM?.MeetingParticipant.Screen == true && ScreenVideoProducerAvailable;
+                    private readonly HashSet<string> ConsumerProducerRequests = new();
+                    private readonly Dictionary<string, int> ConsumerProducerRetryCounts = new();
+                    private readonly object ConsumerProducerRequestsLock = new();
+                    private readonly Dictionary<string, ProducerAvailableEventResponse> PendingProducerAnnouncements = new(StringComparer.Ordinal);
+                    private readonly object PendingProducerAnnouncementsLock = new();
              
                     //Dictionary<string, string> StreamProduceIds = new Dictionary<string, string>() { {"camera","" },{"mic","" },{ "screen" ,""},{"screen-audio","" } };
                    
@@ -139,85 +145,232 @@ namespace TrechtoStreamSDK.Client.Services
                               OnMeetingLoaded?.Invoke(this,  EventArgs.Empty);
                     }
 
-                    public void SetupHandlers() 
+                    private async Task SetHostWaitingPlaybackAsync(bool paused)
                     {
+                              if (JSModule is null) return;
+                              try
+                              {
+                                        await JSModule.InvokeVoidAsync("SetHostWaitingPlayback", paused);
+                              }
+                              catch (Exception exception)
+                              {
+                                        AppLog.Log($"Could not {(paused ? "pause" : "resume")} media playback for host-first waiting: {exception.Message}");
+                              }
+                    }
+
+                    public void SetupHandlers()
+                    {
+                              connection!.On("HostFirstAdmissionBlocked", () =>
+                              {
+                                        if (MeetingVM is not null)
+                                        {
+                                                  MeetingVM.IsWaitingRoom = true;
+                                                  MeetingVM.IsHostWaiting = true;
+                                                  MeetingVM.IsJoining = false;
+                                                  AppLog.Log("Host-first admission blocked; participant remains in the waiting room.");
+                                                  OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                                        }
+                              });
+
+                              connection.On("HostFirstHostAvailable", async () =>
+                              {
+                                        if (MeetingVM is null || !MeetingVM.Meeting.IsHostFirstProtocol)
+                                        {
+                                                  return;
+                                        }
+
+                                        // The server emits this only after the host has been admitted.
+                                        // Waiting-room users stay on the admission page; admitted users
+                                        // leave the full-screen host-wait gate and reattach their retained tracks.
+                                        MeetingVM.IsHostWaiting = false;
+                                        await SetHostWaitingPlaybackAsync(false);
+                                        AppLog.Log(MeetingVM.IsWaitingRoom
+                                                  ? "Host joined; participants in the waiting room may now join."
+                                                  : "Host returned; restoring the admitted meeting view.");
+                                        OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                              });
+
+                              connection.On("HostFirstHostUnavailable", async () =>
+                              {
+                                        if (MeetingVM is null || !MeetingVM.Meeting.IsHostFirstProtocol ||
+                                            string.Equals(MeetingVM.MeetingParticipant.Id, MeetingVM.Meeting.HostId, StringComparison.Ordinal))
+                                        {
+                                                  return;
+                                        }
+
+                                        // This signal is sent to the active meeting group as well as the
+                                        // pre-admission group. Do not tear down consumers/transports: the
+                                        // UI is replaced by an opaque gate, removing all audio/video sinks.
+                                        MeetingVM.IsHostWaiting = true;
+                                        await SetHostWaitingPlaybackAsync(true);
+                                        AppLog.Log(MeetingVM.IsWaitingRoom
+                                                  ? "Host is away; participants remain in the waiting room."
+                                                  : "Host is away; replacing the meeting UI with the waiting screen.");
+                                        OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                              });
+
                               /* connection.On<HostJoinedResponse>(ClientMethods.ReceiveHostJoined, async response => 
                                {
 
                                });*/
-                              connection!.On<ProducerClosedResponse>(ClientMethods.ReceiveUserProducerClosed, async response => 
+                              connection!.On<ProducerClosedResponse>(ClientMethods.ReceiveUserProducerClosed, async response =>
                               {
-                                     /*   if (response.Kind == "video") 
-                                        {
+                                        /*   if (response.Kind == "video") 
+                                           {
 
-                                        }*/
+                                           }*/
                               });
-                              connection.On<SessionRestoreResponse>(ClientMethods.ReceiveMemberRestore, async response => 
+                              connection.On<SessionRestoreResponse>(ClientMethods.ReceiveMemberRestore, async response =>
                               {
                                         if (MeetingVM.JoinedParticipants.Select(x => x.UserId).Contains(response.MemberId))
                                         {
                                                   //await 
                                         }
                               });
-                              connection.On<ClientConsumerRtpResponse>(ClientMethods.ReceiveConsumerParameters, async response => 
+                              connection.On<ClientConsumerRtpResponse>(ClientMethods.ReceiveConsumerParameters, async response =>
                               {
                                         AppLog.Log($"Received consumer params {JsonSerializer.Serialize(response)}");
                                         try
                                         {
                                                   await CreateConsumerAsync(response.ParticipantId, response.Kind, response.ConsumerId, response.ProducerId, response.RtpParameters);
                                         }
-                                        catch(Exception error) 
+                                        catch (Exception error)
                                         {
-                                                  AppLog.Log($"Error executing function {error.Message}");
+                                                  AppLog.Log($"Browser failed to create consumer {response.ConsumerId} for producer {response.ProducerId}: {error.Message}");
+                                                  // Report browser-side consume failures as well as SFU failures. The bounded
+                                                  // retry handler removes the pending producer marker and requests it again.
+                                                  try
+                                                  {
+                                                            if (MeetingVM is not null && connection?.State == HubConnectionState.Connected)
+                                                            {
+                                                                      await connection.InvokeAsync("ConsumerCreationFailed", new
+                                                                      {
+                                                                                MeetingId = MeetingVM.Meeting.Id,
+                                                                                ParticipantId = MeetingVM.MeetingParticipant.Id,
+                                                                                ProducerId = response.ProducerId,
+                                                                                MemberId = response.ParticipantId,
+                                                                                Kind = response.Kind
+                                                                      });
+                                                            }
+                                                  }
+                                                  catch (Exception reportError)
+                                                  {
+                                                            AppLog.Log($"Could not report browser consumer failure: {reportError.Message}");
+                                                  }
                                         }
                               });
-                            /*  connection.On<SendMessageResponse>(ClientMethods.ReceiveMessage,response => 
+                              /*  connection.On<SendMessageResponse>(ClientMethods.ReceiveMessage,response => 
+                                {
+                                          ChatMessages.Add(new ChatMessageEntity 
+                                          {
+                                                    Id=response.Id,
+                                                    ChatRoomId=response.ChatRoomId,
+                                                    Message=response.Message,
+                                                    SenderName=response.SenderUserName,
+                                                    TimeStamp=response.TimeStamp,
+                                                    SenderId=response.SenderId
+                                          });
+                                });*/
+                              connection.On<ProducerAvailableEventResponse>(ClientMethods.ReceiveProducerAvailable, async response =>
                               {
-                                        ChatMessages.Add(new ChatMessageEntity 
-                                        {
-                                                  Id=response.Id,
-                                                  ChatRoomId=response.ChatRoomId,
-                                                  Message=response.Message,
-                                                  SenderName=response.SenderUserName,
-                                                  TimeStamp=response.TimeStamp,
-                                                  SenderId=response.SenderId
-                                        });
-                              });*/
-                              connection.On<ProducerAvailableResponse>(ClientMethods.ReceiveProducerAvailable, async response =>
-                              {
-                                        AppLog.Log($"Producer available received {response.ParticipantId} is hostwaiting {MeetingVM!.IsHostWaiting}");
-                                        if (MeetingVM!.IsHostWaiting) 
+                                        if (MeetingVM is null ||
+                                            string.IsNullOrWhiteSpace(response.ParticipantId) ||
+                                            string.IsNullOrWhiteSpace(response.ProducerId))
                                         {
                                                   return;
-
                                         }
-                                        //if(response.ParticipantId==MeetingVM)
-                                        if (RecvTransportAvailable) 
+
+                                        // Preserve the screen-share flag before creating the consumer; the
+                                        // consumer callback may execute while other SignalR callbacks overlap.
+                                        _producerIsScreen[response.ProducerId] = response.IsScreen;
+
+                                        // A new producer can be broadcast just before the member-joined
+                                        // notification reaches this client. Keep it instead of dropping it.
+                                        var joinedParticipant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                        var member = MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
+                                        if (member is null)
+                                        {
+                                                  member = new ParticipantModel
+                                                  {
+                                                            ParticipantId = response.ParticipantId,
+                                                            IsAudioEnabled = joinedParticipant?.Mic ?? response.Kind == "audio",
+                                                            IsVideoEnabled = joinedParticipant is not null
+                                                                      ? joinedParticipant.Camera || joinedParticipant.Screen
+                                                                      : response.Kind == "video",
+                                                            Connected = false,
+                                                            Connecting = true,
+                                                            ProducerTracks = new ParticipantProducerTracks { ParticipantId = response.ParticipantId }
+                                                  };
+                                                  MeetingVM.Participants.Add(member);
+                                        }
+                                        member.ProducerTracks ??= new ParticipantProducerTracks { ParticipantId = response.ParticipantId };
+                                        member.ProducerTracks.ParticipantId = response.ParticipantId;
+                                        if (response.Kind == "audio")
+                                        {
+                                                  if (member.ProducerTracks.AudioProducerId != response.ProducerId &&
+                                                            member.ProducerTracks.SecondaryAudioProducerId != response.ProducerId)
+                                                  {
+                                                            if (string.IsNullOrWhiteSpace(member.ProducerTracks.AudioProducerId))
+                                                                      member.ProducerTracks.AudioProducerId = response.ProducerId;
+                                                            else if (string.IsNullOrWhiteSpace(member.ProducerTracks.SecondaryAudioProducerId))
+                                                                      member.ProducerTracks.SecondaryAudioProducerId = response.ProducerId;
+                                                  }
+                                        }
+                                        else if (response.Kind == "video")
+                                        {
+                                                  member.ProducerTracks.VideoProducerId = response.ProducerId;
+                                                  if (joinedParticipant is not null)
+                                                            member.IsVideoEnabled = joinedParticipant.Camera || joinedParticipant.Screen;
+                                        }
+
+                                        OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                                        if (!RecvTransportAvailable)
+                                        {
+                                                  lock (PendingProducerAnnouncementsLock)
+                                                  {
+                                                            PendingProducerAnnouncements[response.ProducerId] = response;
+                                                  }
+                                                  AppLog.Log($"Queued producer {response.ProducerId} from participant {response.ParticipantId}; receive transport is not ready yet.");
+                                                  return;
+                                        }
+
+                                        try
                                         {
                                                   var rtpCapabilities = await GetRtpCapabilites();
-                                                  await InvokeCreateConsumer(response.ParticipantId,rtpCapabilities, response.ProducerId, response.Kind);
+                                                  if (string.IsNullOrWhiteSpace(rtpCapabilities))
+                                                  {
+                                                            AppLog.Log($"Cannot consume producer {response.ProducerId}: receiver RTP capabilities are unavailable.");
+                                                            return;
+                                                  }
+                                                  await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.ProducerId, response.Kind);
                                         }
-
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Could not request consumer for producer {response.ProducerId}: {exception.Message}");
+                                        }
                               });
-                              connection.On<MemberStreamToggleResponse>(ClientMethods.ReceiveMemberTrackToggle, response => 
+                              connection.On<MemberStreamToggleResponse>(ClientMethods.ReceiveMemberTrackToggle, response =>
                               {
                                         var participant = MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
                                         AppLog.Log($"participant is null @ReceiveMemberTrackToggle {participant is null} {JsonSerializer.Serialize(response)}");
-                                        if(participant is not null) 
+                                        if (participant is not null)
                                         {
-                                                  participant.IsAudioEnabled=response.Audio;
+                                                  participant.IsAudioEnabled = response.Audio;
                                                   participant.IsVideoEnabled = response.Video;
                                                   var meetingparticipant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
-                                                  meetingparticipant!.Camera = participant.IsVideoEnabled;
-                                                  meetingparticipant!.Mic = participant.IsAudioEnabled;
+                                                  if (meetingparticipant is not null)
+                                                  {
+                                                            meetingparticipant.Camera = participant.IsVideoEnabled;
+                                                            meetingparticipant.Mic = participant.IsAudioEnabled;
+                                                  }
                                                   AppLog.Log($"Toggling participant streams.... {JsonSerializer.Serialize(participant)}");
                                                   OnMemberStreamToggle?.Invoke(this, new EventArgs());
+                                                  OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                                         }
                               });
                               connection.On<MemberJoinedResponse>(ClientMethods.ReceiveMemberJoined, async response =>
                               {
                                         AppLog.Log($"Member Joined {response.Participant.Id} {JsonSerializer.Serialize(MeetingVM.Meeting)}");
-
                                         if (MeetingVM.JoinedParticipants.Select(x => x.Id).Contains(response.Participant.Id) == false)
                                         {
                                                   MeetingVM.JoinedParticipants.Add(response.Participant);
@@ -225,7 +378,7 @@ namespace TrechtoStreamSDK.Client.Services
 
                                         var member = response.Participant;
 
-                                        if (MeetingVM.Participants.Where(x => x.ParticipantId == member.Id).Any()==false)
+                                        if (MeetingVM.Participants.Where(x => x.ParticipantId == member.Id).Any() == false)
                                         {
                                                   MeetingVM.Participants.Add(new ParticipantModel { ParticipantId = member.Id, IsAudioEnabled = member.Mic, IsVideoEnabled = member.Camera, ProducerTracks = new ParticipantProducerTracks() { ParticipantId = member.Id } });
                                         }
@@ -233,60 +386,28 @@ namespace TrechtoStreamSDK.Client.Services
                                         /*
                                         * Invoke OnHostJoined
                                         */
-                                        if (response.Participant.Id == MeetingVM.Meeting.HostId && MeetingVM.IsJoining==false   )//MeetingVM.IsHostWaiting)
+                                        if (response.Participant.Id == MeetingVM.Meeting.HostId && MeetingVM.IsHostWaiting)
                                         {
-                                                  await GetMeeting(string.Empty, MeetingVM.MeetingParticipant.Id);
-
-                                                  AppLog.Log("Host has hoined the meeting.");
-
+                                                  // Waiting-for-host participants now already have live transports.
+                                                  // Do not tear them down and rejoin when the host arrives: add the
+                                                  // host to the same room and let producer notifications create the
+                                                  // missing consumers, avoiding a second media blackout.
                                                   MeetingVM.IsHostWaiting = false;
-                                                  await OpenMedia(offset: false);
-                                                  
-                                                  if (MeetingVM.MeetingParticipant.Mic|| MeetingVM.MeetingParticipant.Camera) 
-                                                  {
-                                                            if (MeetingVM.MeetingParticipant.Camera == false) 
-                                                            {
-                                                                       await JSModule!.InvokeVoidAsync("ToggleStreamVideo", CameraStream);
-                                                            }
-                                                            if (MeetingVM.MeetingParticipant.Mic == false) 
-                                                            {
-                                                                      await JSModule!.InvokeVoidAsync("ToggleStreamAudio", CameraStream);
-                                                            }
-                                     
-                                                  
-                                                  }
-                                                  await ToggleAudioTracks(MeetingVM.MeetingParticipant.Mic);
-                                                  if (CameraVideoTrack is not null)
-                                                  {
-                                                            await ToggleVideoTracks(MeetingVM.MeetingParticipant.Camera);
-                                                  }
-
-                                                  RouterRtpCapabilites = string.Empty;
-                                                  SendTransportAvailable = false;
-                                                  RecvTransportAvailable = false;
-
-                                                  await JoinMeeting(string.Empty, MeetingVM.MeetingParticipant.Id);
-                                                
-                                                 
-
-                                              //    await connection!.InvokeAsync("GetMeetingRouterRtpCapabilities", new RouterRtpCapabilitiesRequest { MeetingId = MeetingVM.Meeting.Id, RtpCapabilities = string.Empty });
-                                                  OnHostJoined?.Invoke(this , EventArgs.Empty);
-                                                  //  OnMeetingLoaded?.Invoke(this , EventArgs.Empty);
-                                                  MeetingVM.JoinedParticipants.Clear();
-                                                  MeetingVM.Participants.Clear();
-                                                  ClearOtherParticipantTracks();
+                                                  await SetHostWaitingPlaybackAsync(false);
+                                                  AppLog.Log("Host joined; keeping the existing live transports and media tracks.");
+                                                  OnHostJoined?.Invoke(this, EventArgs.Empty);
                                         }
 
-                                   
 
-                                        OnMemberJoined?.Invoke(this, new ParticipantJoinedArgs { ParticipantId=response.Participant.Id,ParticipantUserName=response.Participant.UserName});
-                                        
+
+                                        OnMemberJoined?.Invoke(this, new ParticipantJoinedArgs { ParticipantId = response.Participant.Id, ParticipantUserName = response.Participant.UserName });
+
                               });
-                              
+
                               connection.On<MemberLeftResponse>(ClientMethods.ReceiveParticipantLeft, async response =>
                               {
                                         string username = string.Empty;
-                                        if (MeetingVM!.IsHostWaiting|| MeetingVM.MeetingParticipant.Id == response.ParticipantId) 
+                                        if (MeetingVM!.MeetingParticipant.Id == response.ParticipantId)
                                         {
                                                   return;
                                         }
@@ -296,25 +417,27 @@ namespace TrechtoStreamSDK.Client.Services
                                         {
                                                   if (response.ParticipantId == MeetingVM.Meeting.HostId)
                                                   {
-                                                            AppLog.Log($"Is host left : {MeetingVM.Meeting.HostId == response.ParticipantId} {response.ParticipantId} {MeetingVM.Meeting.HostId}");
-                                                            await CloseStreamsAndTracks();
-
-                                                            await CloseAllProducers();
-                                                            await CloseAllConsumers();
-                                                            await CloseAllTransports();
-
-                                                            MeetingVM.JoinedParticipants.Clear();
-                                                            MeetingVM.Participants.Clear();
-                                                            MeetingVM.IsHostWaiting = true;
-                                                            if (MeetingVM.MeetingParticipant.Screen)
+                                                            AppLog.Log($"Host left meeting {MeetingVM.Meeting.Id}; keeping peer-to-peer SFU room active while participants wait.");
+                                                            var hostMemberTracks = MeetingVM.MemberTracks.Where(x => x.ParticipantId == response.ParticipantId).ToList();
+                                                            foreach (var hostTrack in hostMemberTracks)
                                                             {
-                                                                      await InvokeMemberPresenting(false);
+                                                                      MeetingVM.MemberTracks.Remove(hostTrack);
+                                                                      try { await CloseConsumer(hostTrack.ProducerId); } catch { }
+                                                                      try { await hostTrack.TrackJSObject.DisposeAsync(); } catch { }
+                                                                      lock (ConsumerProducerRequestsLock)
+                                                                      {
+                                                                                ConsumerProducerRequests.Remove(hostTrack.ProducerId);
+                                                                                ConsumerProducerRetryCounts.Remove(hostTrack.ProducerId);
+                                                                      }
                                                             }
-                                                            await InvokeHostWaitingLobby();
+                                                            MeetingVM.JoinedParticipants.RemoveAll(x => x.Id == response.ParticipantId);
+                                                            MeetingVM.Participants.RemoveAll(x => x.ParticipantId == response.ParticipantId);
+                                                            MeetingVM.IsHostWaiting = true;
+                                                            await SetHostWaitingPlaybackAsync(true);
                                                             OnHostLeft?.Invoke(this, EventArgs.Empty);
+                                                            OnMemberLeft?.Invoke(this, new ParticipantLeftArgs { ParticipantId = response.ParticipantId, ParticipantUserName = string.Empty, Reason = response.Reason });
                                                             OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                                                             return;
-
                                                   }
                                                   /*     if (MeetingVM.MeetingParticipant.Id != MeetingVM.Meeting.HostId) 
                                                        {
@@ -334,7 +457,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                             MeetingVM!.JoinedParticipants.Remove(member);
                                                             username = member.UserName;
                                                   }
-                                                  
+
                                         }
                                         if (MeetingVM.Participants.Select(x => x.ParticipantId).Contains(response.ParticipantId))
                                         {
@@ -350,17 +473,17 @@ namespace TrechtoStreamSDK.Client.Services
 
                                                   if (tracks is not null)
                                                   {
-                                                            foreach(var track in tracks) 
+                                                            foreach (var track in tracks)
                                                             {
                                                                       if (track.TrackJSObject is not null)
                                                                       {
-                                                                                await     track.TrackJSObject.DisposeAsync();
+                                                                                await track.TrackJSObject.DisposeAsync();
                                                                       }
                                                                       MeetingVM.MemberTracks.Remove(track);
-                                                                     
+
 
                                                             }
-                                                 
+
                                                   }
                                         }
                                         if (response.ParticipantId == MeetingVM.Meeting.HostId)
@@ -368,24 +491,23 @@ namespace TrechtoStreamSDK.Client.Services
                                                   OnHostLeft?.Invoke(this, EventArgs.Empty);
                                         }
 
-                                        
 
-                                        OnMemberLeft?.Invoke(this, new ParticipantLeftArgs() { ParticipantId=response.ParticipantId,ParticipantUserName=username,Reason=response.Reason});
+
+                                        OnMemberLeft?.Invoke(this, new ParticipantLeftArgs() { ParticipantId = response.ParticipantId, ParticipantUserName = username, Reason = response.Reason });
                               });
-                              
+
                               connection.On<RouterRtpCapabilitiesResponse>(ClientMethods.ReceiveRouterRtpCapabilities, async response =>
                               {
+                                        if (string.IsNullOrWhiteSpace(response.RouterRtpCapabilities))
+                                        {
+                                                  AppLog.Log("Ignoring empty router RTP capabilities; waiting for the SFU router.");
+                                                  return;
+                                        }
+
                                         AppLog.Log("Received Router rtp capabilities");
                                         AppLog.Log($"JSModule is null : {JSModule is null} {RouterRtpCapabilites == string.Empty} {JSModule}");
-                                        //If host not in meeting and user is not host and meeting is hostfirst protocol
-                                        var participants = MeetingVM.JoinedParticipants;
-                                        if (MeetingVM.Meeting.IsHostFirstProtocol)
-                                        {
-                                                  if (!(participants.Select(x => x.Id).Contains(MeetingVM.Meeting.HostId) || MeetingVM.MeetingParticipant.Id == MeetingVM.Meeting.HostId))
-                                                  {
-                                                            return;
-                                                  }
-                                        }
+                                        // Host-first controls admission/host status, not whether peers can
+                                        // establish their transports while waiting. Keep media setup alive.
                                         if (RouterRtpCapabilites == string.Empty)
                                         {
                                                   RouterRtpCapabilites = response.RouterRtpCapabilities;
@@ -399,12 +521,48 @@ namespace TrechtoStreamSDK.Client.Services
                                                   await InvokeCreateSendTransport();
 
                                         }
-                                       
+
                               });
 
-                              connection.On<MemberProduceSuccess>(ClientMethods.ProducerSuccess, async response => 
+                              // Fallback acknowledgement uses the meeting group. It covers the race where
+                              // producer registration succeeds on the SFU but the targeted response is sent
+                              // to an old SignalR connection during reconnect. Correlation IDs are unique, so
+                              // other members safely ignore the acknowledgement.
+                              connection.On<MemberProduceSuccess>("ProducerRegistrationAcknowledged", async response =>
                               {
-                                        if (response.IsAudio) 
+                                        if (string.IsNullOrWhiteSpace(response.RequestId) || JSModule is null) return;
+                                        try
+                                        {
+                                                  await JSModule.InvokeVoidAsync("ResolveProducerRequest", response.RequestId, response.ProducerId);
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Could not resolve producer request {response.RequestId} from group acknowledgement: {exception.Message}");
+                                        }
+                              });
+
+                              connection.On<ProducerRegistrationFailureResponse>("ProducerRegistrationFailed", async response =>
+                              {
+                                        if (string.IsNullOrWhiteSpace(response.RequestId) || JSModule is null) return;
+                                        try
+                                        {
+                                                  await JSModule.InvokeVoidAsync("ResolveProducerRequest", response.RequestId, string.Empty, response.Error);
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Could not report producer request failure {response.RequestId} to JavaScript: {exception.Message}");
+                                        }
+                              });
+
+                              connection.On<MemberProduceSuccess>(ClientMethods.ProducerSuccess, async response =>
+                              {
+                                        if (!string.IsNullOrWhiteSpace(response.RequestId))
+                                        {
+                                                  AppLog.Log($"Received producer registration acknowledgement for request {response.RequestId}: producer {response.ProducerId}.");
+                                                  await JSModule!.InvokeVoidAsync("ResolveProducerRequest", response.RequestId, response.ProducerId);
+                                        }
+
+                                        if (response.IsAudio)
                                         {
                                                   if (response.IsScreen)
                                                   {
@@ -423,7 +581,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                             }
                                                   }
                                         }
-                                        else 
+                                        else
                                         {
                                                   if (MeetingVM!.UserProducerState.IsVideoInitiated)
                                                   {
@@ -434,46 +592,116 @@ namespace TrechtoStreamSDK.Client.Services
 
                                         OnUserTracksConnected?.Invoke(this, new EventArgs());
                               });
-                             /* connection.On<ProducerClosedResponse>(ClientMethods.ReceiveProducerClosed,async response=>
+                              /* connection.On<ProducerClosedResponse>(ClientMethods.ReceiveProducerClosed,async response=>
+                               {
+                                         await RecreateSimilarProducer(response.ProducerId);
+                               });*/
+                              connection.On<ConsumerFailedResponse>(ClientMethods.ReceiveConsumerFailed, async response =>
                               {
-                                        await RecreateSimilarProducer(response.ProducerId);
-                              });*/
-                             connection.On<ConsumerFailedResponse>(ClientMethods.ReceiveConsumerFailed, async response =>
-                              {
-                                        AppLog.Log($"Consumer failed in Client : {response.MemberId}");
-                                        var participant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id==response.MemberId);
-                                    
-                                       var rtpCapabilities = await GetRtpCapabilites();
-
-                                       await InvokeCreateConsumer(response.MemberId, rtpCapabilities, response.MemberId, response.Kind);
-                                        
-                              });
-                             connection.On<ProducerUnavailableResponse>(ClientMethods.ReceiveProducerUnavailable, async response => 
-                              {
-                                        var participant = MeetingVM!.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
-                                        if(participant.ProducerTracks.VideoProducerId == response.ProducerId)
+                                        // Retry with the producer ID from the failure payload, not the
+                                        // participant/member ID. Those are different mediasoup IDs.
+                                        if (MeetingVM is null || string.IsNullOrWhiteSpace(response.ProducerId) ||
+                                            string.IsNullOrWhiteSpace(response.MemberId) || string.IsNullOrWhiteSpace(response.Kind))
                                         {
-                                                  participant.ProducerTracks.VideoProducerId = string.Empty;
-                                                  participant.IsVideoEnabled = false;
-                                                  var member_track=MeetingVM.MemberTracks.FirstOrDefault(x=>x.ProducerId == response.ProducerId);
-                                                  if(member_track is not null) 
-                                                  {
-                                                            MeetingVM.MemberTracks.Remove(member_track);
-                                                  }
-                                                  var member=MeetingVM.JoinedParticipants.FirstOrDefault(x=>x.Id== response.ParticipantId);
-                                                  if (member is not null)
-                                                  {
-                                                            member.Camera = false;
-                                                            member.Screen = false;
-                                                  }
-                                                  await CloseConsumer(response.ProducerId);
+                                                  AppLog.Log("Cannot retry consumer: the failure payload is missing participant, producer, or kind.");
+                                                  return;
+                                        }
 
+                                        var mayRetry = false;
+                                        lock (ConsumerProducerRequestsLock)
+                                        {
+                                                  ConsumerProducerRequests.Remove(response.ProducerId);
+                                                  ConsumerProducerRetryCounts.TryGetValue(response.ProducerId, out var priorRetries);
+                                                  if (priorRetries < 1)
+                                                  {
+                                                            ConsumerProducerRetryCounts[response.ProducerId] = priorRetries + 1;
+                                                            mayRetry = true;
+                                                  }
+                                        }
+                                        if (!mayRetry)
+                                        {
+                                                  AppLog.Log($"Consumer creation already failed once for producer {response.ProducerId}; awaiting a new producer/transport event instead of retrying indefinitely.");
+                                                  return;
+                                        }
+                                        try
+                                        {
+                                                  var rtpCapabilities = await GetRtpCapabilites();
+                                                  if (!string.IsNullOrWhiteSpace(rtpCapabilities))
+                                                  {
+                                                            await InvokeCreateConsumer(response.MemberId, rtpCapabilities, response.ProducerId, response.Kind);
+                                                  }
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Consumer retry failed for producer {response.ProducerId}: {exception.Message}");
                                         }
                               });
+
+                              connection.On<ProducerUnavailableResponse>(ClientMethods.ReceiveProducerUnavailable, async response =>
+                               {
+                                         if (!string.IsNullOrWhiteSpace(response.ProducerId))
+                                         {
+                                                   _producerIsScreen.TryRemove(response.ProducerId, out _);
+                                         }
+                                         var participant = MeetingVM!.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
+                                         if (participant is null)
+                                         {
+                                                   return;
+                                         }
+                                         var tracks = participant.ProducerTracks;
+                                         var videoProducerStopped = tracks?.VideoProducerId == response.ProducerId;
+                                         var audioProducerStopped = tracks?.AudioProducerId == response.ProducerId ||
+                                                   tracks?.SecondaryAudioProducerId == response.ProducerId;
+                                         if (videoProducerStopped)
+                                         {
+                                                   tracks!.VideoProducerId = string.Empty;
+                                                   participant.IsVideoEnabled = false;
+                                                   var member = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                                   if (member is not null)
+                                                   {
+                                                             member.Camera = false;
+                                                             member.Screen = false;
+                                                   }
+                                         }
+                                         if (tracks is not null && audioProducerStopped)
+                                         {
+                                                   if (tracks.AudioProducerId == response.ProducerId)
+                                                   {
+                                                              tracks.AudioProducerId = string.Empty;
+                                                   }
+                                                   if (tracks.SecondaryAudioProducerId == response.ProducerId)
+                                                   {
+                                                              tracks.SecondaryAudioProducerId = string.Empty;
+                                                   }
+                                                   if (string.IsNullOrEmpty(tracks.AudioProducerId) &&
+                                                              string.IsNullOrEmpty(tracks.SecondaryAudioProducerId))
+                                                   {
+                                                              participant.IsAudioEnabled = false;
+                                                              var member = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                                              if (member is not null)
+                                                              {
+                                                                        member.Mic = false;
+                                                              }
+                                                   }
+                                         }
+                                         var memberTrack = MeetingVM.MemberTracks.FirstOrDefault(x => x.ProducerId == response.ProducerId);
+                                         if (memberTrack is not null)
+                                         {
+                                                   MeetingVM.MemberTracks.Remove(memberTrack);
+                                         }
+                                         await CloseConsumer(response.ProducerId);
+                                         lock (ConsumerProducerRequestsLock)
+                                         {
+                                                   ConsumerProducerRequests.Remove(response.ProducerId);
+                                                   ConsumerProducerRetryCounts.Remove(response.ProducerId);
+                                         }
+                                         OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                               });
+
                               connection.On<ClientTransportParamsResponse>(ClientMethods.TransportParameters, async response =>
                               {
                                         AppLog.Log($"Received Transport params in Client : {JsonSerializer.Serialize(response)}");
-                                       await  ProcessTransportParamsAsync(response.IsReceiver,response.Params.TransportParameters);
+                                        await ProcessTransportParamsAsync(response.IsReceiver, response.Params.TransportParameters);
                                         /*    if (SendTransportAvailable) 
                                             {
                                                       await StreamUserMedia();
@@ -485,77 +713,216 @@ namespace TrechtoStreamSDK.Client.Services
                                                       await InvokeGetParticipantProducers();
                                                       AppLog.Log("Streaming screen media....");
                                             }*/
-                                        
+
                               });
 
-                              connection.On<MemberScreenPresentResponse>(ClientMethods.ReceiveMemberPresent, response => 
+                              connection.On<MemberScreenPresentResponse>(ClientMethods.ReceiveMemberPresent, response =>
                               {
                                         var participant = MeetingVM!.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
-                                        participant!.Screen = response.Action;
-
-                                       var member= MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
-                                        if(member is not null) 
+                                        if (participant is not null)
                                         {
-                                                  member.IsVideoEnabled = participant.Screen || participant.Camera;
+                                                  participant.Screen = response.Action;
+                                        }
+
+                                        var member = MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
+                                        if (member is not null)
+                                        {
+                                                  member.IsVideoEnabled = response.Action || participant?.Camera == true;
                                         }
                                         //participant.Camera = false;
-                                        OnMemberPresenting?.Invoke(this, new ParticipantPresentingArgs() { ToggleAction=response.Action,ParticipantId=response.ParticipantId});
+                                        OnMemberPresenting?.Invoke(this, new ParticipantPresentingArgs() { ToggleAction = response.Action, ParticipantId = response.ParticipantId });
                               });
 
-                              connection.On<MembersStreamProducersResponse>( ClientMethods.ReceiveMeetingProducers,async response => 
+                              connection.On<ParticipantProducerResponse>(ClientMethods.ReceiveMemberProducer, async response =>
                               {
-                                        AppLog.Log($"Users producing stracks are  : {JsonSerializer.Serialize(response)}");
-                                        AppLog.Log($"MeetingVM.Participants  : {JsonSerializer.Serialize(MeetingVM.Participants)}");
-                                        AppLog.Log($"MeetingVM.JoinedParticipants  : {JsonSerializer.Serialize(MeetingVM.JoinedParticipants)}");
-                                        //AppLog.Log($"Users producing stracks are  : {JsonSerializer.Serialize(response)}");
-                                     
-                                        MeetingVM.IsJoining = !(response.ParticipantProducers.Where(x => x.ParticipantId != MeetingVM.MeetingParticipant.Id).Count() == 0);
-                                        if (MeetingVM.IsJoining==false)
+                                        AppLog.Log($"Received producer params for participant {response.ParticipantId}: {JsonSerializer.Serialize(response)}");
+                                        if (MeetingVM!.MeetingParticipant.Id == response.ParticipantId || !MeetingVM.OnMemberProducerRequest)
                                         {
-                                                  OnMeetingLoaded?.Invoke(this,new EventArgs { });
                                                   return;
                                         }
-                                        var rtpCapabilities = await GetRtpCapabilites();
-                                     
-                                        foreach (var participant in response.ParticipantProducers.Where(x=>x.ParticipantId!=MeetingVM.MeetingParticipant.Id)) 
+                                        if (MeetingVM.ParticipantIdProducerRequested == response.ParticipantId)
                                         {
-                                                  var member = MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == participant.ParticipantId);
-                                                  member?.ProducerTracks = new ParticipantProducerTracks
+                                                  MeetingVM.OnMemberProducerRequest = false;
+                                                  MeetingVM.ParticipantIdProducerRequested = string.Empty;
+                                                  var listing = MeetingVM.MemberTracks.Where(x => x.ParticipantId == response.ParticipantId).ToList();
+                                                  foreach (var track in listing)
                                                   {
-                                                            ParticipantId = participant.ParticipantId,
-                                                            AudioProducerId = participant.AudioProduceId,
-                                                            SecondaryAudioProducerId = participant.SecondaryAudioProduceId,
-                                                            VideoProducerId = participant.VideoProduceId,
+                                                            if (track.TrackJSObject is not null)
+                                                            {
+                                                                      await track.TrackJSObject.DisposeAsync();
+                                                            }
+                                                            MeetingVM.MemberTracks.Remove(track);
+                                                  }
+                                                  var rtpCapabilities = await GetRtpCapabilites();
+                                                  if (rtpCapabilities is null)
+                                                  {
+                                                            AppLog.Log("[Error] Rtp capabilities are unavailable when creating a consumer.");
+                                                            return;
+                                                  }
+                                                  // The producer-details response can race the participant-joined
+                                                  // event. Ensure the participant model exists before recording producer IDs.
+                                                  var member = MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == response.ParticipantId);
+                                                  var joinedParticipant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                                  var producerTracks = new ParticipantProducerTracks
+                                                  {
+                                                            ParticipantId = response.ParticipantId,
+                                                            AudioProducerId = response.AudioProduceId ?? string.Empty,
+                                                            SecondaryAudioProducerId = response.SecondaryAudioProduceId ?? string.Empty,
+                                                            VideoProducerId = response.VideoProduceId ?? string.Empty,
                                                   };
-                                                  
-                                                  if (participant.AudioProduceId != string.Empty)
+                                                  if (member is null)
                                                   {
-                                                            AppLog.Log($"Requesting audio consumer for participant {participant.ParticipantId}");
-                                                            await InvokeCreateConsumer(participant.ParticipantId,rtpCapabilities, participant.AudioProduceId,"audio");
+                                                            member = new ParticipantModel
+                                                            {
+                                                                      ParticipantId = response.ParticipantId,
+                                                                      IsAudioEnabled = joinedParticipant?.Mic ?? !string.IsNullOrWhiteSpace(producerTracks.AudioProducerId),
+                                                                      IsVideoEnabled = joinedParticipant is not null
+                                                                                ? joinedParticipant.Camera || joinedParticipant.Screen
+                                                                                : !string.IsNullOrWhiteSpace(producerTracks.VideoProducerId),
+                                                                      Connected = false,
+                                                                      Connecting = true,
+                                                                      ProducerTracks = producerTracks
+                                                            };
+                                                            MeetingVM.Participants.Add(member);
                                                   }
-                                                  if (participant.SecondaryAudioProduceId != string.Empty)
+                                                  else
                                                   {
-                                                            AppLog.Log($"Requesting secondary audio consumer for participant {participant.ParticipantId}");
-                                                            await InvokeCreateConsumer(participant.ParticipantId,rtpCapabilities, participant.SecondaryAudioProduceId,"audio");
+                                                            member.ProducerTracks = producerTracks;
+                                                            if (joinedParticipant is not null)
+                                                            {
+                                                                      member.IsAudioEnabled = joinedParticipant.Mic;
+                                                                      member.IsVideoEnabled = joinedParticipant.Camera || joinedParticipant.Screen;
+                                                            }
                                                   }
-                                                  if (participant.VideoProduceId != string.Empty) 
+
+                                                  if (!string.IsNullOrWhiteSpace(response.AudioProduceId))
                                                   {
-                                                            AppLog.Log($"Requesting video consumer for participant {participant.ParticipantId}");
-                                                            await InvokeCreateConsumer(participant.ParticipantId, rtpCapabilities , participant.VideoProduceId,"video");
+                                                            AppLog.Log($"Requesting audio consumer for response {response.ParticipantId}");
+                                                            await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.AudioProduceId, "audio");
+                                                  }
+                                                  if (!string.IsNullOrWhiteSpace(response.SecondaryAudioProduceId))
+                                                  {
+                                                            AppLog.Log($"Requesting secondary audio consumer for response {response.ParticipantId}");
+                                                            await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.SecondaryAudioProduceId, "audio");
+                                                  }
+                                                  if (!string.IsNullOrWhiteSpace(response.VideoProduceId))
+                                                  {
+                                                            AppLog.Log($"Requesting video consumer for response {response.ParticipantId}");
+                                                            await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.VideoProduceId, "video");
                                                   }
 
                                         }
-                                        
-                                        MeetingVM.IsJoining = ! (response.ParticipantProducers.Where(x => x.ParticipantId != MeetingVM.MeetingParticipant.Id)
-                                        .All(x => x.AudioProduceId == string.Empty  
-                                        && x.VideoProduceId == string.Empty 
-                                        && x.SecondaryAudioProduceId == string.Empty));
 
-                                        if (MeetingVM.IsJoining == false)
+                              });
+
+                              connection.On<MeetingUpdateResponse>(ClientMethods.ReceiveMeetingUpdate, async response =>
+                              {
+                                        AppLog.Log($"Received meeting update : {JsonSerializer.Serialize(response)}");
+
+                                        //Update message list
+                                         response.ChatMessages.ForEach(message => 
                                         {
-                                                  OnMeetingLoaded?.Invoke(this, new EventArgs { });
-                                        }
+                                                  if (MeetingSession.Messages.Select(x => x.Id).Contains(message.Id) ==false) 
+                                                  {
+                                                            MeetingSession.Messages.Add(message);
+                                                  }
+                                        });
 
+
+                                        if (MeetingVM.Meeting.HostId != MeetingVM.MeetingParticipant.Id &&
+                                            MeetingVM.Meeting.IsHostFirstProtocol &&
+                                            !response.Participants.Any(x => x.Id == MeetingVM.Meeting.HostId))
+                                        {
+                                                  // Do not unload peer media while the host is absent. Participants
+                                                  // in the lobby can still see and hear one another; admission state
+                                                  // is handled separately from media transport lifetime.
+                                                  MeetingVM.IsHostWaiting = true;
+                                                  OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                                        }
+                              });
+
+                              connection.On<MembersStreamProducersResponse>(ClientMethods.ReceiveMeetingProducers, async response =>
+                              {
+                                        AppLog.Log($"Users producing tracks are: {JsonSerializer.Serialize(response)}");
+                                        var remoteProducers = (response.ParticipantProducers ?? new List<ParticipantProducerResponse>())
+                                                  .Where(x => x.ParticipantId != MeetingVM.MeetingParticipant.Id)
+                                                  .ToList();
+
+                                        try
+                                        {
+                                                  var rtpCapabilities = remoteProducers.Count > 0 ? await GetRtpCapabilites() : null;
+                                                  if (remoteProducers.Count > 0 && string.IsNullOrWhiteSpace(rtpCapabilities))
+                                                  {
+                                                            AppLog.Log("Initial consumer discovery could not start because RTP capabilities are unavailable.");
+                                                            return;
+                                                  }
+
+                                                  foreach (var remote in remoteProducers)
+                                                  {
+                                                            var joinedParticipant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == remote.ParticipantId);
+                                                            var member = MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == remote.ParticipantId);
+                                                            var tracks = new ParticipantProducerTracks
+                                                            {
+                                                                      ParticipantId = remote.ParticipantId,
+                                                                      AudioProducerId = remote.AudioProduceId ?? string.Empty,
+                                                                      SecondaryAudioProducerId = remote.SecondaryAudioProduceId ?? string.Empty,
+                                                                      VideoProducerId = remote.VideoProduceId ?? string.Empty
+                                                            };
+
+                                                            if (member is null)
+                                                            {
+                                                                      member = new ParticipantModel
+                                                                      {
+                                                                                ParticipantId = remote.ParticipantId,
+                                                                                IsAudioEnabled = joinedParticipant?.Mic ?? !string.IsNullOrWhiteSpace(tracks.AudioProducerId),
+                                                                                IsVideoEnabled = joinedParticipant is not null
+                                                                                          ? joinedParticipant.Camera || joinedParticipant.Screen
+                                                                                          : !string.IsNullOrWhiteSpace(tracks.VideoProducerId),
+                                                                                Connected = false,
+                                                                                Connecting = true,
+                                                                                ProducerTracks = tracks
+                                                                      };
+                                                                      MeetingVM.Participants.Add(member);
+                                                            }
+                                                            else
+                                                            {
+                                                                      member.ProducerTracks = tracks;
+                                                                      if (joinedParticipant is not null)
+                                                                      {
+                                                                                member.IsAudioEnabled = joinedParticipant.Mic;
+                                                                                member.IsVideoEnabled = joinedParticipant.Camera || joinedParticipant.Screen;
+                                                                      }
+                                                            }
+
+                                                            if (!string.IsNullOrWhiteSpace(tracks.AudioProducerId))
+                                                            {
+                                                                      AppLog.Log($"Requesting audio consumer for participant {remote.ParticipantId}");
+                                                                      await InvokeCreateConsumer(remote.ParticipantId, rtpCapabilities!, tracks.AudioProducerId, "audio");
+                                                            }
+                                                            if (!string.IsNullOrWhiteSpace(tracks.SecondaryAudioProducerId))
+                                                            {
+                                                                      AppLog.Log($"Requesting secondary audio consumer for participant {remote.ParticipantId}");
+                                                                      await InvokeCreateConsumer(remote.ParticipantId, rtpCapabilities!, tracks.SecondaryAudioProducerId, "audio");
+                                                            }
+                                                            if (!string.IsNullOrWhiteSpace(tracks.VideoProducerId))
+                                                            {
+                                                                      AppLog.Log($"Requesting video consumer for participant {remote.ParticipantId}");
+                                                                      await InvokeCreateConsumer(remote.ParticipantId, rtpCapabilities!, tracks.VideoProducerId, "video");
+                                                            }
+                                                  }
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Initial consumer discovery failed: {exception.Message}");
+                                        }
+                                        finally
+                                        {
+                                                  // IsJoining is a UI/loading state, not a proxy for whether there are
+                                                  // remote producers. Finish the join once initial discovery has been
+                                                  // attempted; each consumer attaches and renders independently.
+                                                  MeetingVM.IsJoining = false;
+                                                  OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                                        }
                               });
                               
                               connection.On<ParticipantStreamToggleResponse>(ClientMethods.ReceiveMemberStreamToggle, response =>
@@ -605,6 +972,15 @@ namespace TrechtoStreamSDK.Client.Services
 
                                         MeetingVM.Meeting = response.Meeting;
                                         MeetingVM.MeetingSettings = response.Settings;
+                                        var hostId = response.Meeting.HostId;
+                                        var currentUserIsHost =
+                                                  string.Equals(response.ParticipantId, hostId, StringComparison.Ordinal) ||
+                                                  string.Equals(participant?.UserId, hostId, StringComparison.Ordinal);
+                                        var hostIsPresentInLobbySnapshot = response.Participants?.Any(x =>
+                                                  string.Equals(x.Id, hostId, StringComparison.Ordinal) ||
+                                                  string.Equals(x.UserId, hostId, StringComparison.Ordinal)) == true;
+                                        MeetingVM.IsHostWaiting = response.Meeting.IsHostFirstProtocol &&
+                                                  !currentUserIsHost && !hostIsPresentInLobbySnapshot;
                                   /*      if (MeetingVM.JoinedParticipants.Select(x => x.Id).Contains(MeetingVM.Meeting.HostId) || MeetingVM.MeetingParticipant.Id==MeetingVM.Meeting.HostId)
                                         {
                                                   MeetingVM.IsHostWaiting = false;
@@ -617,7 +993,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                   }
                                         }*/
                                                   //  (ViewModel.Meeting.IsHostFirstProtocol && ViewModel.JoinedParticipants.Any(x => x.Id == ViewModel.Meeting.HostId) == false && ViewModel.Meeting.HostId != ViewModel.MeetingParticipant.Id)
-                                         OnMeetingLoaded.Invoke(this, EventArgs.Empty);
+                                         OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                               });
 
                               bool SessionLoading = false;
@@ -635,42 +1011,37 @@ namespace TrechtoStreamSDK.Client.Services
                                         }
                                         SessionLoading = true;
                                         AppLog.Log($"Meeting Joined (JoinMeeting): {JsonSerializer.Serialize(response)}");
-                                        if (MeetingVM!.Meeting.IsHostFirstProtocol)
-                                        {
-                                                  if (response.Participants.Select(x => x.Id).Contains(MeetingVM.Meeting.HostId) || MeetingVM.MeetingParticipant.Id == MeetingVM.Meeting.HostId)
-                                                  {
-                                                            MeetingVM.IsJoining = true;
-                                                            MeetingVM.IsHostWaiting = false;
-
-                                                            await connection!.InvokeAsync("GetMeetingRouterRtpCapabilities", new RouterRtpCapabilitiesRequest { MeetingId = MeetingVM.Meeting.Id, RtpCapabilities = string.Empty });
-                                                             
-                                                  }
-                                                  else
-                                                  {
-                                                            if (MeetingVM.Meeting.IsHostFirstProtocol)
-                                                            {
-                                                                      MeetingVM.IsJoining = false;
-                                                                      MeetingVM.IsHostWaiting = true;
-                                                                      await InvokeHostWaitingLobby();
-                                                                      OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
-                                                                      SessionLoading = false;
-                                                                      return;
-                                                            }
-
-                                                  }
-                                        }
-                                     /*   else
-                                        {
-                                                  await connection!.InvokeAsync("GetMeetingRouterRtpCapabilities", new RouterRtpCapabilitiesRequest { MeetingId = MeetingVM.Meeting.Id, RtpCapabilities = string.Empty });
-                                        }*/
-                                        //Set the meeting parameters
-                                        MeetingVM.JoinedParticipants = response.Participants;
-                                        var participant = response.Participants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                        // Set current session state before any hub round-trip. In particular,
+                                        // the waiting-lobby cleanup must use the participant ID from this join,
+                                        // not a stale ID retained from a previous visit/reconnect.
+                                        MeetingVM!.Meeting = response.Meeting;
+                                        MeetingVM.JoinedParticipants = response.Participants ?? new List<MeetingParticipantEntity>();
+                                        var participant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
                                         if (participant is not null)
                                         {
                                                   MeetingVM.MeetingParticipant = participant;
                                         }
-                                        MeetingVM.Meeting = response.Meeting;
+
+                                        // Waiting for the host must not skip router setup or remote-producer discovery.
+                                        var hostId = response.Meeting.HostId;
+                                        var currentUserIsHost =
+                                                  string.Equals(response.ParticipantId, hostId, StringComparison.Ordinal) ||
+                                                  string.Equals(participant?.UserId, hostId, StringComparison.Ordinal);
+                                        var hostIsPresent = MeetingVM.JoinedParticipants.Any(x =>
+                                                  string.Equals(x.Id, hostId, StringComparison.Ordinal) ||
+                                                  string.Equals(x.UserId, hostId, StringComparison.Ordinal));
+                                        var shouldWaitForHost = response.Meeting.IsHostFirstProtocol &&
+                                                  !currentUserIsHost && !hostIsPresent;
+                                        MeetingVM.IsHostWaiting = shouldWaitForHost;
+                                        MeetingVM.IsWaitingRoom = false;
+                                        MeetingVM.IsJoining = true;
+                                        if (shouldWaitForHost)
+                                        {
+                                                  await SetHostWaitingPlaybackAsync(true);
+                                                  await InvokeHostWaitingLobby();
+                                                  OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                                        }
+                                        //Set the meeting parameters
 #if RELEASE
                                         MeetingVM.MeetingSettings.CloudRecordOnJoin = response.Settings.CloudRecordOnJoin;
 #endif
@@ -688,15 +1059,37 @@ namespace TrechtoStreamSDK.Client.Services
 
                                         if (MeetingVM.JoinedParticipants.Any(x => x.Screen)) 
                                         {
-                                                  var presenter = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Screen);
+                                                  var presenter = MeetingVM.JoinedParticipants.LastOrDefault(x => x.Screen);
                                                   OnMemberPresenting?.Invoke(this, new ParticipantPresentingArgs { ToggleAction = true, ParticipantId = presenter.Id });
                                         }
                                         SessionLoading = false;
+                                        await InvokeGetRouterRtpCapabilites();
                               });
 
                               OnMemberProducerConnectionArgs += MeetingRoomService_OnMemberTrackConnected;
                     }
+                    public async Task UnloadUserSession() 
+                    {
+                              AppLog.Log("Unloading user session.");
+                              await CloseStreamsAndTracks();
 
+                              await CloseAllProducers();
+                              await CloseAllConsumers();
+                              await CloseAllTransports();
+
+                              MeetingVM.JoinedParticipants.Clear();
+                              MeetingVM.Participants.Clear();
+                              MeetingVM.IsHostWaiting = true;
+                              if (MeetingVM.MeetingParticipant.Screen)
+                              {
+                                        await InvokeMemberPresenting(false);
+                              }
+                              await InvokeHostWaitingLobby();
+                              OnHostLeft?.Invoke(this, EventArgs.Empty);
+                              OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                              OnMeetingLoaded?.Invoke(this, new EventArgs());
+                              AppLog.Log("Unloaded user session.");
+                    }
                     private void MeetingRoomService_OnMemberTrackConnected(object? sender, MemberProducerConnectionArgs e)
                     {
                               var participant=MeetingVM!.Participants.FirstOrDefault(x => x.ParticipantId == e.ParticipantId);
@@ -709,8 +1102,6 @@ namespace TrechtoStreamSDK.Client.Services
                               participant.Connecting = false;
                               participant.Connected = true;
                               
-                              MeetingVM.IsJoining = MeetingVM.Participants.All(x => x.Connected);
-                              AppLog.Log($"Checking joining flag : {MeetingVM.IsJoining}");
                               OnMeetingLoaded?.Invoke(this, new EventArgs());
                     }
 
@@ -741,47 +1132,54 @@ namespace TrechtoStreamSDK.Client.Services
                                         ScreenVideoTrack = null;
                               }
                     }
+                    public async Task StopScreenShare()
+                    {
+                              MeetingVM!.MeetingParticipant.Screen = false;
+                              ScreenVideoProducerAvailable = false;
+                              OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+
+                              await InvokeMemberPresenting(false);
+                              await JSModule!.InvokeVoidAsync("StopScreenShare");
+                              await CloseScreenVideoTrack();
+
+                              if (ScreenAudioTrack is not null)
+                              {
+                                        await CloseTrack(ScreenAudioTrack);
+                                        await ScreenAudioTrack.DisposeAsync();
+                                        ScreenAudioTrack = null;
+                              }
+                              if (ScreenStream is not null)
+                              {
+                                        await CloseScreenStream();
+                                        await ScreenStream.DisposeAsync();
+                                        ScreenStream = null;
+                              }
+                    }
+                    public event EventHandler OnStreamWipe;
                     public async Task ReconnectMeetingSession() 
                     {
                               // await GetMeeting(string.Empty,MeetingVM.MeetingParticipant.Id);
                               //await JoinMeeting(string.Empty,MeetingVM.MeetingParticipant.Id);
+
                               if (MeetingVM!.IsWaitingRoom) 
                               {
                                         return;
                               }
-                              await CloseStreamsAndTracks();
+                              OnStreamWipe?.Invoke(this, EventArgs.Empty);
                               MeetingVM!.MemberTracks.Clear();
-                              AppLog.Log($"Reconnect camera 1 : {CameraVideoTrack}");
-                              AppLog.Log($"Reconnect screen 1 : {ScreenVideoTrack}");
-                              AppLog.Log($"Opened screen {JsonSerializer.Serialize(MeetingVM.MemberTracks.Where(x => x.ParticipantId == MeetingVM.MeetingParticipant.Id).ToList())}");
-                              if (MeetingVM.MeetingParticipant.Camera || MeetingVM.MeetingParticipant.Mic)
-                              {
-                                        AppLog.Log("Opening Media");
-                                        await OpenMedia();
-                                        if (MeetingVM.MeetingParticipant.Camera == false)
-                                        {
-                                                  await JSModule!.InvokeVoidAsync("ToggleStreamVideo", CameraStream);
-                                        }
-                                        if (MeetingVM.MeetingParticipant.Mic == false)
-                                        {
-                                                  await JSModule.InvokeVoidAsync("ToggleStreamAudio", CameraStream);
-                                        }
-                              }
-                              if (MeetingVM.MeetingParticipant.Screen)
-                              {
-                                        AppLog.Log("Opening screen");
-                                        await OpenScreen();
-                                        //  AppLog.Log($"Opened screen {JsonSerializer.Serialize(MeetingVM.MemberTracks.Where(x=>x.ParticipantId==MeetingVM.MeetingParticipant.Id).ToList())}");
-                              }
-                              AppLog.Log($"Reconnect camera : {CameraVideoTrack}");
-                              AppLog.Log($"Reconnect screen : {ScreenVideoTrack}");
                               await InvokeRestoreMeetingSession();
-                             
-                              await CloseAllProducers();
+                              await InvokeToggleMemberStream();
 
                               SendTransportAvailable = false;
                               RecvTransportAvailable = false;
                               VideoProducerAvailable = false;
+                              ScreenVideoProducerAvailable = false;
+                              await CloseAllProducersForReconnect();
+                              lock (ConsumerProducerRequestsLock)
+                              {
+                                        ConsumerProducerRequests.Clear();
+                                        ConsumerProducerRetryCounts.Clear();
+                              }
 
                               //return;
                               AppLog.Log(1);
@@ -796,41 +1194,47 @@ namespace TrechtoStreamSDK.Client.Services
                               //AppLog.Log(connection.State);
                               AppLog.Log(CameraVideoTrack);
                               AppLog.Log(ScreenVideoTrack);
-                           
-                         
+                              if (MeetingVM.MeetingParticipant.Screen)
+                              {
+                                        var screenTrackIsLive = ScreenStream is not null &&
+                                                  await JSModule!.InvokeAsync<bool>("HasLiveVideoTrack", ScreenStream);
+                                        if (!screenTrackIsLive)
+                                        {
+                                                  MeetingVM.MeetingParticipant.Screen = false;
+                                                  await InvokeMemberPresenting(false);
+                                                  await CloseScreenVideoTrack();
+                                                  if (ScreenStream is not null)
+                                                  {
+                                                            await ScreenStream.DisposeAsync();
+                                                            ScreenStream = null;
+                                                  }
+                                                  AppLog.Log("Screen share capture ended during reconnect and needs a new user share action.");
+                                        }
+                              }
                               AppLog.Log(5);
-                              await InvokeCreateSendTransport();
-                              AppLog.Log(6);
-                              await InvokeCreateRecvTransport();
+                              await InvokeRequestNewTransports();
                               AppLog.Log(7);
-                              
                               OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
-
-                          
 
                     }
 
-                    public async Task SwapTracks(string mode = "")
+                    public async Task<bool> SwapTracks(string mode = "")
                     {
 
-                              IJSObjectReference track = null;
-                             
-                              if (mode=="screen")
+                              IJSObjectReference? track = null;
+
+                              if (mode == "screen")
                               {
-                                        //await CloseCameraVideoTrack();
-                                        MeetingVM!.MeetingParticipant.Screen = true;
-                                        await  CloseCameraVideoTrack();
                                         if (ScreenVideoTrack is null)
                                         {
-                                                  await GetScreenShareMediaAsync();
+                                                  await StartScreenShareAsync();
                                                   if (ScreenVideoTrack is null)
                                                   {
-                                                            return;
+                                                            return false;
                                                   }
                                         }
-                                        
+
                                         track = ScreenVideoTrack;
-                                        await InvokeMemberPresenting(true);
                               }
                               else if (mode == "camera") 
                               {
@@ -844,8 +1248,15 @@ namespace TrechtoStreamSDK.Client.Services
                                                   await InvokeMemberPresenting(false);
                                                   await CloseScreenVideoTrack();
                                         }
-                                      
+                                       
                               }
+                              if (track is null)
+                              {
+                                        return false;
+                              }
+
+                              try
+                              {
                                         if (await HasVideoProducer())
                                         {
                                                   await SwapVideoProducerTrack(track);
@@ -853,8 +1264,34 @@ namespace TrechtoStreamSDK.Client.Services
                                         else
                                         {
                                                   await ProduceVideoTrack(track);
-                                        } 
-                    
+                                        }
+                              }
+                              catch
+                              {
+                                        if (mode == "screen")
+                                        {
+                                                  await StopScreenShare();
+                                        }
+
+                                        throw;
+                              }
+
+                              if (mode == "screen")
+                              {
+                                        if (!ScreenVideoProducerAvailable)
+                                        {
+                                                  await StopScreenShare();
+                                                  return false;
+                                        }
+
+                                        MeetingVM!.MeetingParticipant.Screen = true;
+                                        MeetingVM.MeetingParticipant.Camera = false;
+                                        await InvokeToggleMemberStream();
+                                        await InvokeMemberPresenting(true);
+                                        await CloseCameraVideoTrack();
+                              }
+
+                              return true;
                     }
                     public async Task ConnectChat() 
                     {
@@ -874,25 +1311,39 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public async Task ConnectionClosed(Exception e) 
                     {
-                              AppLog.Log("signalr connection closed");
+                              AppLog.Log("ConnectionClosed function invoked since disconnected completely ");
                               OnDisconnected?.Invoke(this, EventArgs.Empty);
                     }
                     public async Task ConnectionReconnected(string e) 
                     {
-                              AppLog.Log("Reconnected connection to signalr");
+                              AppLog.Log("Reconnected connection to server session");
                              
                               AppLog.Log("Executed ReconnectMeetingSession() after reconnect");
                               OnReconnected?.Invoke(this, EventArgs.Empty);
                               await ReconnectMeetingSession();
                     }
-                    public async Task ConnectionReconnecting(Exception e) 
+                    public async Task ConnectionReconnecting(Exception e)
                     {
+                              AppLog.Log($"SignalR automatic reconnect started. State={connection?.State}; error={e?.Message}");
+                              try
+                              {
+                                        if (JSModule is not null)
+                                        {
+                                                  await JSModule.InvokeVoidAsync("NotifySignalRReconnecting");
+                                        }
+                              }
+                              catch (Exception notificationError)
+                              {
+                                        AppLog.Log($"Could not dispatch browser reconnect notification: {notificationError.Message}");
+                              }
                               await NotifyMeetingDisconnect();
                               OnReconnecting?.Invoke(this, EventArgs.Empty);
+                              OnStreamWipe?.Invoke(this, EventArgs.Empty);
                     }
 
                     public async Task RequestMediaRecvTransport() 
                     {
+
                               await connection!.InvokeAsync("CreateParticipantTransport", new  ParticipantTransportRequest
                                         {
                                         MeetingId=MeetingVM!.Meeting.Id,
@@ -909,6 +1360,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         ParticipantId = MeetingVM.MeetingParticipant.Id
                               });
                     }
+                    public HubConnectionState SignalrConnectionState { get => connection is not null ? connection.State : HubConnectionState.Disconnected; }
                     public async Task SendMessage(string message)
                     {
                               if (connection!.State == HubConnectionState.Connected)
@@ -960,8 +1412,8 @@ namespace TrechtoStreamSDK.Client.Services
                                         {
                                                   //VideoEnabled= , 
                                                   //AudioEnabled=
-                                                  VideoEnabled = MeetingVM.MeetingParticipant.Camera,
-                                                  AudioEnabled = MeetingVM.MeetingParticipant.Mic
+                                                  VideoEnabled = MeetingVM!.MeetingParticipant.Camera,
+                                                  AudioEnabled = MeetingVM!.MeetingParticipant.Mic
                                         },
                                         MeetingId = MeetingVM.Meeting.Id,
                                         UserId = userid,
@@ -1124,11 +1576,15 @@ namespace TrechtoStreamSDK.Client.Services
                     {
                               await JSModule.InvokeVoidAsync("LeaveMeetingCleanup");
                     }
-                    public async Task OpenScreen()
+                    public async Task<bool> OpenScreen()
                     {
-                              await GetScreenShareMediaAsync();
+                              await StartScreenShareAsync();
+                              if (ScreenStream is null)
+                              {
+                                        return false;
+                              }
                               OnScreenStreamReady.Invoke(this, new ParticipantStreamArgs {Stream=ScreenStream });
-                              
+                              return true;
                     }
                     
                     public async Task OpenMedia(bool offset = true) 
@@ -1169,21 +1625,28 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task StreamUserMedia() 
                     {
-                              if (CameraStream is not null)
+                              if (MeetingVM!.MeetingParticipant.Camera && CameraVideoTrack is not null)
                               {
                                         AppLog.Log("StreamUserMedia()");
-                                      await ProduceVideoAsync(CameraStream);
-
-                                        AppLog.Log("Producing audio.....");
-                                        await ProduceAudioAsync(CameraStream);
+                                        await ProduceVideoTrack(CameraVideoTrack);
+                              }
+                              if (MeetingVM.MeetingParticipant.Mic && MicAudioTrack is not null)
+                              {
+                                        AppLog.Log("Producing microphone audio...");
+                                        await ProduceAudioTrack(MicAudioTrack);
                               }
                     }
                     public async Task StreamScreenMedia()
                     {
                               AppLog.Log("StreamScreenMedia()");
-                              if (ScreenStream is not null)
+                              if (MeetingVM!.MeetingParticipant.Screen &&
+                                        ScreenStream is not null &&
+                                        await JSModule!.InvokeAsync<bool>("HasLiveVideoTrack", ScreenStream))
                               {
-                                        await ProduceVideoAsync(ScreenStream);
+                                        if (ScreenVideoTrack is not null)
+                                        {
+                                                  await ProduceVideoTrack(ScreenVideoTrack);
+                                        }
                                         await ProduceAudioAsync(ScreenStream);
                               }
                     }

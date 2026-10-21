@@ -1,0 +1,44 @@
+﻿@inherits LayoutComponentBase
+
+
+            @Body
+
+
+<div id="blazor-error-ui" data-nosnippet class="fixed inset-0 z-50">
+          <!-- Backdrop -->
+          <div class="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity" ></div>
+          <!-- Modal Content -->
+          <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-large shadow-2xl p-6 border border-neutral-100 animate-in fade-in zoom-in duration-200">
+
+                    <div class="bg-white p-8 rounded-lg text-center w-full max-w-sm">
+                              <div class="flex items-center justify-center w-24 h-24 rounded-xl mx-auto mb-4 bg-ThemeColorD rounded-full p-4">
+                                        <!--dotlottie-player class="w-20 h-20 place-self-center content-center object-center" src="@(NavigationManager.BaseUri + "/assets/animations/internet_animation.json")" autoplay loop></dotlottie-player-->
+                                        <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rounded-md content-center object-center place-self-center w-16 w-16 lucide text-ThemeColorA bg-primary-100 lucide-triangle-alert-icon lucide-triangle-alert"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
+
+                              </div>
+                              <h2 class="text-xl text-ThemeColorA poppins-bold mb-2 ">Application error </h2>
+                              <p class="mb-6 poppins-regular text-black"> An unhandled error has occurred.</p>
+                          
+                              <button id="refresh-button" class="poppins-regular bg-ThemeColorA p-2  text-white rounded rounded-md content-center " onclick=" window.location.reload()">
+                                                  Refresh
+                                        </button>
+                              
+                    </div>
+          </div>
+
+</div>
+
+@* <div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div> *@
+@code
+{
+  [Inject]
+          NavigationManager NavigationManager { get; set; }
+          public void RefreshPage()
+          {
+                    NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+          }
+}

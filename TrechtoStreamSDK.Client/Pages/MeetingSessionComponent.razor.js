@@ -838,7 +838,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		e.encodings ||= [];
 		for (let t of e.encodings) O(t);
 		if (e.rtcp && typeof e.rtcp != "object") throw TypeError("params.rtcp is not an object");
-		e.rtcp ||= {}, k(e.rtcp);
+		e.rtcp ||= {}, ee(e.rtcp);
 	}
 	function d(e) {
 		if (typeof e != "object") throw TypeError("params is not an object");
@@ -857,8 +857,8 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			headerExtensions: []
 		};
 		if (n) for (let n of e.codecs ?? []) {
-			if (j(n)) continue;
-			let e = (t.codecs ?? []).find((e) => M(e, n, {
+			if (A(n)) continue;
+			let e = (t.codecs ?? []).find((e) => j(e, n, {
 				strict: !0,
 				modify: !0
 			}));
@@ -874,13 +874,13 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				remoteRtxPayloadType: void 0,
 				localParameters: n.parameters ?? {},
 				remoteParameters: e.parameters ?? {},
-				rtcpFeedback: P(n, e)
+				rtcpFeedback: N(n, e)
 			};
 			r.codecs.push(i);
 		}
 		else for (let n of t.codecs ?? []) {
-			if (j(n)) continue;
-			let t = (e.codecs ?? []).find((e) => M(e, n, {
+			if (A(n)) continue;
+			let t = (e.codecs ?? []).find((e) => j(e, n, {
 				strict: !0,
 				modify: !0
 			}));
@@ -896,16 +896,16 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				remoteRtxPayloadType: void 0,
 				localParameters: t.parameters ?? {},
 				remoteParameters: n.parameters ?? {},
-				rtcpFeedback: P(t, n)
+				rtcpFeedback: N(t, n)
 			};
 			r.codecs.push(i);
 		}
 		for (let n of r.codecs) {
-			let r = e.codecs.find((e) => j(e) && e.parameters?.apt === n.localPayloadType), i = t.codecs.find((e) => j(e) && e.parameters?.apt === n.remotePayloadType);
+			let r = e.codecs.find((e) => A(e) && e.parameters?.apt === n.localPayloadType), i = t.codecs.find((e) => A(e) && e.parameters?.apt === n.remotePayloadType);
 			r && i && (n.localRtxPayloadType = r.preferredPayloadType, n.remoteRtxPayloadType = i.preferredPayloadType);
 		}
 		for (let n of t.headerExtensions) {
-			let t = e.headerExtensions.find((e) => N(e, n));
+			let t = e.headerExtensions.find((e) => M(e, n));
 			if (!t) continue;
 			let i = {
 				kind: n.kind,
@@ -934,13 +934,13 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return r;
 	}
 	function p(e) {
-		return A({
+		return k({
 			direction: "recvonly",
 			extendedRtpCapabilities: e
 		});
 	}
 	function m(e) {
-		return A({
+		return k({
 			direction: "sendonly",
 			extendedRtpCapabilities: e
 		});
@@ -1032,10 +1032,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	}
 	function v(e, t) {
 		let n = [];
-		if (!t) n.push(e[0]), j(e[1]) && n.push(e[1]);
+		if (!t) n.push(e[0]), A(e[1]) && n.push(e[1]);
 		else {
-			for (let r = 0; r < e.length; ++r) if (M(e[r], t, { strict: !0 })) {
-				n.push(e[r]), j(e[r + 1]) && n.push(e[r + 1]);
+			for (let r = 0; r < e.length; ++r) if (j(e[r], t, { strict: !0 })) {
+				n.push(e[r]), A(e[r + 1]) && n.push(e[r + 1]);
 				break;
 			}
 			if (n.length === 0) throw TypeError("no matching codec found");
@@ -1128,12 +1128,12 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		if (e.rtx && typeof e.rtx.ssrc != "number") throw TypeError("missing encoding.rtx.ssrc");
 		if ((!e.dtx || typeof e.dtx != "boolean") && (e.dtx = !1), e.scalabilityMode && typeof e.scalabilityMode != "string") throw TypeError("invalid encoding.scalabilityMode");
 	}
-	function k(e) {
+	function ee(e) {
 		if (typeof e != "object") throw TypeError("rtcp is not an object");
 		if (e.cname && typeof e.cname != "string") throw TypeError("invalid rtcp.cname");
 		(!e.reducedSize || typeof e.reducedSize != "boolean") && (e.reducedSize = !0);
 	}
-	function A({ direction: e, extendedRtpCapabilities: t }) {
+	function k({ direction: e, extendedRtpCapabilities: t }) {
 		let n = {
 			codecs: [],
 			headerExtensions: []
@@ -1172,10 +1172,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		return n;
 	}
-	function j(e) {
+	function A(e) {
 		return e ? /.+\/rtx$/i.test(e.mimeType) : !1;
 	}
-	function M(e, t, { strict: n = !1, modify: r = !1 } = {}) {
+	function j(e, t, { strict: n = !1, modify: r = !1 } = {}) {
 		let a = e.mimeType.toLowerCase();
 		if (a !== t.mimeType.toLowerCase() || e.clockRate !== t.clockRate || e.channels !== t.channels) return !1;
 		switch (a) {
@@ -1197,10 +1197,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		return !0;
 	}
-	function N(e, t) {
+	function M(e, t) {
 		return !(e.kind && t.kind && e.kind !== t.kind || e.uri !== t.uri);
 	}
-	function P(e, t) {
+	function N(e, t) {
 		let n = [];
 		for (let r of e.rtcpFeedback ?? []) {
 			let e = (t.rtcpFeedback ?? []).find((e) => e.type === r.type && (e.parameter === r.parameter || !e.parameter && !r.parameter));
@@ -1711,7 +1711,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		}
 	};
-})), k = /* @__PURE__ */ o(((e) => {
+})), ee = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -2171,7 +2171,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		}
 	};
-})), A = /* @__PURE__ */ o(((e, t) => {
+})), k = /* @__PURE__ */ o(((e, t) => {
 	var n = t.exports = {
 		v: [{
 			name: "version",
@@ -2606,7 +2606,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			e.reg ||= /(.*)/, e.format ||= "%s";
 		});
 	});
-})), j = /* @__PURE__ */ o(((e) => {
+})), A = /* @__PURE__ */ o(((e) => {
 	var t = function(e) {
 		return String(Number(e)) === e ? Number(e) : e;
 	}, n = function(e, n, r, i) {
@@ -2617,7 +2617,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		e.push && !t[e.push] ? t[e.push] = [] : i && !t[e.name] && (t[e.name] = {});
 		var a = e.push ? {} : i ? t[e.name] : t;
 		n(r.match(e.reg), a, e.names, e.name), e.push && t[e.push].push(a);
-	}, i = A(), a = RegExp.prototype.test.bind(/^([a-z])=(.*)/);
+	}, i = k(), a = RegExp.prototype.test.bind(/^([a-z])=(.*)/);
 	e.parse = function(e) {
 		var t = {}, n = [], o = t;
 		return e.split(/(\r\n|\r|\n)/).filter(a).forEach(function(e) {
@@ -2662,8 +2662,8 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		});
 	};
-})), M = /* @__PURE__ */ o(((e, t) => {
-	var n = A(), r = /%[sdv%]/g, i = function(e) {
+})), j = /* @__PURE__ */ o(((e, t) => {
+	var n = k(), r = /%[sdv%]/g, i = function(e) {
 		var t = 1, n = arguments, i = n.length;
 		return e.replace(r, function(e) {
 			if (t >= i) return e;
@@ -2724,10 +2724,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		}), c.join("\r\n") + "\r\n";
 	};
+})), M = /* @__PURE__ */ o(((e) => {
+	var t = A(), n = j();
+	e.grammar = k(), e.write = n, e.parse = t.parse, e.parseParams = t.parseParams, e.parseFmtpConfig = t.parseFmtpConfig, e.parsePayloads = t.parsePayloads, e.parseRemoteCandidates = t.parseRemoteCandidates, e.parseImageAttributes = t.parseImageAttributes, e.parseSimulcastStreamList = t.parseSimulcastStreamList;
 })), N = /* @__PURE__ */ o(((e) => {
-	var t = j(), n = M();
-	e.grammar = A(), e.write = n, e.parse = t.parse, e.parseParams = t.parseParams, e.parseFmtpConfig = t.parseFmtpConfig, e.parsePayloads = t.parsePayloads, e.parseRemoteCandidates = t.parseRemoteCandidates, e.parseImageAttributes = t.parseImageAttributes, e.parseSimulcastStreamList = t.parseSimulcastStreamList;
-})), P = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.parse = n;
 	var t = /* @__PURE__ */ RegExp("^[LS]([1-9]\\d{0,1})T([1-9]\\d{0,1})");
 	function n(e) {
@@ -2740,7 +2740,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			temporalLayers: 1
 		};
 	}
-})), ee = /* @__PURE__ */ o(((e) => {
+})), te = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -2775,7 +2775,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.RemoteOfferMediaSection = e.RemoteAnswerMediaSection = e.RemoteMediaSection = void 0;
-	var i = r(N()), a = r(_()), o = class {
+	var i = r(M()), a = r(_()), o = class {
 		_mediaObject;
 		constructor({ iceParameters: e, iceCandidates: t, dtlsParameters: n }) {
 			if (this._mediaObject = {
@@ -3009,7 +3009,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		if (!t) throw TypeError("invalid codec.mimeType");
 		return t[2];
 	}
-})), F = /* @__PURE__ */ o(((e) => {
+})), P = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -3044,7 +3044,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.RemoteSdp = void 0;
-	var i = r(N()), a = p(), o = ee(), s = z(), c = ["av1", "h264"], l = new a.Logger("RemoteSdp");
+	var i = r(M()), a = p(), o = te(), s = ge(), c = ["av1", "h264"], l = new a.Logger("RemoteSdp");
 	e.RemoteSdp = class {
 		_iceParameters;
 		_iceCandidates;
@@ -3207,7 +3207,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this._dtlsParameters && (this._sdpObject.groups[0].mids = this._mediaSections.filter((e) => !e.closed).map((e) => e.mid).join(" "));
 		}
 	};
-})), I = /* @__PURE__ */ o(((e) => {
+})), F = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -3242,7 +3242,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.extractRtpCapabilities = a, e.extractDtlsParameters = o, e.getCname = s, e.applyCodecParameters = c, e.addHeaderExtension = l;
-	var i = r(N());
+	var i = r(M());
 	function a({ sdpObject: e }) {
 		let t = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ new Map();
 		for (let r of e.media) {
@@ -3354,7 +3354,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			value: n
 		});
 	}
-})), L = /* @__PURE__ */ o(((e) => {
+})), I = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.getRtpEncodings = t, e.addLegacySimulcast = n;
 	function t({ offerMediaObject: e, codecs: t }) {
 		let n = /* @__PURE__ */ new Set();
@@ -3420,7 +3420,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			});
 		}
 	}
-})), R = /* @__PURE__ */ o(((e) => {
+})), L = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.addNackSupportForOpus = t, e.addHeaderExtensionSupport = n, e.getMsidStreamIdAndTrackId = r;
 	function t(e) {
 		for (let t of e.codecs ?? []) (t.mimeType.toLowerCase() === "audio/opus" || t.mimeType.toLowerCase() === "audio/multiopus") && !t.rtcpFeedback?.some((e) => e.type === "nack" && !e.parameter) && (t.rtcpFeedback ||= [], t.rtcpFeedback.push({ type: "nack" }));
@@ -3459,7 +3459,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			msidTrackId: void 0
 		};
 	}
-})), te = /* @__PURE__ */ o(((e) => {
+})), ne = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -3494,7 +3494,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Chrome111 = void 0;
-	var i = r(N()), a = h(), o = p(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("Chrome111"), v = "Chrome111";
+	var i = r(M()), a = h(), o = p(), s = r(b()), c = g(), l = N(), u = P(), d = r(F()), f = r(I()), m = r(L()), _ = new o.Logger("Chrome111"), v = "Chrome111";
 	e.Chrome111 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
@@ -3986,7 +3986,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), ne = /* @__PURE__ */ o(((e) => {
+})), re = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -4021,7 +4021,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Chrome74 = void 0;
-	var i = r(N()), a = p(), o = h(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new a.Logger("Chrome74"), v = "Chrome74";
+	var i = r(M()), a = p(), o = h(), s = r(b()), c = g(), l = N(), u = P(), d = r(F()), f = r(I()), m = r(L()), _ = new a.Logger("Chrome74"), v = "Chrome74";
 	e.Chrome74 = class e extends o.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
@@ -4496,7 +4496,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), re = /* @__PURE__ */ o(((e) => {
+})), ie = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -4531,7 +4531,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Firefox120 = void 0;
-	var i = r(N()), a = h(), o = p(), s = g(), c = r(b()), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("Firefox120"), v = "Firefox120";
+	var i = r(M()), a = h(), o = p(), s = g(), c = r(b()), l = N(), u = P(), d = r(F()), f = r(I()), m = r(L()), _ = new o.Logger("Firefox120"), v = "Firefox120";
 	e.Firefox120 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
@@ -5014,7 +5014,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), ie = /* @__PURE__ */ o(((e) => {
+})), ae = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -5049,7 +5049,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Safari12 = void 0;
-	var i = r(N()), a = h(), o = p(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("Safari12"), v = "Safari12";
+	var i = r(M()), a = h(), o = p(), s = r(b()), c = g(), l = N(), u = P(), d = r(F()), f = r(I()), m = r(L()), _ = new o.Logger("Safari12"), v = "Safari12";
 	e.Safari12 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
@@ -5531,7 +5531,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), ae = /* @__PURE__ */ o(((e) => {
+})), oe = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -5566,7 +5566,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.ReactNative106 = void 0;
-	var i = r(N()), a = h(), o = p(), s = r(b()), c = g(), l = P(), u = F(), d = r(I()), f = r(L()), m = r(R()), _ = new o.Logger("ReactNative106"), v = "ReactNative106";
+	var i = r(M()), a = h(), o = p(), s = r(b()), c = g(), l = N(), u = P(), d = r(F()), f = r(I()), m = r(L()), _ = new o.Logger("ReactNative106"), v = "ReactNative106";
 	e.ReactNative106 = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_direction;
@@ -6052,7 +6052,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._direction !== "recv") throw Error("method can just be called for handlers with \"recv\" direction");
 		}
 	};
-})), oe = /* @__PURE__ */ o(((e) => {
+})), se = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -6087,7 +6087,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.Device = void 0, e.detectDevice = x, e.detectDeviceAsync = S;
-	var i = p(), a = h(), o = g(), s = r(_()), c = r(b()), l = k(), u = te(), d = ne(), f = re(), m = ie(), v = ae(), y = new i.Logger("Device");
+	var i = p(), a = h(), o = g(), s = r(_()), c = r(b()), l = ee(), u = ne(), d = re(), f = ie(), m = ae(), v = oe(), y = new i.Logger("Device");
 	function x(e, t) {
 		return y.debug("detectDevice()"), !e && typeof navigator == "object" && (e = navigator.userAgent), !t && typeof navigator == "object" && (t = navigator.userAgentData), C(e, t);
 	}
@@ -6262,7 +6262,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			y.warn("detectDeviceImpl() | unsupported iOS Safari based browser/version");
 			return;
 		}
-		if (A()) {
+		if (k()) {
 			if (typeof RTCPeerConnection < "u" && typeof RTCRtpTransceiver < "u") return y.debug("detectDeviceImpl() | using ReactNative106 handler"), "ReactNative106";
 			y.warn("detectDeviceImpl() | unsupported react-native-webrtc version without RTCPeerConnection or RTCRtpTransceiver, forgot to call registerGlobals() on it?");
 			return;
@@ -6274,7 +6274,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			y.debug("getChromiumMajorVersion() | this is iOS => undefined");
 			return;
 		}
-		if (A()) {
+		if (k()) {
 			y.debug("getChromiumMajorVersion() | this is React-Native => undefined");
 			return;
 		}
@@ -6297,7 +6297,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			y.debug("getFirefoxMajorVersion() | this is iOS => undefined");
 			return;
 		}
-		if (A()) {
+		if (k()) {
 			y.debug("getFirefoxMajorVersion() | this is React-Native => undefined");
 			return;
 		}
@@ -6313,7 +6313,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			y.debug("getMacOSWebKitMajorVersion() | this is iOS => undefined");
 			return;
 		}
-		if (A()) {
+		if (k()) {
 			y.debug("getMacOSWebKitMajorVersion() | this is React-Native => undefined");
 			return;
 		}
@@ -6333,7 +6333,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			y.debug("getIOSWebKitMajorVersion() | this is not iOS => undefined");
 			return;
 		}
-		if (A()) {
+		if (k()) {
 			y.debug("getIOSWebKitMajorVersion() | this is React-Native => undefined");
 			return;
 		}
@@ -6347,10 +6347,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	function O(e, t) {
 		return y.debug("isIOS()"), t?.platform === "iOS" ? (y.debug("isIOS() | this is iOS based on NavigatorUAData.platform => true"), !0) : t?.platform ? (y.debug("isIOS() | this is not iOS based on NavigatorUAData.platform => false"), !1) : e && /iPad|iPhone|iPod/.test(e) ? (y.debug("isIOS() | this is iOS based on User-Agent => true"), !0) : typeof navigator == "object" && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1 ? (y.debug("isIOS() | this is iPadOS 13+ based on User-Agent => true"), !0) : (y.debug("isIOS() | this is not iOS => false"), !1);
 	}
-	function A() {
+	function k() {
 		return y.debug("isReactNative()"), typeof navigator == "object" && navigator.product === "ReactNative" ? (y.debug("isReactNative() | this is React-Native based on navigator.product"), !0) : (y.debug("isReactNative() | this is not React-Native => false"), !1);
 	}
-})), se = /* @__PURE__ */ o(((e) => {
+})), ce = /* @__PURE__ */ o(((e) => {
 	for (var t = 256, n = [], r; t--;) n[t] = (t + 256).toString(16).substring(1);
 	function i() {
 		var e = 0, i, a = "";
@@ -6362,7 +6362,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return t++, a;
 	}
 	e.v4 = i;
-})), ce = /* @__PURE__ */ o(((e) => {
+})), le = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeEventTarget = void 0, e.FakeEventTarget = class {
 		listeners = {};
 		addEventListener(e, t, n) {
@@ -6391,7 +6391,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return !e.defaultPrevented;
 		}
 	};
-})), le = /* @__PURE__ */ o(((e) => {
+})), ue = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeEvent = void 0, e.FakeEvent = class {
 		NONE = 0;
 		CAPTURING_PHASE = 1;
@@ -6423,14 +6423,14 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		}
 		initEvent(e, t, n) {}
 	};
-})), ue = /* @__PURE__ */ o(((e) => {
+})), de = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.clone = t;
 	function t(e) {
 		if (e !== void 0) return Number.isNaN(e) ? NaN : typeof structuredClone == "function" ? structuredClone(e) : JSON.parse(JSON.stringify(e));
 	}
-})), de = /* @__PURE__ */ o(((e) => {
+})), fe = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeMediaStreamTrack = void 0;
-	var t = se(), n = ce(), r = le(), i = ue();
+	var t = ce(), n = le(), r = ue(), i = de();
 	e.FakeMediaStreamTrack = class e extends n.FakeEventTarget {
 		#e;
 		#t;
@@ -6561,7 +6561,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			this.#a && (this.#a = !1, this.dispatchEvent(new r.FakeEvent("unmute")));
 		}
 	};
-})), fe = /* @__PURE__ */ o(((e) => {
+})), pe = /* @__PURE__ */ o(((e) => {
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeEventTarget = void 0, e.FakeEventTarget = class {
 		listeners = {};
 		addEventListener(e, t, n) {
@@ -6590,7 +6590,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return !e.defaultPrevented;
 		}
 	};
-})), pe = /* @__PURE__ */ o(((e) => {
+})), me = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -6625,7 +6625,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		};
 	})();
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.FakeHandler = void 0;
-	var i = de(), a = h(), o = p(), s = r(_()), c = r(b()), l = g(), u = fe(), d = new o.Logger("FakeHandler"), f = "FakeHandler";
+	var i = fe(), a = h(), o = p(), s = r(_()), c = r(b()), l = g(), u = pe(), d = new o.Logger("FakeHandler"), f = "FakeHandler";
 	e.FakeHandler = class e extends a.EnhancedEventEmitter {
 		_closed = !1;
 		_fakeParameters;
@@ -6887,7 +6887,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			if (this._readyState !== "open") throw new l.InvalidStateError("not open");
 		}
 	};
-})), me = /* @__PURE__ */ o(((e) => {
+})), he = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -7573,7 +7573,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			})
 		};
 	}
-})), z = /* @__PURE__ */ o(((e) => {
+})), ge = /* @__PURE__ */ o(((e) => {
 	var t = e && e.__createBinding || (Object.create ? (function(e, t, n, r) {
 		r === void 0 && (r = n);
 		var i = Object.getOwnPropertyDescriptor(t, n);
@@ -7610,7 +7610,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return e && e.__esModule ? e : { default: e };
 	};
 	Object.defineProperty(e, "__esModule", { value: !0 }), e.debug = e.testFakeParameters = e.FakeHandler = e.enhancedEvents = e.ortc = e.parseScalabilityMode = e.detectDeviceAsync = e.detectDevice = e.Device = e.version = e.types = void 0, e.debug = i(d()).default, e.types = r(f()), e.version = "3.21.0";
-	var a = oe();
+	var a = se();
 	Object.defineProperty(e, "Device", {
 		enumerable: !0,
 		get: function() {
@@ -7627,23 +7627,21 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return a.detectDeviceAsync;
 		}
 	});
-	var o = P();
+	var o = N();
 	Object.defineProperty(e, "parseScalabilityMode", {
 		enumerable: !0,
 		get: function() {
 			return o.parse;
 		}
 	}), e.ortc = r(b()), e.enhancedEvents = r(h());
-	var s = pe();
+	var s = me();
 	Object.defineProperty(e, "FakeHandler", {
 		enumerable: !0,
 		get: function() {
 			return s.FakeHandler;
 		}
-	}), e.testFakeParameters = r(me());
-})), B = /* @__PURE__ */ c(z()), V = null, H = null, U = null, W = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Map(), K = null, q = null;
-Y();
-var he = [
+	}), e.testFakeParameters = r(he());
+})), R = /* @__PURE__ */ c(ge()), z = null, B = null, V = null, H = /* @__PURE__ */ new Map(), U = /* @__PURE__ */ new Map(), W = !1, G = null, K = /* @__PURE__ */ new Set(), q = null, _e = null, ve = 0, J = /* @__PURE__ */ new Map(), ye = [
 	{ urls: "stun:relay1.expressturn.com:3478" },
 	{
 		urls: "turn:relay17.expressturn.com:3478?transport=tcp",
@@ -7661,29 +7659,91 @@ var he = [
 		credential: "wyl/NC8MHDy6TBmZfvfSVRdUswM="
 	}
 ];
-console.log(B);
-function ge() {
-	let e = Notification.permission;
-	(e === "default" || e === "granted") && new Notification("Internet disconected!", { body: "You have been disconnected from the internet." });
+let pendingSendTransportPromise = null, sendTransportReadyWaiter = null;
+function ResolveSendTransportWaiter(transport) {
+ if (!sendTransportReadyWaiter) return;
+ const waiter = sendTransportReadyWaiter;
+ sendTransportReadyWaiter = null;
+ clearTimeout(waiter.timeout);
+ waiter.resolve(transport);
 }
-function J() {
-	let e = Notification.permission;
-	(e === "default" || e === "granted") && new Notification("Connected to the Internet !", { body: "You have been reconnected from the internet." });
+function RejectSendTransportWaiter(error) {
+ if (!sendTransportReadyWaiter) return;
+ const waiter = sendTransportReadyWaiter;
+ sendTransportReadyWaiter = null;
+ clearTimeout(waiter.timeout);
+ waiter.reject(error);
 }
-var _e = () => {
+function be() {
+	let e = H.get("video");
+	if (!G || !e) return !1;
+	for (let t of e.values()) if (t.track && t.track.id === G) return !0;
+	return !1;
+}
+function Y(e) {
+	let t = H.get("video");
+	t && (t.delete(e.id), t.size === 0 && H.delete("video"));
+}
+function X(e) {
+	let t = H.get("audio");
+	t && (t.delete(e.id), t.size === 0 && H.delete("audio"));
+}
+function xe(e) {
+	H.has("audio") || H.set("audio", /* @__PURE__ */ new Map()), H.get("audio").set(e.id, e), e.on("close", async () => {
+		X(e), W || await q.invokeMethodAsync("NotifyServerProducerStopped", e.id, "audio");
+	});
+}
+function Se(e, t) {
+	let n = H.get(e);
+	if (!n) return null;
+	for (let e of n.values()) if (e.track && e.track.id === t) return e;
+	return null;
+}
+async function Z() {
+	await q.invokeMethodAsync("SetScreenVideoProducerAvailability", be());
+}
+function Ce(e, t, errorMessage = null) {
+	let n = J.get(e);
+	if (!n) return;
+	clearTimeout(n.timeout);
+	J.delete(e);
+	if (errorMessage) n.reject(new Error(errorMessage));
+	else n.resolve(t);
+}
+console.log(R);
+function we() {
+	typeof Notification > "u" || Notification.permission !== "granted" || new Notification("Internet disconnected!", { body: "You have been disconnected from the internet." });
+}
+function Te() {
+	if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+	try { new Notification("Connected to the Internet!", { body: "You have been reconnected to the internet." }); } catch (e) { console.debug("Could not show the reconnection notification:", e); }
+}
+function ReconnectingNotify() {
+	let title = "Reconnecting to meeting", body = "Your meeting connection was interrupted. Trying to reconnect…";
+	try { window.dispatchEvent(new CustomEvent("trechto:signalr-reconnecting", { detail: { title, body } })); } catch {}
+	if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+		try { new Notification(title, { body, tag: "trechto-signalr-reconnecting", renotify: false }); } catch (e) { console.debug("Could not show the reconnecting notification:", e); }
+	}
+}
+var Ee = () => {
+	if (typeof Notification !== "undefined" && Notification.permission === "default") De().catch(() => {});
 	window.addEventListener("offline", async () => {
-		K && await K.invokeMethodAsync("OnOffline");
+		q && await q.invokeMethodAsync("OnOffline");
 	}), window.addEventListener("online", async () => {
-		K && (await K.invokeMethodAsync("OnOnline"), J());
+		q && (await q.invokeMethodAsync("OnOnline"), Te());
 	});
 };
-function Y() {
-	Notification.requestPermission().then().catch((e) => console.error(" error requesting notification permission: ", e));
+async function De() {
+	if (!(typeof Notification > "u" || typeof Notification.requestPermission != "function")) try {
+		return await Notification.requestPermission();
+	} catch (e) {
+		console.error("Error requesting notification permission:", e);
+	}
 }
-function ve(e) {}
-function ye(e) {}
-function be() {}
-function X(e) {
+function Oe(e) {}
+function ke(e) {}
+function Ae() {}
+function Q(e) {
 	if (typeof e == "string") return e;
 	let t = e.name, n = e.message || "";
 	switch (t) {
@@ -7700,38 +7760,38 @@ function X(e) {
 		default: return n || `Media error: ${t || "unknown"}`;
 	}
 }
-function xe(e) {
+function je(e) {
 	let t = document.getElementById("videoElement");
 	t != null && (t.srcObject = e, t.play());
 }
 window.addEventListener("beforeunload", async function(e) {
-	await K.invokeMethodAsync("OnBeforePageUnload") && (e.preventDefault(), e.returnValue = "");
+	await q.invokeMethodAsync("OnBeforePageUnload") && (e.preventDefault(), e.returnValue = "");
 });
-async function Se(e = !0, t = !0) {
+async function Me(e = !0, t = !0) {
 	try {
 		var n = await navigator.mediaDevices.getUserMedia({
 			video: t !== !1 && {
-				width: { ideal: 1920 },
-				height: { ideal: 1080 },
+				width: { ideal: 1280 },
+				height: { ideal: 720 },
 				frameRate: {
 					ideal: 30,
-					max: 60
+					max: 30
 				}
 			},
 			audio: e
 		});
-		for (var r of n.getAudioTracks()) r.onended += async () => {
-			await K.invokeMethodAsync("OnScreenAudioTrackEnded");
-		};
-		for (var r of n.getVideoTracks()) r.onended += async () => {
-			await K.invokeMethodAsync("OnScreenVideoTrackEnded");
-		};
-		await $(n), await K.invokeMethodAsync("LoadUserStream", n);
+		for (var r of n.getAudioTracks()) r.addEventListener("ended", async () => {
+			await q.invokeMethodAsync("OnUserTrackDisposed", "audio", r.id);
+		});
+		for (var r of n.getVideoTracks()) r.addEventListener("ended", async () => {
+			await q.invokeMethodAsync("OnCloseCameraJS", r.id), await q.invokeMethodAsync("OnUserTrackDisposed", "video", r.id);
+		});
+		await $(n), await q.invokeMethodAsync("LoadUserStream", n);
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", X(e), "camera | mic");
+		await q.invokeMethodAsync("OnDeviceError", Q(e), "camera | mic");
 	}
 }
-async function Ce() {
+async function Ne() {
 	try {
 		var e = await navigator.mediaDevices.getDisplayMedia({
 			video: {
@@ -7740,68 +7800,94 @@ async function Ce() {
 			},
 			audio: !0
 		});
-		for (var t of e.getAudioTracks()) t.onended += async () => {
-			await K.invokeMethodAsync("OnScreenAudioTrackEnded");
-		}, await K.invokeMethodAsync("LoadScreenAudioTrack", DotNet.createJSObjectReference(t));
-		for (var t of e.getVideoTracks()) t.onended += async () => {
-			await K.invokeMethodAsync("OnScreenVideoTrackEnded"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", t.id);
-		}, await K.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(t));
-		await $(e), await K.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
+		for (var t of e.getAudioTracks()) K.add(t.id), t.addEventListener("ended", async () => {
+			await Ge(t.id);
+		}), await q.invokeMethodAsync("LoadScreenAudioTrack", DotNet.createJSObjectReference(t));
+		for (var t of e.getVideoTracks()) G = t.id, await q.invokeMethodAsync("SetScreenVideoProducerAvailability", !1), t.addEventListener("ended", async () => {
+			await q.invokeMethodAsync("OnScreenVideoTrackEnded"), await q.invokeMethodAsync("OnUserTrackDisposed", "video", t.id);
+		}), await q.invokeMethodAsync("LoadScreenVideoTrack", DotNet.createJSObjectReference(t));
+		await $(e), await q.invokeMethodAsync("LoadScreenStream", DotNet.createJSObjectReference(e));
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", X(e), "screen"), await K.invokeMethodAsync("SetFailedScreenShareState");
+		await q.invokeMethodAsync("OnDeviceError", Q(e), "screen"), await q.invokeMethodAsync("SetFailedScreenShareState");
 	}
 }
-function we(e) {}
-function Te() {
-	return W.has("video");
+function Pe(e) {}
+function Fe() {
+	return H.has("video");
 }
-function Ee() {
-	return W.has("audio");
+function Ie() {
+	return H.has("audio");
 }
-function De(e) {
+function Le(e) {
 	return !!document.getElementById(`video-${e}`);
 }
-function Oe(e, t) {
+function Re(e, t) {
 	if (e) for (var n of e.getAudioTracks()) n.enabled = t;
-	console.log("send transport :", H), console.log("recv transport :", U);
+	console.log("send transport :", B), console.log("recv transport :", V);
 }
-function ke(e) {
+function ze(e) {
 	if (e) for (var t of e.getAudioTracks()) t.enabled = !t.enabled;
 }
-function Ae(e) {
+function Be(e) {
 	if (e) for (var t of e.getVideoTracks()) t.enabled = !t.enabled;
 }
-async function je(e, t) {
+async function Ve(e, t) {
 	if (e) for (var n of e.getVideoTracks()) n.enabled = t;
 }
-async function Me() {
-	if (W.has("video")) {
-		var e = W.get("video");
+async function He(e, t) {
+	e && e.readyState === "live" && (e.enabled = t);
+}
+async function Ue() {
+	if (H.has("video")) {
+		var e = H.get("video");
+		for (let [t, n] of e.entries()) n.close(), e.delete(t);
+		H.delete("video");
+	}
+	await q.invokeMethodAsync("SetVideoProducerAvailability", !1), await q.invokeMethodAsync("SetScreenVideoProducerAvailability", !1);
+}
+async function We() {
+	let e = new Set([G, ...K].filter(Boolean)), t = [], n = W;
+	W = !0;
+	try {
+		for (let n of ["video", "audio"]) {
+			let r = H.get(n);
+			if (r) for (let i of [...r.values()]) i.track && e.has(i.track.id) && (t.push({
+				id: i.id,
+				kind: n
+			}), i.close(), n === "video" ? Y(i) : X(i));
+		}
+	} finally {
+		W = n;
+	}
+	G = null, K.clear(), await q.invokeMethodAsync("SetScreenVideoProducerAvailability", !1);
+	for (let e of t) await q.invokeMethodAsync("NotifyServerProducerStopped", e.id, e.kind);
+}
+async function Ge(e) {
+	let t = Se("audio", e);
+	t && (t.close(), X(t));
+}
+async function Ke() {
+	if (H.has("audio")) {
+		var e = H.get("audio");
 		for (let [t, n] of e.entries()) n.close(), e.delete(t);
 	}
 }
-async function Ne() {
-	if (W.has("audio")) {
-		var e = W.get("audio");
-		for (let [t, n] of e.entries()) n.close(), e.delete(t);
-	}
-}
-async function Pe(e) {
+async function qe(e) {
 	if (console.log("new track to be swaped ", e), !e || e.readyState === "ended") {
 		console.warn("Track is ended or invalid");
 		return;
 	}
-	let t = W.get("video").entries().next().value;
+	let t = H.get("video").entries().next().value;
 	if (t) {
 		let [n, r] = t;
 		if (console.log(n, r), r.closed) {
-			console.warn("Producer is already closed."), await st(e);
+			console.warn("Producer is already closed."), await Ct(e);
 			return;
 		}
-		return await r.replaceTrack({ track: e }), !0;
+		return await r.replaceTrack({ track: e }), await Z(), !0;
 	}
 }
-async function Fe(e, t, n = null, r = null) {
+async function Je(e, t, n = null, r = null) {
 	console.log(r, n, e, t);
 	var i = new MediaStream();
 	try {
@@ -7822,37 +7908,37 @@ async function Fe(e, t, n = null, r = null) {
 			video: !1
 		}, console.log(a);
 		let t = await navigator.mediaDevices.getUserMedia(a);
-		for (var o of t.getAudioTracks()) i.addTrack(o), await K.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), o.onended = async () => {
-			await K.invokeMethodAsync("OnUserTrackDisposed", "audio", o.id);
+		for (var o of t.getAudioTracks()) i.addTrack(o), await q.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), o.onended = async () => {
+			await q.invokeMethodAsync("OnUserTrackDisposed", "audio", o.id);
 		}, t.removeTrack(o);
-		await K.invokeMethodAsync("SetAudioState", !0);
+		await q.invokeMethodAsync("SetAudioState", e && i.getAudioTracks().length > 0);
 	} catch (e) {
-		console.log(e, X(e)), await K.invokeMethodAsync("OnDeviceError", X(e), "microphone"), await K.invokeMethodAsync("SetAudioState", !1);
+		console.log(e, Q(e)), await q.invokeMethodAsync("OnDeviceError", Q(e), "microphone"), await q.invokeMethodAsync("SetAudioState", !1);
 	}
 	try {
 		var s = {
 			video: t ? {
 				deviceId: r && r != "" ? { exact: r } : void 0,
-				width: { ideal: 1920 },
-				height: { ideal: 1080 },
+				width: { ideal: 1280 },
+				height: { ideal: 720 },
 				frameRate: {
 					ideal: 30,
-					max: 60
+					max: 30
 				}
 			} : !1,
 			audio: !1
 		};
 		let e = await navigator.mediaDevices.getUserMedia(s);
-		for (var o of e.getVideoTracks()) await K.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
-			await K.invokeMethodAsync("OnCloseCameraJS"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
+		for (var o of e.getVideoTracks()) await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
+			await q.invokeMethodAsync("OnCloseCameraJS", o.id), await q.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
 		}, e.removeTrack(o);
-		await $(i), await K.invokeMethodAsync("SetVideoState", !0);
+		await $(i), await q.invokeMethodAsync("SetVideoState", t && i.getVideoTracks().length > 0);
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", X(e), "camera"), await K.invokeMethodAsync("SetVideoState", !1);
+		await q.invokeMethodAsync("OnDeviceError", Q(e), "camera"), await q.invokeMethodAsync("SetVideoState", !1);
 	}
-	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(K)), i;
+	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(q)), i;
 }
-async function Ie(e, t, n = null, r = null) {
+async function Ye(e, t, n = null, r = null) {
 	console.log(r, n, e, t);
 	var i = new MediaStream();
 	try {
@@ -7873,232 +7959,490 @@ async function Ie(e, t, n = null, r = null) {
 			video: !1
 		}, console.log(a);
 		let t = await navigator.mediaDevices.getUserMedia(a);
-		for (var o of t.getAudioTracks()) i.addTrack(o), await K.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), o.onended = async () => {
-			await K.invokeMethodAsync("OnUserTrackDisposed", "audio", o.id);
+		for (var o of t.getAudioTracks()) i.addTrack(o), await q.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(o)), o.onended = async () => {
+			await q.invokeMethodAsync("OnUserTrackDisposed", "audio", o.id);
 		}, t.removeTrack(o);
 	} catch (e) {
-		console.log(e, X(e)), await K.invokeMethodAsync("OnDeviceError", X(e), "microphone");
+		console.log(e, Q(e)), await q.invokeMethodAsync("OnDeviceError", Q(e), "microphone");
 	}
 	try {
 		var s = {
 			video: t ? {
 				deviceId: r && r != "" ? { exact: r } : void 0,
-				width: { ideal: 1920 },
-				height: { ideal: 1080 },
+				width: { ideal: 1280 },
+				height: { ideal: 720 },
 				frameRate: {
 					ideal: 30,
-					max: 60
+					max: 30
 				}
 			} : !1,
 			audio: !1
 		};
 		let e = await navigator.mediaDevices.getUserMedia(s);
-		for (var o of e.getVideoTracks()) await K.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
-			await K.invokeMethodAsync("OnCloseCameraJS"), await K.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
+		for (var o of e.getVideoTracks()) await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(o)), i.addTrack(o), o.onended = async () => {
+			await q.invokeMethodAsync("OnCloseCameraJS", o.id), await q.invokeMethodAsync("OnUserTrackDisposed", "video", o.id);
 		}, e.removeTrack(o);
 		await $(i);
 	} catch (e) {
-		await K.invokeMethodAsync("OnDeviceError", X(e), "camera");
+		await q.invokeMethodAsync("OnDeviceError", Q(e), "camera");
 	}
-	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(K)), i;
+	return (i.getVideoTracks().length > 0 || i.getAudioTracks().length > 0) && (console.log(i), console.log(q)), i;
 }
-async function Le(e, t) {
+async function Xe(e, t) {
 	return null;
 }
-function Re(e, t) {
+function Ze(e, t) {
 	t.srcObject = new MediaStream([e]), t.autoplay = !0;
 }
-function ze(e) {
+function Qe(e) {
 	let t = document.createElement("audio");
 	t.srcObject = new MediaStream([e]), t.autoplay = !0, document.body.appendChild(t);
 }
-function Be(e) {
+function $e(e) {
 	e && e.stop();
 }
-function Ve(e) {
+function et(e) {
 	e && e.getTracks().forEach((e) => {
 		e.stop();
 	});
 }
-function He(e, t) {
-	var n = document.getElementById(`video-${t}`);
-	n && (n.srcObject = e, n.muted = !0, n.autoplay = !0);
+async function tt(e, t) {
+ const element = document.getElementById(`video-${t}`);
+ if (!element || !e) return;
+ const nextTracks = e instanceof MediaStreamTrack ? [e] : (e instanceof MediaStream ? e.getTracks() : []);
+ if (!nextTracks.length || nextTracks.some(track => track.readyState !== "live")) return;
+ const currentTracks = element.srcObject instanceof MediaStream ? element.srcObject.getTracks() : [];
+ const sameTracks = currentTracks.length === nextTracks.length && nextTracks.every(track => currentTracks.some(current => current.id === track.id && current.readyState === "live"));
+ if (!sameTracks) element.srcObject = e instanceof MediaStreamTrack ? new MediaStream([e]) : e;
+ element.muted = true;
+ element.autoplay = true;
+ element.playsInline = true;
+ try { if (element.paused) await element.play(); }
+ catch (error) { console.warn(`Could not start local video playback for participant ${t}:`, error); }
 }
-function Ue(e, t) {
-	var n = document.getElementById(`video-${t}`);
-	if (n) {
-		var r = new MediaStream([e]);
-		n.onloadedmetadata = async () => {
-			console.log("Width:", n.videoWidth), console.log("Height:", n.videoHeight), await K.invokeMethodAsync("SetMemberResolution", t, n.videoWidth, n.videoHeight);
-		}, n.srcObject = r, n.autoplay = !0;
-	}
+const __memberVideoTracks = new Map();
+function __removeMemberVideoTrack(participantId, trackId) {
+ const participantTracks = __memberVideoTracks.get(participantId);
+ if (!participantTracks) return;
+ participantTracks.delete(trackId);
+ if (participantTracks.size === 0) __memberVideoTracks.delete(participantId);
+ const element = document.getElementById(`video-${participantId}`);
+ if (!element) return;
+ const shown = element.srcObject instanceof MediaStream ? element.srcObject.getVideoTracks() : [];
+ if (shown.length && !shown.some(track => track.id === trackId || track.readyState !== "live")) return;
+ const fallback = [...(participantTracks?.values() ?? [])].reverse().find(track => track.readyState === "live");
+ element.srcObject = fallback ? new MediaStream([fallback]) : null;
+ if (fallback) fallback && element.play().catch(error => console.warn("Could not resume fallback video", error));
 }
-function We(e, t) {
-	var n = `audio-${t}`, r = document.getElementById(n);
-	r || (r = document.createElement("audio"), r.id = n, document.body.appendChild(r));
-	var i = new MediaStream([e]);
-	r.srcObject = i, r.playsInline = !0, r.muted = !1, r.autoplay = !0;
+function nt(track, participantId) {
+ if (!track || track.kind !== "video" || track.readyState !== "live") return;
+ let tracks = __memberVideoTracks.get(participantId);
+ if (!tracks) { tracks = new Map(); __memberVideoTracks.set(participantId, tracks); }
+ tracks.set(track.id, track);
+ const element = document.getElementById(`video-${participantId}`);
+ if (!element) return;
+ const reportResolution = () => {
+  const width = element.videoWidth, height = element.videoHeight;
+  if (!width || !height) return;
+  if (element.dataset.trechtoReportedWidth === String(width) && element.dataset.trechtoReportedHeight === String(height)) return;
+  element.dataset.trechtoReportedWidth = String(width);
+  element.dataset.trechtoReportedHeight = String(height);
+  q.invokeMethodAsync("SetMemberResolution", participantId, width, height).catch(error => console.debug(`Could not report resolution for ${participantId}:`, error));
+ };
+ element.onloadedmetadata = reportResolution;
+ element.onresize = reportResolution;
+ const currentTracks = element.srcObject instanceof MediaStream ? element.srcObject.getVideoTracks() : [];
+ const alreadyAttached = currentTracks.length === 1 && currentTracks[0].id === track.id && currentTracks[0].readyState === "live";
+ if (!alreadyAttached) {
+  delete element.dataset.trechtoReportedWidth;
+  delete element.dataset.trechtoReportedHeight;
+  element.srcObject = new MediaStream([track]);
+ }
+ element.autoplay = true;
+ element.muted = true;
+ element.playsInline = true;
+ if (element.readyState >= HTMLMediaElement.HAVE_METADATA) reportResolution();
+ if (window.__trechtoHostWaitingPlaybackPaused) element.pause();
+ else if (!alreadyAttached || element.paused) element.play().catch(error => console.warn(`Could not play remote video for participant ${participantId}:`, error));
 }
-function Ge(e, t, n) {
+async function rt(track, participantId) {
+ if (!track || track.kind !== "audio" || track.readyState !== "live") return;
+ const element = document.getElementById(`audio-${participantId}`);
+ // Blazor calls this again after rendering. Do not create a competing body-level
+ // audio node while the correct component sink is not yet present.
+ if (!element) return;
+ const currentTracks = element.srcObject instanceof MediaStream ? element.srcObject.getAudioTracks() : [];
+ const alreadyAttached = currentTracks.length === 1 && currentTracks[0].id === track.id && currentTracks[0].readyState === "live";
+ if (!alreadyAttached) element.srcObject = new MediaStream([track]);
+ element.playsInline = true;
+ element.autoplay = true;
+ if (window.__trechtoHostWaitingPlaybackPaused) {
+  if (!Object.prototype.hasOwnProperty.call(element.dataset, "trechtoHostPreviousMuted")) element.dataset.trechtoHostPreviousMuted = String(element.muted);
+  element.muted = true;
+  element.pause();
+  return;
+ }
+ element.muted = false;
+ try { if (element.paused) await element.play(); }
+ catch (error) { console.warn(`Could not play remote audio for participant ${participantId}:`, error); }
+}
+function it(e, t, n) {
 	e && (t && (t.srcObject = null), n && (n.srcObject = null), e.close());
 }
-async function Z(e) {
+async function at(e) {
 	if (!e) return;
 	let t = e.track;
-	e.close(), console.log(t.kind), await K?.invokeMethodAsync("NotifyServerProducerStopped", e.id, t.kind);
+	e.close(), console.log(t.kind);
 }
-function Ke(e) {
-	let t = [...G.values()].find((t) => t.producerId === e);
-	t && (console.log("closing consumer for producer id: ", e), t.close(), G.delete(e));
+function ot(producerId) {
+ const entry = [...U.entries()].find(([, consumer]) => consumer.producerId === producerId);
+ if (!entry) return;
+ const [consumerId, consumer] = entry;
+ console.log("closing consumer for producer id: ", producerId);
+ const participantId = consumer.appData?.participantId;
+ const track = consumer.track;
+ try { consumer.close(); } catch (error) { console.warn("Error closing consumer", consumerId, error); }
+ U.delete(consumerId);
+ if (participantId && track?.kind === "video") __removeMemberVideoTrack(participantId, track.id);
+ if (track && track.readyState !== "ended") track.stop();
 }
-function qe(e) {}
-function Je(e) {
-	K = e;
+function st(e) {}
+function ct(e) {
+	q = e;
 }
-async function Ye() {
-	console.log(B), V = new B.Device(), console.log("Device : ", V);
+async function lt() {
+	console.log(R), z = new R.Device(), console.log("Device : ", z);
 }
-function Xe() {
-	U &&= (U.close(), null), H &&= (H.close(), null);
+function ut() {
+	V &&= (V.close(), null), B &&= (B.close(), null);
 }
-async function Ze(e) {
-	console.log("Executing Device load ", V), V || await Ye();
+async function dt(e) {
+	console.log("Executing Device load ", z), z || (console.log("device is null"), await lt());
 	let t = JSON.parse(e);
-	console.log("loading rtp capabilities ", t), await V.load({ routerRtpCapabilities: t }), console.log("loaded router rtp capabilities");
+	console.log("loading rtp capabilities ", t), await z.load({ routerRtpCapabilities: t }), console.log("loaded router rtp capabilities");
 }
-function Qe() {
-	return V ? JSON.stringify(V.rtpCapabilities) : null;
+function ft() {
+	return z ? JSON.stringify(z.rtpCapabilities) : null;
 }
-async function Q() {
-	q && (H = V.createSendTransport(q), H.on("connectionstatechange", async (e) => {
-		switch (console.log("Send transport state : ", e), e) {
-			case "disconnected":
-				await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
-				break;
-			case "connecting": break;
-			case "connected":
-				console.log("getting send transport stats"), await H.getStats();
-				break;
-			case "failed":
-				H.close(), await K.invokeMethodAsync("SetVideoProducerAvailability", !1), await K.invokeMethodAsync("SetSendTransportState", !1);
-				break;
-			case "closed":
-				await K.invokeMethodAsync("SetVideoProducerAvailability", !1), await K.invokeMethodAsync("SetSendTransportState", !1), console.log("send trasnport closed for user");
-				break;
-		}
-	}), H.on("connect", async ({ dtlsParameters: e }, t, n) => {
-		console.log("send transport on connect event invoked");
-		try {
-			await K.invokeMethodAsync("ForwardDTLSParams", !1, JSON.stringify(e)), t();
-		} catch (e) {
-			console.log("error: ", e), n(e);
-		}
-	}), H.on("produce", async ({ kind: e, rtpParameters: t }, n, r) => {
-		try {
-			console.log("SendTransport on 'produce'  event triggered ", e, t), n({ id: await K.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(t), e) });
-		} catch (e) {
-			r(e);
-		}
-	}), await K.invokeMethodAsync("SetSenderTransportAvailability", !0));
+async function __setHostWaitingPlayback(paused) {
+ window.__trechtoHostWaitingPlaybackPaused = Boolean(paused);
+ const elements = [...document.querySelectorAll('audio[id^="audio-"], video[id^="video-"]')];
+ for (const element of elements) {
+  if (window.__trechtoHostWaitingPlaybackPaused) {
+   if (!Object.prototype.hasOwnProperty.call(element.dataset, "trechtoHostPreviousMuted")) element.dataset.trechtoHostPreviousMuted = String(element.muted);
+   element.pause();
+   if (element.tagName === "AUDIO") element.muted = true;
+  } else {
+   if (Object.prototype.hasOwnProperty.call(element.dataset, "trechtoHostPreviousMuted")) {
+    element.muted = element.dataset.trechtoHostPreviousMuted === "true";
+    delete element.dataset.trechtoHostPreviousMuted;
+   }
+   const stream = element.srcObject;
+   if (stream instanceof MediaStream && stream.getTracks().some(track => track.readyState === "live")) {
+    try { await element.play(); } catch (error) { console.debug("Could not resume media sink after host returned:", element.id, error); }
+   }
+  }
+ }
 }
-async function $e(e) {
-	if (!V) throw Error("Device not loaded");
-	let t = JSON.parse(e);
-	return t.iceServers = he, console.log(t, V.loaded), q = t, H = V.createSendTransport(t), console.log("created send transport"), H.on("connectionstatechange", async (e) => {
-		switch (console.log("Send transport state : ", e), e) {
-			case "disconnected":
-				await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
-				break;
-			case "connecting": break;
-			case "connected": break;
-			case "failed":
-				H.close(), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
-				break;
-			case "closed":
-				await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
-				break;
-		}
-	}), H.on("connect", async ({ dtlsParameters: e }, t, n) => {
-		console.log("send transport on connect event invoked");
-		try {
-			await K.invokeMethodAsync("ForwardDTLSParams", !1, JSON.stringify(e)), t();
-		} catch (e) {
-			console.log("error: ", e), n(e);
-		}
-	}), H.on("produce", async ({ kind: e, rtpParameters: t }, n, r) => {
-		try {
-			console.log("SendTransport on 'produce'  event triggered ", e, t), n({ id: await K.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(t), e) });
-		} catch (e) {
-			r(e);
-		}
-	}), await K.invokeMethodAsync("SetSenderTransportAvailability", !0), H.id;
+
+async function __logSendTransportFailureDiagnostics(transport, state) {
+ const selectedStats = [];
+ try {
+  const report = await transport.getStats();
+  const rows = report && typeof report.values === "function" ? [...report.values()] : [];
+  for (const stat of rows) {
+   if (["transport", "candidate-pair", "local-candidate", "remote-candidate"].includes(stat.type)) {
+    const row = { type: stat.type };
+    for (const key of ["id", "state", "nominated", "selected", "bytesSent", "bytesReceived", "localCandidateId", "remoteCandidateId", "currentRoundTripTime", "requestsSent", "responsesReceived", "address", "port", "protocol", "candidateType", "url", "iceRole", "dtlsState", "iceState", "selectedCandidatePairId"]) {
+     if (stat[key] !== undefined) row[key] = stat[key];
+    }
+    selectedStats.push(row);
+   }
+  }
+ } catch (error) {
+  console.warn(`[WEBRTC] Could not read stats for failed send transport ${transport.id}:`, error);
+ }
+ console.error("[WEBRTC] Send transport failure diagnostics", {
+  transportId: transport.id, state, isCurrentTransport: B === transport,
+  closed: transport.closed, stats: selectedStats
+ });
 }
-async function et(e) {
-	if (!V) throw Error("Device not loaded");
+
+async function pt() {
+ if (!_e) return;
+ const transport = z.createSendTransport(_e);
+ B = transport;
+ transport.on("connectionstatechange", async (state) => {
+  const isCurrent = B === transport;
+  console.log(`[WEBRTC] Send transport state=${state}; id=${transport.id}; current=${isCurrent}; closed=${transport.closed}`);
+  if (!isCurrent) {
+   console.warn(`[WEBRTC] Ignoring state '${state}' from stale send transport ${transport.id}; current=${B?.id ?? "none"}`);
+   return;
+  }
+  switch (state) {
+   case "disconnected":
+    await q.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SendTransportDisconnected");
+    break;
+   case "connecting": break;
+   case "connected":
+    try { await transport.getStats(); } catch (error) { console.debug("Could not read connected send-transport stats:", error); }
+    break;
+   case "failed":
+    await __logSendTransportFailureDiagnostics(transport, state);
+    if (B !== transport) return;
+    console.error(`[WEBRTC] Current send transport ${transport.id} failed; closing only that instance.`);
+    try { transport.close(); } catch (error) { console.warn("Could not close failed send transport:", error); }
+    await q.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetSendTransportState", false);
+    break;
+   case "closed":
+    if (B !== transport) return;
+    await q.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetSendTransportState", false);
+    console.log("send transport closed for user", transport.id);
+    break;
+  }
+ });
+ transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
+  try {
+   await q.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   callback();
+  } catch (error) {
+   console.error("Could not connect send transport", transport.id, error);
+   errback(error);
+  }
+ });
+ transport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
+  const requestId = `${Date.now()}-${++ve}`;
+  const isScreen = appData?.isScreen === true;
+  let resolveProducer, rejectProducer;
+  const producerIdPromise = new Promise((resolve, reject) => { resolveProducer = resolve; rejectProducer = reject; });
+  const timeout = setTimeout(() => {
+   J.delete(requestId);
+   rejectProducer(new Error(`Timed out waiting for SFU producer registration (${requestId})`));
+  }, 15000);
+  J.set(requestId, { resolve: resolveProducer, reject: rejectProducer, timeout });
+  try {
+   const registeredProducerId = await q.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind, requestId, isScreen);
+   if (typeof registeredProducerId === "string" && registeredProducerId.length > 0) Ce(requestId, registeredProducerId);
+   const producerId = await producerIdPromise;
+   if (!producerId) throw new Error(`SFU returned an empty producer ID for ${kind}`);
+   callback({ id: producerId });
+  } catch (error) {
+   const pending = J.get(requestId);
+   if (pending) { clearTimeout(pending.timeout); J.delete(requestId); }
+   errback(error);
+  }
+ });
+ await q.invokeMethodAsync("SetSenderTransportAvailability", true);
+ ResolveSendTransportWaiter(transport);
+}
+
+async function mt(transportOptions) {
+ if (!z) throw new Error("Device not loaded");
+ const params = JSON.parse(transportOptions);
+ if (B && !B.closed && B.id === params.id) {
+  console.warn("Ignoring duplicate send-transport parameters for", params.id);
+  return B.id;
+ }
+ const previousTransport = B;
+ params.iceServers = ye;
+ const transport = z.createSendTransport(params);
+ _e = params;
+ // Set the current instance before closing the old one so late callbacks from
+ // previousTransport are ignored rather than acting on the new global B.
+ B = transport;
+ console.log("created send transport", transport.id);
+ transport.on("connectionstatechange", async (state) => {
+  const isCurrent = B === transport;
+  console.log(`[WEBRTC] Send transport state=${state}; id=${transport.id}; current=${isCurrent}; closed=${transport.closed}`);
+  if (!isCurrent) {
+   console.warn(`[WEBRTC] Ignoring state '${state}' from stale send transport ${transport.id}; current=${B?.id ?? "none"}`);
+   return;
+  }
+  switch (state) {
+   case "disconnected":
+    await q.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    break;
+   case "connecting": break;
+   case "connected": break;
+   case "failed":
+    await __logSendTransportFailureDiagnostics(transport, state);
+    if (B !== transport) return;
+    console.error(`[WEBRTC] Current send transport ${transport.id} failed; closing only that instance.`);
+    try { transport.close(); } catch (error) { console.warn("Could not close failed send transport:", error); }
+    await q.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    break;
+   case "closed":
+    if (B !== transport) return;
+    await q.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await q.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    break;
+  }
+ });
+ transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
+  console.log("send transport on connect event invoked", transport.id);
+  try {
+   await q.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   callback();
+  } catch (error) {
+   console.error("Could not forward send-transport DTLS parameters", transport.id, error);
+   errback(error);
+  }
+ });
+ transport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
+  const requestId = `${Date.now()}-${++ve}`;
+  const isScreen = appData?.isScreen === true;
+  let resolveProducer, rejectProducer;
+  const producerIdPromise = new Promise((resolve, reject) => { resolveProducer = resolve; rejectProducer = reject; });
+  const timeout = setTimeout(() => {
+   J.delete(requestId);
+   rejectProducer(new Error(`Timed out waiting for SFU producer registration (${requestId})`));
+  }, 15000);
+  J.set(requestId, { resolve: resolveProducer, reject: rejectProducer, timeout });
+  try {
+   console.log("SendTransport on 'produce' event triggered", kind, rtpParameters, "transport", transport.id);
+   const registeredProducerId = await q.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind, requestId, isScreen);
+   if (typeof registeredProducerId === "string" && registeredProducerId.length > 0) Ce(requestId, registeredProducerId);
+   const producerId = await producerIdPromise;
+   if (!producerId) throw new Error(`SFU returned an empty producer ID for ${kind}`);
+   callback({ id: producerId });
+  } catch (error) {
+   const pending = J.get(requestId);
+   if (pending) { clearTimeout(pending.timeout); J.delete(requestId); }
+   errback(error);
+  }
+ });
+ if (previousTransport && !previousTransport.closed) {
+  try { previousTransport.close(); }
+  catch (error) { console.warn("Could not close previous send transport:", previousTransport.id, error); }
+ }
+ await q.invokeMethodAsync("SetSenderTransportAvailability", true);
+ ResolveSendTransportWaiter(transport);
+ return transport.id;
+}
+
+async function ht(e) {
+	if (!z) throw Error("Device not loaded");
 	console.log("Creating Recv Transport");
 	let t = JSON.parse(e);
-	return U = V.createRecvTransport(t), console.log("Created recv transport ", U, U.connectionState, " params : ", t), U.on("connect", async ({ dtlsParameters: e }, t, n) => {
+	if (V && !V.closed && V.id === t.id) { console.warn("Ignoring duplicate receive-transport parameters for", t.id); return V.id; }
+	if (V && !V.closed) { try { V.close(); } catch (e) { console.warn("Could not close the previous receive transport:", e); } }
+	return V = z.createRecvTransport(t), console.log("Created recv transport ", V, V.connectionState, " params : ", t), V.on("connect", async ({ dtlsParameters: e }, t, n) => {
 		console.log("recv transport is now active...");
 		try {
-			await K.invokeMethodAsync("ForwardDTLSParams", !0, JSON.stringify(e)), t();
+			await q.invokeMethodAsync("ForwardDTLSParams", !0, JSON.stringify(e)), t();
 		} catch (e) {
 			console.log("error connecting recv transport ... ", e), n(e);
 		}
-	}), await K.invokeMethodAsync("SetReceiverTransportAvailability", !0), U.id;
+	}), await q.invokeMethodAsync("SetReceiverTransportAvailability", !0), V.id;
 }
-async function tt() {
-	for (var e of (await navigator.mediaDevices.getUserMedia({
-		audio: !1,
-		video: {
-			width: { ideal: 1920 },
-			height: { ideal: 1080 },
-			frameRate: {
-				ideal: 30,
-				max: 60
-			}
-		}
-	})).getVideoTracks()) await K.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(e)), e.onended += async () => {
-		await K.invokeMethodAsync("OnCloseCameraJS");
-	};
+async function gt() {
+ try {
+  const stream = await navigator.mediaDevices.getUserMedia({
+   audio: false,
+   video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
+  });
+  const tracks = stream.getVideoTracks();
+  if (!tracks.length) throw new Error("The camera did not return a video track.");
+  for (const track of tracks) {
+   await q.invokeMethodAsync("LoadCameraVideoTrack", DotNet.createJSObjectReference(track));
+   track.addEventListener("ended", async () => {
+    try {
+     await q.invokeMethodAsync("OnCloseCameraJS", track.id);
+     await q.invokeMethodAsync("OnUserTrackDisposed", "video", track.id);
+    } catch (error) { console.warn("Could not report ended camera track:", error); }
+   }, { once: true });
+  }
+ } catch (error) {
+  console.error("Failed to acquire camera track:", error);
+  await q.invokeMethodAsync("OnDeviceError", Q(error), "camera");
+ }
 }
-async function nt() {
-	try {
-		var e = navigator.mediaDevices.getUserMedia({
-			audio: {
-				echoCancellation: !0,
-				noiseSuppression: !0,
-				autoGainControl: !0
-			},
-			video: !1
-		});
-	} catch {}
-	for (var t of (await e).getAudioTracks()) console.log(DotNet), await K.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(t));
-	return e;
+async function _t() {
+ try {
+  const stream = await navigator.mediaDevices.getUserMedia({
+   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false
+  });
+  const tracks = stream.getAudioTracks();
+  if (!tracks.length) throw new Error("The microphone did not return an audio track.");
+  for (const track of tracks) {
+   await q.invokeMethodAsync("LoadMicAudioTrack", DotNet.createJSObjectReference(track));
+   track.addEventListener("ended", async () => {
+    try { await q.invokeMethodAsync("OnUserTrackDisposed", "audio", track.id); }
+    catch (error) { console.warn("Could not report ended microphone track:", error); }
+   }, { once: true });
+  }
+  return stream;
+ } catch (error) {
+  console.error("Failed to acquire microphone track:", error);
+  await q.invokeMethodAsync("OnDeviceError", Q(error), "microphone");
+  return null;
+ }
 }
-async function rt() {
+async function vt() {
 	var e = await navigator.mediaDevices.getDisplayMedia();
 	return await $(e), e;
 }
-async function it(e) {
-	if (!H) throw Error("SendTransport not created");
-	if (console.log("aa", e.getAudioTracks()), e.getAudioTracks().length < 1) return;
-	var t = e.getAudioTracks()[0];
-	H.closed && Q();
-	let n = await H.produce({ track: t });
-	console.log("producing audio....."), W.has("audio") ? W.get("audio").set(n.id, n) : W.set("audio", /* @__PURE__ */ new Map([[n.id, n]]));
+async function yt(e) {
+	if (!B) throw Error("SendTransport not created");
+	for (let t of e.getAudioTracks()) await Tt(t);
 }
 async function $(e) {
 	var t = e.getVideoTracks()[0];
 	if (!t) return;
 	let n = t.getSettings();
-	console.log(n), await K.invokeMethodAsync("SetUserResolution", n.width, n.height);
+	console.log(n), await q.invokeMethodAsync("SetUserResolution", n.width, n.height);
 }
-function at(e) {
+function bt(e) {
+	return e instanceof MediaStream && e.getVideoTracks().some((e) => e.readyState === "live");
+}
+function xt(e) {
 	window.location.assign(e);
 }
-async function ot(e) {
-	if (!H || H.closed) {
-		await K.invokeMethodAsync("RequestNewSendTransport");
+async function __configureVideoTrackForSend(track, isScreen) {
+ if (!track || track.kind !== "video" || track.readyState !== "live") return;
+ try { track.contentHint = "detail"; } catch { }
+ if (!isScreen) {
+  try {
+   await track.applyConstraints({
+    width: { ideal: 1280, max: 1920 },
+    height: { ideal: 720, max: 1080 },
+    frameRate: { ideal: 30, max: 30 }
+   });
+  } catch (error) {
+   console.debug("Camera cannot satisfy the preferred 720p/30 profile; retaining device settings.", error);
+  }
+ }
+ try {
+  const settings = track.getSettings();
+  if (settings.width > 0 && settings.height > 0) await q.invokeMethodAsync("SetUserResolution", settings.width, settings.height);
+ } catch (error) { console.debug("Could not refresh local capture resolution", error); }
+}
+async function __preferStableVideoResolution(producer, isScreen) {
+ try {
+  const sender = producer?.rtpSender;
+  if (!sender?.getParameters || !sender?.setParameters) return;
+  const parameters = sender.getParameters();
+  if (!parameters.encodings?.length) return;
+  parameters.degradationPreference = "maintain-resolution";
+  parameters.encodings[0].maxBitrate = isScreen ? 6000000 : 4000000;
+  parameters.encodings[0].maxFramerate = 30;
+  if (parameters.encodings[0].scaleResolutionDownBy !== undefined) parameters.encodings[0].scaleResolutionDownBy = 1;
+  await sender.setParameters(parameters);
+ } catch (error) {
+  console.debug("Could not apply maintain-resolution encoder preference; using producer defaults.", error);
+ }
+}
+async function St(e) {
+	if (!B || B.closed) {
+		await q.invokeMethodAsync("RequestNewSendTransport");
 		return;
 	}
 	if (console.log(e, e.getVideoTracks().length), e.getVideoTracks().length < 1) {
@@ -8106,198 +8450,212 @@ async function ot(e) {
 		return;
 	}
 	var t = e.getVideoTracks()[0];
-	console.log(11), console.log("closed ?", H.closed), H.closed && Q();
-	let n = await H.produce({
+ if (!t || t.readyState !== "live") return;
+	console.log(11), console.log("closed ?", B.closed), B.closed && pt();
+ const isScreen = t.id === G;
+ await __configureVideoTrackForSend(t, isScreen);
+ let a = await B.produce({
 		track: t,
-		encodings: [
-			{
-				rid: "r1",
-				maxBitrate: 15e5,
-				scaleResolutionDownBy: 10,
-				maxFramerate: 60
-			},
-			{
-				rid: "r2",
-				maxBitrate: 25e5,
-				scaleResolutionDownBy: 2,
-				maxFramerate: 60
-			},
-			{
-				rid: "r3",
-				maxBitrate: 5e6,
-				scaleResolutionDownBy: 1,
-				maxFramerate: 60
-			}
-		],
+		stopTracks: !1,
+		encodings: [{ maxBitrate: isScreen ? 6000000 : 4000000, scaleResolutionDownBy: 1, maxFramerate: 30 }],
 		codecOptions: {
-			videoGoogleStartBitrate: 3e3,
-			videoGoogleMinBitrate: 1600,
-			videoGoogleMaxBitrate: 2500
+			videoGoogleStartBitrate: isScreen ? 4000 : 2500,
+			videoGoogleMinBitrate: 1500,
+			videoGoogleMaxBitrate: isScreen ? 6000 : 4000
 		},
-		appData: { mediaTag: "video" }
+		appData: { mediaTag: "video", isScreen }
 	});
-	console.log(22), console.log("producer ,", n), n.on("close", async () => {
-		W.delete("video"), await K.invokeMethodAsync("NotifyServerProducerStopped", n.id, "video");
-	}), W.has("video") ? W.get("video").set(n.id, n) : W.set("video", /* @__PURE__ */ new Map([[n.id, n]])), await K.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
+	await __preferStableVideoResolution(a, isScreen);
+	console.log(22), console.log("producer ,", a), a.on("close", async () => {
+		Y(a), await Z(), W || await q.invokeMethodAsync("NotifyServerProducerStopped", a.id, "video");
+	}), H.has("video") ? H.get("video").set(a.id, a) : H.set("video", /* @__PURE__ */ new Map([[a.id, a]])), await Z(), await q.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
 }
-async function st(e) {
-	console.log(e), console.log(11), H.closed && Q();
-	let t = await H.produce({
+async function Ct(e) {
+	if (!e || e.readyState !== "live") throw new DOMException("The camera/screen track has ended. Reacquire media before producing.", "InvalidStateError");
+	if (console.log(e), console.log(11), Se("video", e.id) || await wt()) return;
+ const isScreen = e.id === G;
+ await __configureVideoTrackForSend(e, isScreen);
+ let r = await B.produce({
 		track: e,
-		encodings: [{
-			rid: "r1",
-			maxBitrate: 5e5,
-			scaleResolutionDownBy: 2,
-			maxFramerate: 60
-		}, {
-			rid: "r2",
-			maxBitrate: 3e6,
-			scaleResolutionDownBy: 1,
-			maxFramerate: 60
-		}],
+		stopTracks: !1,
+		encodings: [{ maxBitrate: isScreen ? 6000000 : 4000000, scaleResolutionDownBy: 1, maxFramerate: 30 }],
 		codecOptions: {
-			videoGoogleStartBitrate: 3e3,
-			videoGoogleMinBitrate: 1600,
-			videoGoogleMaxBitrate: 2500
+			videoGoogleStartBitrate: isScreen ? 4000 : 2500,
+			videoGoogleMinBitrate: 1500,
+			videoGoogleMaxBitrate: isScreen ? 6000 : 4000
 		},
-		appData: { mediaTag: "video" }
+		appData: { mediaTag: "video", isScreen }
 	});
-	console.log(22), console.log("producer ,", t), t.on("close", async () => {
-		console.log("a producer has been closed"), W.delete("video"), await K.invokeMethodAsync("NotifyServerProducerStopped", t.id, "video");
-	}), W.has("video") ? W.get("video").set(t.id, t) : W.set("video", /* @__PURE__ */ new Map([[t.id, t]])), await K.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
+	await __preferStableVideoResolution(r, isScreen);
+	console.log(22), console.log("producer ,", r), r.on("close", async () => {
+		console.log("a producer has been closed"), Y(r), await Z(), W || await q.invokeMethodAsync("NotifyServerProducerStopped", r.id, "video");
+	}), H.has("video") ? H.get("video").set(r.id, r) : H.set("video", /* @__PURE__ */ new Map([[r.id, r]])), await Z(), await q.invokeMethodAsync("SetVideoProducerAvailability", !0), console.log("returning video producer id");
 }
-async function ct(e) {
-	if (!H) throw Error("SendTransport not created");
-	if (console.log(e), console.log(11), e.readyState !== "live") return;
-	let t = await H.produce({ track: e });
-	if (console.log(22), console.log("producer ,", t), t.on("close", () => {
-		W.delete("audio");
-	}), !W.has("audio")) W.set("audio", /* @__PURE__ */ new Map([[t.id, t]]));
-	else {
-		W.get("audio").set(t.id, t);
-		for (var [n, r] of W.get("audio").entries()) console.log("audio producer :", r, "track to be swapped:", e), r.replaceTrack(e);
-	}
-	console.log("returning audio producer id");
+async function wt() {
+ if (B && !B.closed) return false;
+ if (!pendingSendTransportPromise) {
+  pendingSendTransportPromise = new Promise((resolve, reject) => {
+   const timeout = setTimeout(() => {
+    if (sendTransportReadyWaiter && sendTransportReadyWaiter.resolve === resolve) sendTransportReadyWaiter = null;
+    reject(new Error("Timed out waiting for the replacement send transport."));
+   }, 15e3);
+   sendTransportReadyWaiter = { resolve, reject, timeout };
+   q.invokeMethodAsync("RequestNewSendTransport").catch(error => RejectSendTransportWaiter(error));
+  }).finally(() => { pendingSendTransportPromise = null; });
+ }
+ await pendingSendTransportPromise;
+ if (!B || B.closed) throw Error("The replacement send transport was returned but is not usable.");
+ return false;
 }
-function lt() {
-	if (W.has("video")) {
-		var e = W.get("video");
+async function Tt(e) {
+	if (!e || e.readyState !== "live") throw new DOMException("The microphone track has ended. Reacquire media before producing.", "InvalidStateError");
+	if (console.log(e), console.log(11), Se("audio", e.id) || await wt()) return;
+	let t = await B.produce({
+		track: e,
+		stopTracks: !1,
+		appData: { isScreen: K.has(e.id) }
+	});
+	console.log(22), console.log("producer ,", t), xe(t), console.log("returning audio producer id");
+}
+function Et() {
+	if (H.has("video")) {
+		var e = H.get("video");
 		for (let [t, n] of e.entries()) console.log(" pausing video producers..."), n.pause();
 	}
 }
-function ut() {
-	if (W.has("video")) {
-		var e = W.get("video");
+function Dt() {
+	if (H.has("video")) {
+		var e = H.get("video");
 		for (let [t, n] of e.entries()) console.log(" resuming video producers..."), n.resume();
 	}
 }
-function dt() {
-	if (W.has("audio")) {
-		var e = W.get("audio");
+function Ot() {
+	if (H.has("audio")) {
+		var e = H.get("audio");
 		for (let [t, n] of e.entries()) console.log(" resuming audio producers..."), n.resume();
 	}
 }
-function ft() {
-	if (W.has("audio")) {
-		var e = W.get("audio");
+function kt() {
+	if (H.has("audio")) {
+		var e = H.get("audio");
 		for (let [t, n] of e.entries()) console.log(" pausing audio producers..."), n.pause();
 	}
 }
-async function pt() {
-	if (W) {
-		for (let [e, t] of W.entries()) for (let [e, n] of t.entries()) try {
-			await Z(n);
+async function At() {
+	return Mt(!0);
+}
+async function jt() {
+	return Mt(!1);
+}
+async function Mt(e) {
+	if (!H) return;
+	let t = W;
+	W = !e;
+	try {
+		for (let [e, t] of H.entries()) for (let [e, n] of t.entries()) try {
+			await at(n);
 		} catch (t) {
 			console.warn("Error closing producer", e, t);
 		}
-		W.clear(), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
+		H.clear(), await q.invokeMethodAsync("SetScreenVideoProducerAvailability", !1);
+	} finally {
+		W = t;
 	}
+	await q.invokeMethodAsync("SetVideoProducerAvailability", !1);
 }
-async function mt(e) {
+async function Nt(e) {
 	var t = null;
-	W.has("video") && W.get("video").has(e) && (t = W.get("video").get(e)), W.has("audio") && W.get("audio").has(e) && (t = W.get("audio").get(e)), t && (t.close(), W.delete(e)), await K.invokeMethodAsync("SetVideoProducerAvailability", !1);
+	H.has("video") && H.get("video").has(e) && (t = H.get("video").get(e)), H.has("audio") && H.get("audio").has(e) && (t = H.get("audio").get(e)), t && (t.close(), Y(t), X(t)), await q.invokeMethodAsync("SetVideoProducerAvailability", !1), await Z();
 }
-function ht(e) {
-	if (W.has("audio")) {
-		var t = W.get("audio");
-		if (t.size > 0) {
-			var [n, r] = t.entries().next().value;
-			e ? r.resume() : r.pause();
-		}
-	}
+function Pt(e) {
+	if (H.has("audio")) for (let t of H.get("audio").values()) e ? t.resume() : t.pause();
 }
-function gt(e) {
-	if (W.has("video")) {
-		var t = W.get("video");
-		if (t.size > 0) {
-			var [n, r] = t.entries().next().value;
-			e ? r.resume() : r.pause();
-		}
-	}
+function Ft(e) {
+	if (H.has("video")) for (let t of H.get("video").values()) e ? t.resume() : t.pause();
 }
-async function _t(e, t, n, r, i) {
-	if (console.log("creating client consumer"), !U) throw Error("RecvTransport not created");
+async function It(e, t, n, r, i) {
+	if (console.log("creating client consumer"), !V) throw Error("RecvTransport not created");
 	console.log("creating consumer..");
 	let a = JSON.parse(i);
 	console.log(121, a);
-	let o = await U.consume({
+	let o = await V.consume({
 		id: n,
 		producerId: r,
 		kind: t,
 		rtpParameters: a,
-		preferredLayers: {
-			spatialLayer: 0,
-			temporalLayer: 0
-		}
+		appData: { participantId: e }
 	});
-	console.log(122), o.on("error", () => {}), o.on("producerpause", async () => {
-		console.log(" producer paused ", t), await K.invokeMethodAsync("OnProducerPause", e, t);
+	console.log("consuming from ", r, "for user id ", e), console.log(122), o.on("error", () => {}), o.on("producerpause", async () => {
+		console.log(" producer paused ", t), await q.invokeMethodAsync("OnProducerPause", e, t);
 	}), o.on("producerresume", async () => {
-		await K.invokeMethodAsync("OnProducerResume", e, t);
-	}), console.log(o), G.set(o.id, o), console.log(123, o.track), o.track.onended = async () => {
-		track.onended = async () => {
-			await K.invokeMethodAsync("OnTrackDisposed", e, "audio", o.track.id);
-		};
-	}, await K.invokeMethodAsync("AddMemberTrack", e, t, n, r, DotNet.createJSObjectReference(o.track)), console.log(124);
+		await q.invokeMethodAsync("OnProducerResume", e, t);
+	}), console.log(o), U.set(o.id, o), console.log(123, o.track), o.track.addEventListener("ended", async () => {
+		t === "video" && __removeMemberVideoTrack(e, o.track.id);
+		await q.invokeMethodAsync("OnTrackDisposed", e, t, o.track.id);
+	}), await q.invokeMethodAsync("AddMemberTrack", e, t, n, r, o.track.id, DotNet.createJSObjectReference(o.track)), await q.invokeMethodAsync("ResumeConsumer", o.id), console.log(124);
 }
-function vt() {
+function Lt() {
 	location.reload();
 }
-async function yt() {
+async function Rt() {
 	try {
-		H &&= (await H.close(), null), U &&= (await U.close(), null);
+		B &&= (await B.close(), null), V &&= (await V.close(), null);
 	} catch (e) {
 		console.warn("Error closing transports", e);
 	}
 }
-function bt() {
-	if (G) {
-		for (let [e, t] of G.entries()) try {
-			t.close();
-		} catch (t) {
-			console.warn("Error closing consumer", e, t);
-		}
-		G.clear();
-	}
+function zt() {
+ if (!U) return;
+ for (let [id, consumer] of U.entries()) {
+  try {
+   if (consumer.track && consumer.track.readyState !== "ended") consumer.track.stop();
+   consumer.close();
+  } catch (error) { console.warn("Error closing consumer", id, error); }
+ }
+ U.clear();
+ __memberVideoTracks.clear();
 }
-async function xt() {
-	await pt(), bt(), await yt();
+async function Bt() {
+	await At(), zt(), await Rt();
 }
-async function St(e) {
-	await K.invokeMethodAsync("ResumeConsumer", { consumerId: e });
+async function Vt(e) {
+	await q.invokeMethodAsync("ResumeConsumer", e);
 }
-function Ct(e) {
-	let t = G.get(e);
-	t && (t.close(), G.delete(e));
+function Ht(consumerId) {
+ const consumer = U.get(consumerId);
+ if (!consumer) return;
+ const participantId = consumer.appData?.participantId;
+ const track = consumer.track;
+ try { consumer.close(); } catch (error) { console.warn("Error closing consumer", consumerId, error); }
+ U.delete(consumerId);
+ if (participantId && track?.kind === "video") __removeMemberVideoTrack(participantId, track.id);
+ if (track && track.readyState !== "ended") track.stop();
 }
-function wt() {
-	return H?.id || null;
+function Ut() {
+	return B?.id || null;
 }
-function Tt() {
-	return U?.id || null;
+function Wt() {
+	return V?.id || null;
 }
-function Et() {
-	return V !== null && V.loaded;
+function Gt() {
+	return z !== null && z.loaded;
 }
 //#endregion
-export { ze as AttachAudioTrack, We as AttachMemberAudioTrack, Ue as AttachMemberVideoTrack, He as AttachUserStream, Re as AttachVideoTrack, bt as CloseAllConsumers, pt as CloseAllProducers, Xe as CloseAllTransports, Ne as CloseAudioProducers, Ct as CloseConsumer, Ke as CloseConsumerOfProducerId, mt as CloseProducer, Ve as CloseStream, Be as CloseTrack, yt as CloseTransports, Me as CloseVideoProducers, Le as CombineStreams, _t as CreateConsumer, Ye as CreateDevice, et as CreateRecvTransport, $e as CreateSendTransport, Et as GetDeviceLoaded, Tt as GetRecvTransportId, Qe as GetRtpCapabilities, wt as GetSendTransportId, $ as GetUserStreamResolution, Ee as HasAudioProducer, De as HasMemberVideoElement, Te as HasVideoProducer, ve as InitializePageReference, xt as LeaveMeetingCleanup, tt as LoadCamera, Ze as LoadDeviceRtpCapabilities, qe as LoadMeetingRoom, Je as LoadMeetingRoomService, nt as LoadMic, ge as NotifyDisconnected, J as NotifyReconnected, Fe as OpenMediaStream, Ie as OpenMediaStreamWithoutOffset, rt as OpenScreen, ft as PauseAudioProducer, lt as PauseVideoProducer, it as ProduceAudio, ct as ProduceAudioTrack, ot as ProduceVideo, st as ProduceVideoTrack, ye as RecordingUploadFunction, at as RedirectToUrl, _e as RegisterNetworkEvents, vt as ReloadPage, Y as RequestNotificationPermission, dt as ResumeAudioProducer, St as ResumeConsumer, ut as ResumeVideoProducer, xe as ShowWaitingRoomStream, be as StartRecording, Ce as StartScreenShare, Se as StartUserMedia, Ge as StopConsumerObject, Z as StopProducerObject, we as SwapVideoProducerTrack, Pe as SwapVideoTracks, ht as ToggleAudioProducer, Oe as ToggleAudioTracks, ke as ToggleStreamAudio, Ae as ToggleStreamVideo, gt as ToggleVideoProducer, je as ToggleVideoTracks };
+export { __setHostWaitingPlayback as SetHostWaitingPlayback, Qe as AttachAudioTrack, rt as AttachMemberAudioTrack, nt as AttachMemberVideoTrack, tt as AttachUserStream, Ze as AttachVideoTrack, wt as CheckAndOpenSendTransport, zt as CloseAllConsumers, At as CloseAllProducers, jt as CloseAllProducersForReconnect, ut as CloseAllTransports, Ke as CloseAudioProducers, Ht as CloseConsumer, ot as CloseConsumerOfProducerId, Nt as CloseProducer, et as CloseStream, $e as CloseTrack, Rt as CloseTransports, Ue as CloseVideoProducers, Xe as CombineStreams, It as CreateConsumer, lt as CreateDevice, ht as CreateRecvTransport, mt as CreateSendTransport, Gt as GetDeviceLoaded, Wt as GetRecvTransportId, ft as GetRtpCapabilities, Ut as GetSendTransportId, $ as GetUserStreamResolution, Ie as HasAudioProducer, bt as HasLiveVideoTrack, Le as HasMemberVideoElement, Fe as HasVideoProducer, Oe as InitializePageReference, Bt as LeaveMeetingCleanup, gt as LoadCamera, dt as LoadDeviceRtpCapabilities, st as LoadMeetingRoom, ct as LoadMeetingRoomService, _t as LoadMic, we as NotifyDisconnected, Te as NotifyReconnected, ReconnectingNotify as NotifySignalRReconnecting, Je as OpenMediaStream, Ye as OpenMediaStreamWithoutOffset, vt as OpenScreen, kt as PauseAudioProducer, Et as PauseVideoProducer, yt as ProduceAudio, Tt as ProduceAudioTrack, St as ProduceVideo, Ct as ProduceVideoTrack, ke as RecordingUploadFunction, xt as RedirectToUrl, Ee as RegisterNetworkEvents, Lt as ReloadPage, De as RequestNotificationPermission, Ce as ResolveProducerRequest, Ot as ResumeAudioProducer, Vt as ResumeConsumer, Dt as ResumeVideoProducer, He as SetTrackEnabled, je as ShowWaitingRoomStream, Ae as StartRecording, Ne as StartScreenShare, Me as StartUserMedia, it as StopConsumerObject, at as StopProducerObject, We as StopScreenShare, Pe as SwapVideoProducerTrack, qe as SwapVideoTracks, Pt as ToggleAudioProducer, Re as ToggleAudioTracks, ze as ToggleStreamAudio, Be as ToggleStreamVideo, Ft as ToggleVideoProducer, Ve as ToggleVideoTracks };
+
+export function IsTrackLive(track) {
+ try { return !!track && track.readyState === "live"; } catch { return false; }
+}
+export function ReplaceStreamTrack(stream, newTrack, kind) {
+ if (!(stream instanceof MediaStream) || !newTrack || newTrack.readyState !== "live") return false;
+ const trackKind = kind || newTrack.kind;
+ for (const oldTrack of stream.getTracks()) {
+  if (oldTrack.kind === trackKind) stream.removeTrack(oldTrack);
+ }
+ stream.addTrack(newTrack);
+ return true;
+}
+export function CreateStreamWithTrack(track) {
+ if (!track || track.readyState !== "live") return null;
+ return DotNet.createJSObjectReference(new MediaStream([track]));
+}

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
 using StreamingSDK.Domain.Entities;
@@ -28,9 +28,11 @@ namespace TrechtoStreamSDK.Client.Components
 
           }
 
-          public partial class RoomComponent
+          public partial class RoomComponent : IAsyncDisposable
           {
                     bool hasFullScreen { get; set; } = false;
+                    private bool _autoRecordOnJoinInProgress;
+                    private bool _autoRecordOnJoinStarted;
 
                     bool ChatActive { get; set; } = false;
                     
@@ -47,50 +49,18 @@ namespace TrechtoStreamSDK.Client.Components
 
                     public string TextMessage { get; set; } = string.Empty;
 
+                    public bool IsSavingRecording { get; set; } = false;
+
                     public async Task ToggleAudio()
                     {
-                          /*    if(MeetingService.MicAudioTrack is null)
+                              var microphoneEnabled = !ViewModel.MeetingParticipant.Mic;
+                              if (!await MeetingService.SetMicrophoneEnabled(microphoneEnabled))
                               {
-                                        await MeetingService.OpenMic();
-                              }*/
+                                        return;
+                              }
 
-                              AppLog.Log($"Audio objects A : MicAudioTrack {JsonSerializer.Serialize(MeetingService.MicAudioTrack)}  {JsonSerializer.Serialize(MeetingService.CameraStream)}");
-                              //await 
-                              if (ViewModel.MeetingParticipant.Mic) 
-                              {
-                                    /*    if (await MeetingService.HasAudioProducer())
-                                        {*/
-                                                  await MeetingService.PauseAudioProducers();
-                                   //     }
-                              }
-                              else
-                              {
-                                       /* if (await MeetingService.HasAudioProducer())
-                                        {*/
-                                                  await MeetingService.ResumeAudioProducers();
-                                      //  }
-                              }
-                              ViewModel.MeetingParticipant.Mic =!ViewModel.MeetingParticipant.Mic;
+                              ViewModel.MeetingParticipant.Mic = microphoneEnabled;
                               var participant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == ViewModel.MeetingParticipant.Id);
-                              if(MeetingService.MicAudioTrack is null) 
-                              {
-                                        await MeetingService.OpenMic();
-                              }
-                              if(MeetingService.MicAudioTrack is null && MeetingService.CameraStream is null) 
-                              {
-                                       
-                                        if(await MeetingService.HasAudioProducer())
-                                        {
-                                                  if (MeetingService.MicAudioTrack is not null)
-                                                  {
-                                                            await MeetingService.ProduceAudioTrack(MeetingService.MicAudioTrack);
-                                                  }
-                                        }
-                                        else 
-                                        {
-                                                  await MeetingService.ProduceAudioTrack(MeetingService.MicAudioTrack);
-                                        }
-                              }
                               if (participant is not null)
                               {
                                         participant.IsAudioEnabled = ViewModel.MeetingParticipant.Mic;
@@ -100,77 +70,42 @@ namespace TrechtoStreamSDK.Client.Components
                               {
                                         member.Mic = ViewModel.MeetingParticipant.Mic;
                               }
-                             
-                              AppLog.Log($"Audio objects   B : MicAudioTrack {JsonSerializer.Serialize(MeetingService.MicAudioTrack)}  {JsonSerializer.Serialize(MeetingService.CameraStream)} {await MeetingService.HasAudioProducer()}");
-                             /*
-                              * If the Audio producer does not exists create one and produce the audio
-                              */
-                              if(ViewModel.MeetingParticipant.Mic) 
-                              {
-                                        if (await MeetingService.HasAudioProducer() == false)
-                                        {
-                                                  if (MeetingService.MicAudioTrack is not null)
-                                                  {
-                                                            await MeetingService.ProduceAudioTrack(MeetingService.MicAudioTrack);
-                                                  }
-                                        }
-
-                              }
-                              //if the mic track is null device not supporting 
-                              await MeetingService.ToggleAudioTracks(ViewModel.MeetingParticipant.Mic);
-
-                              //OnStreamToggle?.Invoke(this, new EventArgs());
                               await MeetingService.InvokeToggleMemberStream();
-                          
                               await InvokeAsync(StateHasChanged);
                     }
 
                     public async Task ToggleVideo()
                     {
-                              if (await MeetingService.HasVideoProducer())
+                              var cameraEnabled = !ViewModel.MeetingParticipant.Camera;
+                              if (cameraEnabled && ViewModel.MeetingParticipant.Screen)
                               {
-                                      /*  if (ViewModel.MeetingParticipant.Camera)
-                                        {
-                                                  await MeetingService.PauseVideoProducers();
-                                        }
-                                        else
-                                        {
-                                                  await MeetingService.ResumeVideoProducers();
-                                        }*/
-                              }
-                              else
-                              {
-                                        if (ViewModel.MeetingParticipant.Camera)
-                                        {
-                                        }
+                                        await MeetingService.StopScreenShare();
                               }
 
+                              if (!await MeetingService.SetCameraEnabled(cameraEnabled))
+                              {
+                                        return;
+                              }
 
+                              ViewModel.MeetingParticipant.Camera = cameraEnabled;
                               var participant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == ViewModel.MeetingParticipant.Id);
-
-                              ViewModel.MeetingParticipant.Camera = !ViewModel.MeetingParticipant.Camera;
-
                               var member = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == ViewModel.MeetingParticipant.Id);
                               if (member is not null)
                               {
-                                        member.Camera = ViewModel.MeetingParticipant.Camera;
-
+                                        member.Camera = cameraEnabled;
                               }
                               if (participant is not null)
                               {
-                                        participant.IsVideoEnabled = ViewModel.MeetingParticipant.Camera;
+                                        participant.IsVideoEnabled = cameraEnabled;
                               }
-                              if (MeetingService.CameraVideoTrack is null)
-                              {
-                                        await MeetingService.OpenCamera();
-                              }
-                                        await MeetingService.ToggleCameraTrack(ViewModel.MeetingParticipant.Camera);
-                              
-                                        await MeetingService.InvokeToggleMemberStream();
-                              StateHasChanged();
+                              await MeetingService.InvokeToggleMemberStream();
+                              await InvokeAsync(StateHasChanged);
                     }
 
                     bool IsGridMode { get; set; } = true;
+                    // Once the user chooses a layout, ordinary rerenders must not force spotlight
+                    // mode again merely because a presenter is active.
+                    private bool _manualLayoutSelection;
 
                     public bool IsRecordingModalVisible { get; set; } = false;
 
@@ -203,28 +138,39 @@ namespace TrechtoStreamSDK.Client.Components
 
                     }                    
 
-                    public async Task ToggleView(string participantid) 
+                    public async Task ToggleView(string participantid)
                     {
-                              if (participantid is not null)
-                              {
-                                        SelectedParticipant = ViewModel!.Participants!.FirstOrDefault(x => x.ParticipantId == participantid);
-                                        await SetSpotlightMode();
-                              }
+                              if (string.IsNullOrWhiteSpace(participantid)) return;
+                              var participant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == participantid);
+                              if (participant is null) return;
+                              SelectedParticipant = participant;
+                              _manualLayoutSelection = true;
+                              IsGridMode = false;
+                              await InvokeAsync(StateHasChanged);
                     }
 
                     public async Task ToggleView()
                     {
+                              _manualLayoutSelection = true;
                               if (IsGridMode)
                               {
-                                        SelectedParticipant = ViewModel.Participants.FirstOrDefault();     
+                                        if (SelectedParticipant is null || !ViewModel.Participants.Any(x => x.ParticipantId == SelectedParticipant.ParticipantId))
+                                        {
+                                                  SelectedParticipant = ViewModel.Participants.FirstOrDefault();
+                                        }
+                                        IsGridMode = false;
                               }
-                              IsGridMode = !IsGridMode;
+                              else
+                              {
+                                        IsGridMode = true;
+                              }
                               await InvokeAsync(StateHasChanged);
                     }
 
-                    public async Task SetSpotlightMode() 
+                    public async Task SetSpotlightMode()
                     {
-                              if (SelectedParticipant == null) 
+                              _manualLayoutSelection = true;
+                              if (SelectedParticipant is null || !ViewModel.Participants.Any(x => x.ParticipantId == SelectedParticipant.ParticipantId))
                               {
                                         SelectedParticipant = ViewModel.Participants.FirstOrDefault();
                               }
@@ -232,10 +178,11 @@ namespace TrechtoStreamSDK.Client.Components
                               await InvokeAsync(StateHasChanged);
                     }
 
-                    public async Task SetGridMode() 
+                    public async Task SetGridMode()
                     {
+                              _manualLayoutSelection = true;
                               IsGridMode = true;
-                              StateHasChanged();
+                              await InvokeAsync(StateHasChanged);
                     }
                     
                     public ParticipantModel? SelectedParticipant { get; set; } = new ParticipantModel();
@@ -341,68 +288,81 @@ namespace TrechtoStreamSDK.Client.Components
                               await InvokeAsync(StateHasChanged);
                     }
                     
-                    private async Task OnPresent(string participantid) 
+                    private async Task OnPresent(string participantid)
                     {
                               AppLog.Log($"Presenting user of id {participantid}");
-                              if(SelectedParticipant is null) 
+                              var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == participantid);
+                              if (participant is null)
                               {
-                                        var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == participantid);
-                                        participant!.Screen = true;
-                                        await ToggleView(participantid);
-                                        MemberPresenting = participantid;
-                                        await RecordService!.PresentPeerStream(participantid);
+                                        AppLog.Log($"Cannot spotlight presenter {participantid}: participant is not in the active meeting list.");
                                         return;
                               }
-                              if (participantid != SelectedParticipant!.ParticipantId)
+
+                              participant.Screen = true;
+                              RememberPresenter(participantid);
+                              MemberPresenting = participantid;
+
+                              // ToggleView is a mode toggle, not a presenter selector. Calling it
+                              // from spotlight mode would switch back to grid when a newer participant
+                              // starts sharing. Select the presenter directly and keep spotlight mode.
+                              SelectedParticipant = ViewModel.Participants.FirstOrDefault(x => x.ParticipantId == participantid)
+                                        ?? new ParticipantModel { ParticipantId = participantid };
+                              IsGridMode = false;
+                              await InvokeAsync(StateHasChanged);
+                              if (RecordService is not null)
                               {
-                                        var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == participantid);
-                                        participant!.Screen = true;
-                                        await ToggleView(participantid);
-                                        MemberPresenting = participantid;
-                                      
-                                                  await RecordService!.PresentPeerStream(participantid);
-                                        
+                                        await RecordService.PresentPeerStream(participantid);
                               }
                     }
                    
                     private async void MeetingServiceOnMemberPresenting(object? sender, ParticipantPresentingArgs e)
                     {
-                              bool PresentationSucc = false;
                               if (e.ToggleAction)
                               {
                                         try
                                         {
-                                                  AppLog.Log(131);
                                                   await OnPresent(e.ParticipantId);
-                                                  PresentationSucc = true;
-                                              /*    */
-                                                  AppLog.Log(132);
                                         }
-                                        catch 
+                                        catch (Exception exception)
                                         {
+                                                  AppLog.Log($"Failed to switch spotlight to presenter {e.ParticipantId}: {exception.Message}");
+                                        }
 
-                                        }
-                                        if (await MeetingService.HasMemberVideoElement(e.ParticipantId) ==false) 
+                                        if (await MeetingService.HasMemberVideoElement(e.ParticipantId) == false)
                                         {
-                                                  AppLog.Log("Member presenting has not been loaded! ");
-                                                  new System.Threading.Timer(async _ =>
+                                                  AppLog.Log("Presenter video element is not rendered yet; retrying spotlight layout.");
+                                                  _ = InvokeAsync(async () =>
                                                   {
-                                                            AppLog.Log("Executing spotlightmode since failed presenting first time. ");
-                                                            await SetSpotlightMode();
-                                                  }, null, TimeSpan.FromSeconds(3), Timeout.InfiniteTimeSpan);
-                                        }
-                                        else 
-                                        {
-                                                  AppLog.Log("Member presenting has  been loaded !");
+                                                            await Task.Delay(TimeSpan.FromMilliseconds(500));
+                                                            if (ViewModel.JoinedParticipants.Any(x => x.Id == e.ParticipantId && x.Screen))
+                                                            {
+                                                                      await OnPresent(e.ParticipantId);
+                                                            }
+                                                  });
                                         }
                               }
-                              else 
+                              else
                               {
-                                        IsGridMode = true;
-                                        MemberPresenting= string.Empty;
                                         var participant = ViewModel.JoinedParticipants.FirstOrDefault(x => x.Id == e.ParticipantId);
-                                        participant!.Screen = false;
-                                        await InvokeAsync(StateHasChanged);
+                                        if (participant is not null)
+                                        {
+                                                  participant.Screen = false;
+                                        }
+                                        _presentationStartOrder.RemoveAll(id => id == e.ParticipantId);
+
+                                        // Keep spotlight on the most recently started share that is
+                                        // still active. Only return to grid when no presenter remains.
+                                        var nextPresenterId = GetLatestActivePresenterId();
+                                        if (!string.IsNullOrWhiteSpace(nextPresenterId))
+                                        {
+                                                  await OnPresent(nextPresenterId);
+                                        }
+                                        else
+                                        {
+                                                  IsGridMode = true;
+                                                  MemberPresenting = string.Empty;
+                                                  await InvokeAsync(StateHasChanged);
+                                        }
                               }
                     }
                     
@@ -414,41 +374,17 @@ namespace TrechtoStreamSDK.Client.Components
                     public async Task ToggleScreenShare() 
                     {
                               AppLog.Log($"Sharing video HasVideoProducer : {await MeetingService.HasVideoProducer()}");
-                              if (ViewModel.MeetingParticipant.Screen ==false)
+                              if (!MeetingService.IsScreenSharing)
                               {
-                                        //await MeetingService.DisableCamera();
-                                        /*if (ViewModel.MeetingParticipant.Camera == false) 
+                                        if (await MeetingService.SwapTracks("screen"))
                                         {
-                                                  ViewModel.MeetingParticipant.Camera = true;
-                                                  await MeetingService.InvokeToggleMemberStream();
-                                        }*/
-                                  
-                                                  ViewModel.MeetingParticipant.Screen = true;
-                                                  ViewModel.MeetingParticipant.Camera = false;
-                                                  await MeetingService.SwapTracks("screen");
                                                   await MeetingService.ResumeVideoProducers();
-                                   
+                                        }
 
                               }
                               else 
                               {
-                                        await MeetingService.InvokeMemberPresenting(false);
-                                        await MeetingService.PauseVideoProducers();
-
-                                        await MeetingService.CloseScreenVideoTrack();
-                                        //ViewModel.MeetingParticipant.Camera = false;
-                                    
-                                        //await MeetingService.InvokeToggleMemberStream();
-
-                                      if(MeetingService.CameraVideoTrack is not null) 
-                                            {
-                                                  if (ViewModel.MeetingParticipant.Camera) 
-                                                  {
-                                                       //     await MeetingService.SwapTracks("camera");
-
-                                                  }
-                                                     //
-                                            }
+                                        await MeetingService.StopScreenShare();
                               }
                     }
 
@@ -475,12 +411,42 @@ namespace TrechtoStreamSDK.Client.Components
                     
                     private void MeetingService_OnMemberTrackReady(object? sender, ParticipantTrackReadyArgs e)
                     {
-                              //throw new NotImplementedException();
-                            
-                              StateHasChanged();
+                              _ = InvokeAsync(StateHasChanged);
                     }
 
                     public string MemberPresenting { get; set; } = string.Empty;
+
+                    // Presentation order is explicit instead of relying on FirstOrDefault over the
+                    // participant list. Each new share moves that participant to the end (latest).
+                    private readonly List<string> _presentationStartOrder = new();
+
+                    private void RememberPresenter(string participantId)
+                    {
+                              if (string.IsNullOrWhiteSpace(participantId)) return;
+                              _presentationStartOrder.RemoveAll(id => id == participantId);
+                              _presentationStartOrder.Add(participantId);
+                    }
+
+                    private string? GetLatestActivePresenterId()
+                    {
+                              var activePresenterIds = ViewModel.JoinedParticipants
+                                        .Where(x => x.Screen)
+                                        .Select(x => x.Id)
+                                        .ToHashSet(StringComparer.Ordinal);
+
+                              for (var index = _presentationStartOrder.Count - 1; index >= 0; index--)
+                              {
+                                        if (activePresenterIds.Contains(_presentationStartOrder[index]))
+                                        {
+                                                  return _presentationStartOrder[index];
+                                        }
+                              }
+
+                              // When entering an already-running meeting there may be no local
+                              // history yet. Use the last active presenter from the current snapshot,
+                              // not the first, so re-renders do not pin the earliest sharer forever.
+                              return ViewModel.JoinedParticipants.LastOrDefault(x => x.Screen)?.Id;
+                    }
 
                     private async void  OnMemberStreamToggle(object? sender, EventArgs e)
                     {
@@ -491,43 +457,53 @@ namespace TrechtoStreamSDK.Client.Components
 
                     private void OnMeetingLoaded(object? sender, EventArgs e)
                     {
-                              StateHasChanged();
+                              _ = InvokeAsync(StateHasChanged);
                     }
 
-                    private async void OnMemberTrackReady(object? sender, Services.ParticipantTrackReadyArgs e)
+                    private void OnMemberTrackReady(object? sender, Services.ParticipantTrackReadyArgs e)
                     {
-                              StateHasChanged();
-                              //RecordService.AddUserStreams(e.ParticipantId, e.Track,e);
-                   
+                              // The track has already been stored in the view model. Schedule a
+                              // render on Blazor's dispatcher; OnAfterRender will attach it once the
+                              // corresponding <video>/<audio> sink exists in the DOM.
+                              _ = InvokeAsync(StateHasChanged);
                     }
 
                     private void OnMemberLeft(object? sender, EventArgs e)
                     {
-                              if (ViewModel.JoinedParticipants.Where(x => x.Id == MemberPresenting).Any() == false && IsGridMode==false) 
+                              if (e is ParticipantLeftArgs leftArgs)
                               {
-
-                                        SelectedParticipant = ViewModel.Participants.FirstOrDefault();
-                                        
+                                        _presentationStartOrder.RemoveAll(id => id == leftArgs.ParticipantId);
                               }
-                              StateHasChanged();
+
+                              if (!ViewModel.JoinedParticipants.Any(x => x.Id == MemberPresenting) && !IsGridMode)
+                              {
+                                        var nextPresenterId = GetLatestActivePresenterId();
+                                        if (!string.IsNullOrWhiteSpace(nextPresenterId))
+                                        {
+                                                  _ = InvokeAsync(async () => await OnPresent(nextPresenterId));
+                                                  return;
+                                        }
+
+                                        MemberPresenting = string.Empty;
+                                        SelectedParticipant = ViewModel.Participants.FirstOrDefault();
+                              }
+                              _ = InvokeAsync(StateHasChanged);
                     }
 
                     private void OnMemberJoined(object? sender, EventArgs e)
                     {
-                              StateHasChanged();
+                              _ = InvokeAsync(StateHasChanged);
                     }
 
-                    public async Task EnsurePresentation() 
+                    public async Task EnsurePresentation()
                     {
-                              if (ViewModel.JoinedParticipants.Any(x=>x.Screen) && IsGridMode)
+                              if (_manualLayoutSelection) return;
+                              var presenterId = GetLatestActivePresenterId();
+                              if (!string.IsNullOrWhiteSpace(presenterId) &&
+                                  (IsGridMode || SelectedParticipant?.ParticipantId != presenterId))
                               {
-                                        var presenter = ViewModel.JoinedParticipants.FirstOrDefault(x=>x.Screen);
-                                        if(presenter!.Id!=SelectedParticipant!.ParticipantId || IsGridMode)
-                                        {
-                                                  await OnPresent(presenter.Id);
-                                        }
+                                        await OnPresent(presenterId);
                               }
-                              
                     }
 
                     private void OnScreenStreamReady(object? sender, Services.ParticipantStreamArgs e)
@@ -860,39 +836,93 @@ namespace TrechtoStreamSDK.Client.Components
 
                               if (firstRender)
                               {
-                                        JSModule = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/RoomComponent.razor.js");
-                 
-                                        await SetupRecordingStream();
+                                        // UI/media setup must not be blocked by an optional recording-module failure.
+                                        // Keep full-screen initialization separate so either failure is isolated.
+                                        try
+                                        {
+                                                  JSModule = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/RoomComponent.razor.js");
+                                                  await JSModule.InvokeVoidAsync("InitializeFullScreenButtons");
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                                  AppLog.Log($"Room UI JavaScript initialization failed; continuing meeting media setup: {ex.Message}");
+                                        }
+
+                                        try
+                                        {
+                                                  await SetupRecordingStream();
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                                  AppLog.Log($"Recording module initialization failed; meeting media will continue: {ex.Message}");
+                                        }
                               }
                               //await JS.InvokeVoidAsync("lucide.createIcons");
-                              await EnsurePresentation();
-                              await MeetingService.ShowUserStream(ViewModel.MeetingParticipant.Id);
-                              await MeetingService.ShowAllMembersStream();
-
-                              
-                              if (firstRender)
+                              // Roj starts recording as soon as the admitted host's recording module is
+                              // initialized, before waiting for the UI to enumerate/attach all consumers.
+                              if (ViewModel.MeetingSettings.CloudRecordOnJoin &&
+                                        ViewModel.MeetingParticipant.Id == ViewModel.Meeting.HostId &&
+                                        RecordService is not null &&
+                                        !_autoRecordOnJoinInProgress &&
+                                        !_autoRecordOnJoinStarted &&
+                                        !RecordService.IsCurrentlyRecording)
                               {
-                                        AppLog.Log($"Checking if should start cloud recording on join... {ViewModel.MeetingSettings.CloudRecordOnJoin} ");
-                                        if (ViewModel.MeetingSettings.CloudRecordOnJoin)
+                                        _autoRecordOnJoinInProgress = true;
+                                        AppLog.Log("Roj enabled for the trainer; starting cloud recording.");
+                                        try
                                         {
-                                                  if (ViewModel.MeetingParticipant.Id == ViewModel.Meeting.HostId)
-                                                  {
-                                                            await StartCloudRecording();
-                                                  }
+                                                  await StartCloudRecording();
+                                                  _autoRecordOnJoinStarted = RecordService.IsCurrentlyRecording || ViewModel.IsRecording;
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                                  AppLog.Log($"Roj recording startup failed and can be retried on the next render: {ex.Message}");
+                                                  _autoRecordOnJoinStarted = false;
+                                        }
+                                        finally
+                                        {
+                                                  _autoRecordOnJoinInProgress = false;
                                         }
                               }
 
+                              // Attempt all media rendering steps independently. A presentation/layout
+                              // failure or a local-stream display error must not stop remote streams.
+                              try
+                              {
+                                        await EnsurePresentation();
+                              }
+                              catch (Exception ex)
+                              {
+                                        AppLog.Log($"Presentation layout setup failed: {ex.Message}");
+                              }
 
+                              try
+                              {
+                                        await MeetingService.ShowUserStream(ViewModel.MeetingParticipant.Id);
+                              }
+                              catch (Exception ex)
+                              {
+                                        AppLog.Log($"Local user stream display failed: {ex.Message}");
+                              }
+
+                              try
+                              {
+                                        await MeetingService.ShowAllMembersStream();
+                              }
+                              catch (Exception ex)
+                              {
+                                        AppLog.Log($"Remote member stream display failed: {ex.Message}");
+                              }
                     }
 
                     public async Task SetupRecordingStream()
                     {
-                             
-                              if (RecordService is not null && MeetingService.CameraStream is not null )
+                              // The recording mixer itself does not require camera capture. Initialize it
+                              // independently so Roj can start even if camera permissions/device are absent.
+                              if (RecordService is not null)
                               {
-                                        await RecordService.SetRecordingParameters(JS, ViewModel.MeetingParticipant.Id, DotNetObjectReference.Create(RecordService),2000);
+                                        await RecordService.SetRecordingParameters(JS, ViewModel.MeetingParticipant.Id, DotNetObjectReference.Create(RecordService), 2000);
                               }
-
                     }
 
                     public async Task CloudRecord()
@@ -903,25 +933,23 @@ namespace TrechtoStreamSDK.Client.Components
 
                                         AppLog.Log("Fetching recording");
 
-                                        AppLog.Log($"Invkoing JS StartCloudRecording {RecordService.IsCurrentlyRecording}");
+                                        AppLog.Log($"Invkoing JS StartCloudRecording {RecordService?.IsCurrentlyRecording}");
                                         if (RecordService.IsCurrentlyRecording==true) 
                                         {
                                                   return;
                                         }
-                                        if (MeetingService.MicAudioTrack is not null|| MeetingService.ScreenVideoTrack is not null || MeetingService.CameraVideoTrack is not null || MeetingService.ScreenAudioTrack is not null)
-                                        {
+                                        // Roj recording's baseline is always the recorder's camera. Only a remote
+                                        // participant's active screen share may replace this source.
+                                        var videoTrack = MeetingService.CameraVideoTrack;
+                                        var audioTrack = MeetingService.MicAudioTrack;
 
-                                                  var videoTrack= MeetingService.ScreenVideoTrack is not null ? MeetingService.ScreenVideoTrack : MeetingService.CameraVideoTrack;
-                                                  var audioTrack= MeetingService.MicAudioTrack;
-                                                 
-                                                  await RecordService.StartRecordingSession();
-                                                  await RecordService.AddUserStreams(ViewModel.MeetingParticipant.Id, audioTrack, videoTrack);
-                                                  //await RecordService.SetP(ViewModel.Meeting.Id, ViewModel.MeetingParticipant.Id);//.Where(x => x.UserId == UserAuthService.Id).Select(x => x.Id).FirstOrDefault());
-                                                  //// (ViewModel.FileName);
-                                        }
+                                        // Prime the local recorder tracks before MediaRecorder starts. The
+                                        // service also seeds all existing remote audio consumers and then
+                                        // continues attaching audio from participants who join later.
+                                        await RecordService.StartRecordingSession(ViewModel.MeetingParticipant.Id, audioTrack, videoTrack);
                                         //await    RecordService.StartUpload(MeetSession.Meeting.Id,uploadUrl);
                               }
-                              AppLog.Log($"Recording is null {RecordService is null} CloudRecordOnJoin: {ViewModel.MeetingSettings.CloudRecordOnJoin} {RecordService.IsCurrentlyRecording}");
+                              AppLog.Log($"Recording is null {RecordService is null} CloudRecordOnJoin: {ViewModel.MeetingSettings.CloudRecordOnJoin} {RecordService?.IsCurrentlyRecording}");
                     }
 
                     public async Task StopRecording()
@@ -961,6 +989,35 @@ namespace TrechtoStreamSDK.Client.Components
 
                     }
 
+                    // The room is intentionally unmounted while host-first participants wait.
+                    // Unsubscribe so stale component instances cannot keep reacting to media
+                    // events or try to render after the opaque waiting screen has replaced them.
+                    public async ValueTask DisposeAsync()
+                    {
+                              MeetingService.OnMemberTrackReady -= OnMemberTrackReady;
+                              MeetingService.OnMemberJoined -= OnMemberJoined;
+                              MeetingService.OnMemberLeft -= OnMemberLeft;
+                              MeetingService.OnScreenStreamReady -= OnScreenStreamReady;
+                              MeetingService.OnMeetingLoaded -= OnMeetingLoaded;
+                              MeetingService.OnMemberStreamToggle -= OnMemberStreamToggle;
+                              MeetingService.OnMemberPresenting -= MeetingServiceOnMemberPresenting;
+                              MeetingService.OnChatMessage -= OnChatMessage;
+                              MeetingService.OnDisconnected -= MeetingServiceOnDisconnect;
+                              MeetingService.OnReconnecting -= MeetingServiceOnReconnecting;
+                              MeetingService.OnReconnected -= MeetingServiceOnReconnected;
+
+                              if (RecordService is not null)
+                              {
+                                        RecordService.OnRecording -= OnRecordRTCConnected;
+                              }
+
+                              if (JSModule is not null)
+                              {
+                                        try { await JSModule.DisposeAsync(); }
+                                        catch (JSDisconnectedException) { }
+                                        catch (ObjectDisposedException) { }
+                              }
+                    }
 
           }
 }
