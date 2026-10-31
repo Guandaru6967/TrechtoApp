@@ -41,6 +41,24 @@ namespace TrechtoStreamSDK.Hubs
                               {
                                         AppLog.Log($"Exception {exception!.Message} {exception is null} {exception!.HResult}");
                               }
+                              // Recording uploads use a dedicated SignalR connection which may not
+                              // be represented in ConnectionService.ConnectionCollection. Finalize by
+                              // the exact connection recorded when the upload session was initiated.
+                              // This path also covers hard refreshes/closed tabs where pagehide cannot
+                              // complete a client-side stop handshake.
+                              var disconnectedRecordingSessions = RecordSingleton.RecordingSession
+                                        .Where(x => string.Equals(x.UserConnectionId, Context.ConnectionId, StringComparison.Ordinal) && !x.IsOnComplete)
+                                        .ToList();
+                              foreach (var recordingSession in disconnectedRecordingSessions)
+                              {
+                                        recordingSession.RecorderActive = false;
+                                        AppLog.Log($"[REC] Recorder connection {Context.ConnectionId} closed for recording {recordingSession.RecordingId}; scheduling asynchronous finalization.");
+                                        RecordSingleton.ScheduleFinalizeAfterDisconnect(
+                                                  recordingSession.UserId,
+                                                  recordingSession.MeetingId,
+                                                  connectionId: Context.ConnectionId);
+                              }
+
                               var disconnectedSessions = ConnectionService.ConnectionCollection
                                         .Where(x => x.ConnectionId == Context.ConnectionId)
                                         .ToList();
@@ -77,16 +95,6 @@ namespace TrechtoStreamSDK.Hubs
                                                             AppLog.Log($"Could not update host-first lobby after disconnect: {notifyError.Message}");
                                                   }
                                         }
-                                        if (RecordSingleton.RecordingSession.Any(x => x.UserId == connection.UserId && x.MeetingId == connection.MeetingId))
-                                        {
-                                                  var recordSession = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == connection.UserId && x.MeetingId == connection.MeetingId);
-                                                  if (recordSession is not null)
-                                                  {
-                                                            AppLog.Log($"Setting recording session by user {recordSession.UserId} of meeting id {recordSession.MeetingId} to [RECINACTIVE].");
-                                                            recordSession.RecorderActive = false;
-                                                  }
-                                        }
-
                                         AppLog.Log($"User disconnected : {connection.UserId} {connection.ConnectionId} in meeting {connection.MeetingId}");
                                         await Clients.Group("server").SendAsync("CleanParticipant", new { ParticipantId = connection.ParticipantId, MeetingId = connection.MeetingId });
                                         if (ConnectionService.GetParticipantSession(connection.ParticipantId, connection.MeetingId) is null &&

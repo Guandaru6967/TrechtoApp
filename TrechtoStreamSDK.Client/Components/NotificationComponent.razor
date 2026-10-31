@@ -4,7 +4,7 @@
 
 @if (IsVisible)
 {
-          <div class="trechto-toast-root fixed poppins-regular bottom-5 right-5 z-50" style="position:fixed;right:1.25rem;bottom:1.25rem;z-index:2147483000;pointer-events:auto">
+          <div class="trechto-toast-root fixed poppins-regular bottom-5 right-5 z-50">
 
                     <div id="toast-notification"
                          class="trechto-toast @(IsAlert ? "trechto-toast--alert" : "trechto-toast--info") w-full min-w-[320px] max-w-xs space-y-4 p-3 text-body bg-white rounded-md shadow-lg border border-ThemeColorA"
@@ -41,7 +41,7 @@
                                                   <div class="trechto-toast__title font-medium text-heading text-ThemeColorA">@Title</div>
                                                   <div class="trechto-toast__message">@Message</div>
                                         </div>
-                                        <button type="button" class="trechto-toast__dismiss" aria-label="Dismiss notification" title="Dismiss notification" @onclick="Hide">
+                                        <button type="button" class="trechto-toast__dismiss" aria-label="Dismiss notification" title="Dismiss notification" onclick="@Hide">
                                                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                                         </button>
                               </div>
@@ -123,6 +123,15 @@
                                                           //await JS.InvokeVoidAsync("alert", $"Recording Info: {info.Message}");
 
                                                 };
+                    RecordService.OnRecordingError += (sender, e) =>
+                    {
+                              Title = "Recording upload warning";
+                              Message = string.IsNullOrWhiteSpace(e.ErrorMessage)
+                                        ? "A recording upload issue occurred. Attempting again automatically."
+                                        : $"{e.ErrorMessage} Attempting again automatically.";
+                              IsAlert = true;
+                              Show();
+                    };
                     MeetingService.OnMediaDeviceError += (sender, e) =>
                     {
                               Title = e.ErrorTitle;
@@ -139,77 +148,38 @@
                     };
                     MeetingService.OnMemberLeft += (sender, e) =>
                     {
-                              Title = string.IsNullOrWhiteSpace(e.ParticipantUserName) ? "A participant" : e.ParticipantUserName;
+                              Title = e.ParticipantUserName;
                               Message = "has left the meeting.";
-                              IsAlert = false;
-                              Show();
-                    };
-                    MeetingService.OnReconnecting += (sender, e) =>
-                    {
-                              Title = "Meeting connection";
-                              Message = "Connection interrupted. Reconnecting automatically…";
-                              IsAlert = true;
-                              Show();
-                    };
-                    MeetingService.OnReconnected += (sender, e) =>
-                    {
-                              Title = "Connection restored";
-                              Message = "You are connected to the meeting again.";
-                              IsAlert = false;
-                              Show();
                     };
           }
           
-          private System.Timers.Timer? aTimer;
-
+          System.Timers.Timer aTimer;
+          
           public void Show()
           {
                     IsVisible = true;
-                    if (aTimer is not null)
-                    {
-                              aTimer.Stop();
-                              aTimer.Dispose();
-                    }
-
-                    // SignalR callbacks arrive on a background thread. Marshal rendering onto
-                    // Blazor's dispatcher; directly calling StateHasChanged here can silently
-                    // fail, especially while the spotlight view is re-rendering.
-                    _ = InvokeAsync(() =>
+                    try
                     {
                               StateHasChanged();
-                              ParentStateChange?.Invoke();
-                    });
+                              ParentStateChange.Invoke();
+                    }
+                    catch { }
+                    aTimer = new System.Timers.Timer(10000);
+                    aTimer.Elapsed += OnTimedEvent;
+                    aTimer.AutoReset = false; // Run only once
+                    aTimer.Enabled = true;
+          }
 
-                    aTimer = new System.Timers.Timer(10000) { AutoReset = false };
-                    aTimer.Elapsed += async (_, _) =>
-                    {
-                              try
-                              {
-                                        await InvokeAsync(() =>
-                                        {
-                                                  IsVisible = false;
-                                                  Clear();
-                                                  StateHasChanged();
-                                        });
-                              }
-                              catch (ObjectDisposedException) { }
-                              finally
-                              {
-                                        aTimer?.Dispose();
-                                        aTimer = null;
-                              }
-                    };
-                    aTimer.Start();
+          private void OnTimedEvent(Object source, ElapsedEventArgs e)
+          {
+                    Hide();
           }
 
           public void Hide()
           {
-                    aTimer?.Stop();
-                    aTimer?.Dispose();
-                    aTimer = null;
                     IsVisible = false;
                     Clear();
-                    _ = InvokeAsync(StateHasChanged);
+                    StateHasChanged();
           }
 
 }

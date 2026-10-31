@@ -13,7 +13,7 @@
           <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
           <script src=@("https://cdn.jsdelivr.net/npm/@mux/mux-player")></script>
            <link rel="stylesheet" href="./css/tailwindoutput.css"/>
-          <link rel="stylesheet" href="./css/tailwindapp.css?v=trechto-host-first-layout-20261019" />
+          <link rel="stylesheet" href="./css/tailwindapp.css?v=trechto-host-waiting-recording-fix-20261021" />
           <!-- Swiper JS -->
           <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
 
@@ -28,10 +28,12 @@
 <body>
     <Routes />
     <ReconnectModal />
+    @* Load the SignalR UMD client before Blazor starts. Components can initialize
+       JavaScript modules during startup, so loading this after blazor.web.js races
+       RecordingSession.js and leaves its global signalR reference undefined. *@
+    <script src="./js/signalr.js"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
           <script src="https://unpkg.com/lucide@latest"></script>
-          <script src="./js/signalr.js">
-          </script >
           <script type="text/javascript" src="./js/video-stream-merger.min.js">
                          </script>
           <!--script type="module" src="./Pages/MeetingSessionComponent.razor.js">

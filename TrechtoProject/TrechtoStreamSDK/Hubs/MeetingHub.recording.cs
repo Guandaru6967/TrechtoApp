@@ -85,15 +85,33 @@ namespace TrechtoStreamSDK.Hubs
                     {
                               await Clients.Caller.SendAsync(ClientMethods.RecordSessionToken, new RecordingSessionTokenResponse { Token = GenerateRecordingSessionAccessToken(request.ParticipantId) });
                     }
+                    // Called whenever the recorder's SignalR connection starts or successfully
+                    // reconnects. Cancels only a pending disconnect finalizer; it never creates
+                    // another upload session and does not perform media work on the caller thread.
+                    public Task KeepRecordingSessionAlive(string userId, string meetingId)
+                    {
+                              RecordSingleton.MarkRecorderConnected(userId, meetingId, Context.ConnectionId);
+                              return Task.CompletedTask;
+                    }
+
+                    // pagehide/refresh is a best-effort early warning. The server owns finalization,
+                    // so an unload does not have to wait for a client-side stop/upload handshake.
+                    public Task NotifyRecordingPageExit(string userId, string meetingId)
+                    {
+                              RecordSingleton.ScheduleFinalizeAfterDisconnect(userId, meetingId, TimeSpan.FromSeconds(15), Context.ConnectionId);
+                              return Task.CompletedTask;
+                    }
+
                     public async Task InitiateRecordingSession(RecordingSessionInitiateRequest request)
                     {
                               AppLog.Log($"Checking if User id {request.UserId} {JsonSerializer.Serialize(request)} has recordings of meeting id  {request!.MeetingId}   \n  recording user ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())} \n recording meeting ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.MeetingId).ToList())} ");
-                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == request.UserId && request!.MeetingId == x.MeetingId);
+                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == request.UserId && request.MeetingId == x.MeetingId && !x.IsOnComplete);
                               if (session is not null)
                               {
-                                        AppLog.Log("Setting meeting recording on complete");
+                                        RecordSingleton.CancelDisconnectFinalization(request.UserId, request.MeetingId);
+                                        AppLog.Log("Finalizing the previous recording before creating a new upload session.");
                                         session.IsOnComplete = true;
-                                       
+                                        session.HasReceivedComplete = true;
                               }
                               var recordid = Guid.NewGuid().ToString();
                               var meeting = await MeetingsRepository.GetMeeting(request.MeetingId);
@@ -107,48 +125,47 @@ namespace TrechtoStreamSDK.Hubs
                               //var message_data = Encoding.UTF8.GetBytes(message);
                               // await websocket.SendAsync(message_data, WebSocketMessageType.Text, true, CancellationToken.None);
                     }
-                    public async Task CompleteRecordingSession(RecordingSessionCompleteRequest request)
+                    public Task CompleteRecordingSession(RecordingSessionCompleteRequest request)
                     {
-                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == request.UserId && x.MeetingId == request.MeetingId);
-                              Console.WriteLine($"Completing stream for user id {request.UserId} meeting id : {request.MeetingId}  total size : {request.SessionDataSize} session data size:  {session!.SessionReceivedSize}\n existing meeting ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.MeetingId).ToList())} \n existing userids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())}........");
+                              RecordSingleton.CancelDisconnectFinalization(request.UserId, request.MeetingId);
+                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == request.UserId && x.MeetingId == request.MeetingId && !x.IsOnComplete);
                               if (session is not null)
                               {
-                                        
                                         session.IsOnComplete = true;
                                         session.HasReceivedComplete = true;
-                                        Console.WriteLine($"Completed stream for user id {request.UserId} {request.MeetingId}........");
+                                        session.RecorderActive = false;
+                                        Console.WriteLine($"Completed stream for user id {request.UserId}, meeting {request.MeetingId}, reported bytes {request.SessionDataSize}, server received bytes {session.SessionReceivedSize}.");
                               }
+                              else
+                              {
+                                        AppLog.Log($"[REC] CompleteRecordingSession found no active session for user {request.UserId}, meeting {request.MeetingId}.");
+                              }
+                              return Task.CompletedTask;
                     }
                     public async Task StreamRecording(RecordingChunk chunk)
                     {
                               var userid = Context.UserIdentifier;
                               var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.MeetingId == chunk.MeetingId && x.IsOnComplete == false);
-                              var data = Convert.FromBase64String(chunk.Data);
-                              AppLog.Log($"session data received from  {session is null} {chunk.Data.Length}");
-                              if (session!.LastChunkId == chunk.ChunkIdentifier)
+                              if (session is null)
                               {
-                                        AppLog.Log($"Duplicate chunk received for meeting  : {session!.MeetingId} by userid : {userid}  {data!.Length} bytes of data saved");
+                                        AppLog.Log($"[REC] Ignoring recording chunk because no active session exists for meeting {chunk.MeetingId}.");
+                                        await Clients.Caller.SendAsync("RecordingSessionUnavailable");
+                                        return;
+                              }
+
+                              var data = Convert.FromBase64String(chunk.Data);
+                              if (session.LastChunkId == chunk.ChunkIdentifier)
+                              {
+                                        AppLog.Log($"Duplicate chunk received for meeting {session.MeetingId} by userid {userid}, {data.LongLength} bytes already saved.");
                                         await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
                                         return;
                               }
-                              else
-                              {
-                                        session.LastChunkId = chunk.ChunkIdentifier;
-                              }
-                              if (session is not null)
-                              {
-                                        if (session.RecorderActive == false)
-                                        {
-                                                  session.RecorderActive = true;
-                                        }
-                                        //var data = Convert.FromBase64String(packetmessage.Data);
-                                        //session.TestData.AddRange(data);
-                                        AppLog.Log($"Appending recording  data for meeting  : {session!.MeetingId} by userid : {userid}  {data!.Length} bytes of data saved");
-                                        // ReceviedData += messagedata.LongLength;
-                                        session.MediaBuffer.PushChunk(data);
-                                        session!.SessionReceivedSize += data.LongLength;
-                                        await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
-                              }
+
+                              session.LastChunkId = chunk.ChunkIdentifier;
+                              session.RecorderActive = true;
+                              session.MediaBuffer.PushChunk(data);
+                              session.SessionReceivedSize += data.LongLength;
+                              await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
                               /*session!.IsOnComplete = true;
                               session!.HasReceivedComplete = true;*/
 

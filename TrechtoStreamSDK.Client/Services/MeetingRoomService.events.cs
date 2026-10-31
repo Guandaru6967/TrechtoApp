@@ -120,6 +120,8 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler OnDisconnected;
                     public event EventHandler OnReconnected;
                     public event EventHandler OnReconnecting;
+                    // Raised after the meeting reconnect workflow has rebuilt transports and requested fresh media.
+                    public event EventHandler? OnMediaSessionRestored;
 
           }
 

@@ -67,7 +67,7 @@
 
                                                   <!-- Bottom Controls Overlay -->
                                                   <div class="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex items-center gap-4 z-10">
-                                                            <button @onclick="@(async ()=>await ToggleAudio())" class="w-14 h-14 rounded rounded-xl bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Microphone">
+                                                            <button onclick="@(async ()=>await ToggleAudio())" class="w-14 h-14 rounded rounded-xl bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Microphone">
                                                                       @if (ViewModel.MeetingParticipant?.Mic==true) {
                                                                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M12 19v3" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><rect x="9" y="2" width="6" height="13" rx="3" /></svg>
                                                                       }
@@ -76,7 +76,7 @@
                                                                                 <svg xmlns="http://www.w3.org/2000/svg"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M12 19v3" /><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" /><path d="M16.95 16.95A7 7 0 0 1 5 12v-2" /><path d="M18.89 13.23A7 7 0 0 0 19 12v-2" /><path d="m2 2 20 20" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12" /></svg>
                                                                       }
                                                             </button>
-                                                            <button @onclick="@(async () => await ToggleVideo())"  class="w-14 h-14 rounded-full rounded bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Camera">
+                                                            <button onclick="@(async () => await ToggleVideo())"  class="w-14 h-14 rounded-full rounded bg-white hover:bg-neutral-100 text-neutral-900 flex items-center justify-center transition-all shadow-lg hover:scale-105" aria-label="Toggle Camera">
                                                                     
                                                                       @if (ViewModel.MeetingParticipant?.Camera == true )
                                                                       {
@@ -189,7 +189,7 @@
                                                                                 <span class="block mt-1 text-xs opacity-80">@(ViewModel.IsHostWaiting ? "Your microphone and camera choices are saved. Joining unlocks when the host arrives." : "You may now join with your selected microphone and camera settings.")</span>
                                                                       </div>
                                                             }
-                                                            <button @onclick="@(async ()=>await JoinMeeting())"
+                                                            <button onclick="@(async ()=>await JoinMeeting())"
                                                                     disabled="@(ViewModel.IsJoining || (ViewModel.Meeting.IsHostFirstProtocol && ViewModel.MeetingParticipant.Id != ViewModel.Meeting.HostId && ViewModel.IsHostWaiting))"
                                                                     class="w-full py-4 px-6 bg-ThemeColorA rounded hover:bg-primary-700 text-white font-bold text-lg rounded-lg rounded-large shadow-lg shadow-primary-500/30 hover:shadow-primary-600/40 transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-wait">
                                                                       @(ViewModel.IsJoining ? "Checking host..." : ViewModel.Meeting.IsHostFirstProtocol && ViewModel.MeetingParticipant.Id != ViewModel.Meeting.HostId && ViewModel.IsHostWaiting ? "Waiting for host..." : "Join Meeting")

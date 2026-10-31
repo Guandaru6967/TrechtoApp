@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.JSInterop;
+using System.IO;
+using System.Net.WebSockets;
+using System.Net.Http;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
 using System.Text.Json;
@@ -270,11 +273,33 @@ namespace TrechtoStreamSDK.Client.Services
                     [JSInvokable]
                     public async Task RequestNewSendTransport()
                     {
+                              // A closed send transport is a sign that this participant's media path
+                              // may be out of sync with the SFU. Reset BOTH directions so the server
+                              // cannot reuse an already-connected WebRtcTransport ID for a new browser
+                              // transport, then rebuild the active producer/consumer lists from a clean state.
                               SendTransportAvailable = false;
                               RecvTransportAvailable = false;
-                              await InvokeCreateSendTransport(); // hits the SFU, gets a genuinely fresh transport + params
-                              
-                                                                 // then re-trigger whichever produce call was pending (camera/mic/screen)
+                              VideoProducerAvailable = false;
+                              ScreenVideoProducerAvailable = false;
+
+                              lock (ConsumerProducerRequestsLock)
+                              {
+                                        ConsumerProducerRequests.Clear();
+                                        ConsumerProducerRetryCounts.Clear();
+                              }
+
+                              if (MeetingVM is not null)
+                              {
+                                        foreach (var memberTrack in MeetingVM.MemberTracks.ToList())
+                                        {
+                                                  try { await memberTrack.TrackJSObject.DisposeAsync(); }
+                                                  catch (Exception exception) { AppLog.Log($"Could not dispose stale member track during transport reset: {exception.Message}"); }
+                                        }
+                                        MeetingVM.MemberTracks.Clear();
+                              }
+
+                              await InvokeRequestNewTransports();
+                              OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                     }
                     [JSInvokable]
                     public async Task ReConsumeParticipant(string particantid) 
@@ -314,17 +339,51 @@ namespace TrechtoStreamSDK.Client.Services
                               OnMemberTrackDisposed?.Invoke(this, new ParticipantTrackDisposeArgs { Kind = kind, ParticipantId = MeetingVM.MeetingParticipant.Id });
                     }
                     [JSInvokable]
-                    public async Task ForwardDTLSParams(bool isreceiver, string dtlsparams)
+                    public async Task<bool> ForwardDTLSParams(bool isreceiver, string dtlsparams)
                     {
-                              AppLog.Log($"Forwarding DTLS paramerters  {isreceiver} ");
-
-                              await connection.InvokeAsync("ForwardDTLSParamaters", new DtlsParametersRequest
+                              var hub = connection;
+                              if (MeetingVM is null || hub is null)
                               {
-                                        DtlsParameters = dtlsparams,
-                                        IsReceiver = isreceiver,
-                                        MeetingId = MeetingVM.Meeting.Id,
-                                        ParticipantId = MeetingVM.MeetingParticipant.Id
-                              });
+                                        AppLog.Log($"[WEBRTC] Cannot forward DTLS parameters (receiver={isreceiver}): meeting or SignalR connection is not initialized.");
+                                        return false;
+                              }
+
+                              // Automatic reconnect can be in progress exactly when mediasoup raises
+                              // its connect event. Wait briefly for it rather than throwing an exception
+                              // through JSInterop and Blazor's renderer.
+                              if (hub.State != HubConnectionState.Connected)
+                              {
+                                        var deadline = DateTime.UtcNow.AddSeconds(12);
+                                        while (hub.State != HubConnectionState.Connected && DateTime.UtcNow < deadline)
+                                        {
+                                                  await Task.Delay(200);
+                                        }
+                              }
+
+                              if (hub.State != HubConnectionState.Connected)
+                              {
+                                        AppLog.Log($"[WEBRTC] DTLS forwarding deferred (receiver={isreceiver}); SignalR state stayed {hub.State} after reconnect wait.");
+                                        return false;
+                              }
+
+                              try
+                              {
+                                        await hub.InvokeAsync("ForwardDTLSParamaters", new DtlsParametersRequest
+                                        {
+                                                  DtlsParameters = dtlsparams,
+                                                  IsReceiver = isreceiver,
+                                                  MeetingId = MeetingVM.Meeting.Id,
+                                                  ParticipantId = MeetingVM.MeetingParticipant.Id
+                                        });
+                                        return true;
+                              }
+                              catch (Exception exception)
+                              {
+                                        // JSInvokable callbacks must never leak a transient browser WebSocket /
+                                        // SignalR exception into a component render or click handler.
+                                        AppLog.Log($"[WEBRTC] DTLS forwarding failed (receiver={isreceiver}, state={hub.State}): {exception.GetType().Name}: {exception.Message}");
+                                        return false;
+                              }
                     }
                     [JSInvokable]
                     public async Task OnProducerPause(string participantid)

@@ -1,4 +1,4 @@
-using Microsoft.JSInterop;
+﻿using Microsoft.JSInterop;
 
 namespace TrechtoStreamSDK.Client.Services
 {
@@ -74,7 +74,10 @@ namespace TrechtoStreamSDK.Client.Services
                               {
                                         await CreateRecvTransportAsync(transportparams);
                                         RecvTransportAvailable = true;
+                                        // Ask for a fresh producer snapshot first, then drain announcements
+                                        // which arrived while mediasoup-client was creating this transport.
                                         await InvokeGetParticipantProducers();
+                                        await DrainPendingProducerAnnouncementsAsync();
                               }
                               else
                               {
@@ -83,6 +86,43 @@ namespace TrechtoStreamSDK.Client.Services
                                         SendTransportAvailable = true;
                               }
                              
+                    }
+
+                    private async Task DrainPendingProducerAnnouncementsAsync()
+                    {
+                              if (!RecvTransportAvailable || MeetingVM is null) return;
+
+                              ProducerAvailableEventResponse[] pending;
+                              lock (PendingProducerAnnouncementsLock)
+                              {
+                                        pending = PendingProducerAnnouncements.Values.ToArray();
+                              }
+                              if (pending.Length == 0) return;
+
+                              var rtpCapabilities = await GetRtpCapabilites();
+                              if (string.IsNullOrWhiteSpace(rtpCapabilities))
+                              {
+                                        AppLog.Log("Cannot drain queued producer announcements because RTP capabilities are not ready.");
+                                        return;
+                              }
+
+                              foreach (var announcement in pending)
+                              {
+                                        if (announcement.ParticipantId == MeetingVM.MeetingParticipant.Id || string.IsNullOrWhiteSpace(announcement.ProducerId))
+                                        {
+                                                  lock (PendingProducerAnnouncementsLock) PendingProducerAnnouncements.Remove(announcement.ProducerId);
+                                                  continue;
+                                        }
+                                        try
+                                        {
+                                                  await InvokeCreateConsumer(announcement.ParticipantId, rtpCapabilities, announcement.ProducerId, announcement.Kind);
+                                                  lock (PendingProducerAnnouncementsLock) PendingProducerAnnouncements.Remove(announcement.ProducerId);
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Could not consume queued producer {announcement.ProducerId} from participant {announcement.ParticipantId}: {exception.Message}");
+                                        }
+                              }
                     }
 
                     public async Task LoadDeviceAsync(string rtpCapabilities)

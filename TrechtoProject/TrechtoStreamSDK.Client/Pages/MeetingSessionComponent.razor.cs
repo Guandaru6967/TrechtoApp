@@ -36,7 +36,7 @@ namespace TrechtoStreamSDK.Client.Pages
 
                     protected override async Task OnParametersSetAsync()
                     {
-                              Console.WriteLine("v0.2.2");
+                              Console.WriteLine("v0.2.4");
                               await base.OnParametersSetAsync();
                               // MeetingViewModel is shared with the room service. Reset admission
                               // state when this page is opened for a new route/session so a stale
@@ -54,7 +54,7 @@ namespace TrechtoStreamSDK.Client.Pages
                                         ViewModel.MemberTracks.Clear();
                               }
 #if DEBUG
-                              BaseUrl = "https://bs5s8cgs-5000.eun1.devtunnels.ms/";// "http://localhost:5181/";
+                              BaseUrl = "https://pk0qf6bn-5000.eun1.devtunnels.ms/";// "http://localhost:5181/";
 #elif RELEASE
                               BaseUrl = "https://meet.trechto.in/";
                                 //  BaseUrl = "https://g2wjls04-5000.euw.devtunnels.ms/";
@@ -133,7 +133,7 @@ namespace TrechtoStreamSDK.Client.Pages
 
                                         //SER
 #if RELEASE
-                                        ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
+                                      //  ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
 #endif
 
 #if DEBUG

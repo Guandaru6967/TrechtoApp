@@ -1,4 +1,4 @@
-.notification-host {
+﻿.notification-host {
     position: fixed;
     z-index: 1000;
     right: clamp(.75rem, 2vw, 1.5rem);
@@ -150,4 +150,44 @@
 @media (prefers-reduced-motion: reduce) {
     .meeting-toast, .toast-dismiss { animation: none !important; transition: none !important; }
     .toast-timer { animation: none !important; }
+}
+
+
+/* Keep the join/leave toast above spotlight video surfaces and their stacking contexts. */
+.trechto-toast-root,
+.notification-host {
+    position: fixed !important;
+    z-index: 2147483000 !important;
+    pointer-events: auto;
+}
+
+
+/* The meeting toast is rendered outside the room viewport so it remains visible in both grid and spotlight modes. */
+.trechto-toast-root {
+    position: fixed !important;
+    inset: auto 1.25rem 1.25rem auto !important;
+    z-index: 2147483000 !important;
+    width: min(24rem, calc(100vw - 2.5rem));
+    pointer-events: auto !important;
+    isolation: isolate;
+}
+.trechto-toast {
+    display: block;
+    position: relative;
+    visibility: visible;
+    opacity: 1;
+    background: #fff;
+    color: #17253d;
+    border: 1px solid #dbe2ea;
+    border-radius: .75rem;
+    box-shadow: 0 16px 42px rgba(8, 28, 63, .24);
+}
+.trechto-toast__body { display: flex; align-items: flex-start; gap: .65rem; }
+.trechto-toast__copy { min-width: 0; flex: 1; }
+.trechto-toast__title { font-weight: 650; color: #17253d; }
+.trechto-toast__message { color: #475569; overflow-wrap: anywhere; }
+.trechto-toast__dismiss { margin-left: auto; flex: 0 0 auto; padding: .2rem; border-radius: .35rem; color: #64748b; }
+.trechto-toast__dismiss:hover { background: #f1f5f9; color: #17253d; }
+@media (max-width: 680px) {
+    .trechto-toast-root { right: .65rem !important; bottom: max(5.8rem, calc(env(safe-area-inset-bottom) + 5.4rem)) !important; width: min(22rem, calc(100vw - 1.3rem)); }
 }

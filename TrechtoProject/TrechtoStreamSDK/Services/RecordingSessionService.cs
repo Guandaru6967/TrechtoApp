@@ -279,6 +279,13 @@ namespace TrechtoStreamingSDK.Services
             
                     public event EventHandler<MeetingRecordingEventArgs> OnMeetingStreamComplete;
 
+                    // A full page exit should finalize the last server-acknowledged media,
+                    // but a short SignalR reconnect must not split the recording. The timer
+                    // runs asynchronously and is cancelled by KeepRecordingSessionAlive.
+                    private readonly object _disconnectFinalizerSync = new();
+                    private readonly Dictionary<string, CancellationTokenSource> _disconnectFinalizers = new(StringComparer.Ordinal);
+                    private static readonly TimeSpan DisconnectFinalizeGracePeriod = TimeSpan.FromSeconds(15);
+
                     public RecordingSingleton()
                     {
                               Directory.CreateDirectory("Recordings");
@@ -289,29 +296,146 @@ namespace TrechtoStreamingSDK.Services
 
                     public async Task StartRecordingSession(string meetingid, string recordingid, string userid, string upoadurl,string connectionid="")
                     {
-                              if (RecordingSession.Any(x => x.MeetingId == meetingid && x.IsOnComplete == true) == false)
+                              // A completed recording may still be draining through the background
+                              // uploader. It must not block a newer recording for the same meeting.
+                              if (!RecordingSession.Any(x => x.MeetingId == meetingid && x.IsOnComplete == false))
                               {
-
-                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, RecorderActive=true, UserId = userid ,MeetingId=meetingid, UserConnectionId=connectionid};
+                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, RecorderActive = true, UserId = userid, MeetingId = meetingid, UserConnectionId = connectionid };
                                         RecordingSession.Add(session);
-                                        Console.WriteLine($"Created  recording session : {JsonSerializer.Serialize(session)}");
+                                        Console.WriteLine($"Created recording session : {JsonSerializer.Serialize(session)}");
+                              }
+                              else
+                              {
+                                        AppLog.Log($"A recording session is already active for meeting {meetingid}; not creating duplicate recording {recordingid}.");
+                              }
+                    }
+
+                    public void ScheduleFinalizeAfterDisconnect(string userId, string meetingId, TimeSpan? gracePeriod = null, string? connectionId = null)
+                    {
+                              // Prefer the exact recorder connection when one is known. This avoids
+                              // finalizing a recording because an unrelated meeting/UI connection dropped.
+                              var session = RecordingSession.FirstOrDefault(x =>
+                                        x.UserId == userId && x.MeetingId == meetingId && !x.IsOnComplete &&
+                                        (string.IsNullOrWhiteSpace(connectionId) || string.Equals(x.UserConnectionId, connectionId, StringComparison.Ordinal)));
+                              if (session is null || string.IsNullOrWhiteSpace(session.RecordingId)) return;
+
+                              var cts = new CancellationTokenSource();
+                              var token = cts.Token;
+                              lock (_disconnectFinalizerSync)
+                              {
+                                        // Recheck inside the lock: a successful reconnect may have
+                                        // replaced the recorder connection after the lookup above.
+                                        if (session.IsOnComplete ||
+                                                  (!string.IsNullOrWhiteSpace(connectionId) &&
+                                                   !string.Equals(session.UserConnectionId, connectionId, StringComparison.Ordinal)))
+                                        {
+                                                  cts.Dispose();
+                                                  return;
+                                        }
+                                        if (_disconnectFinalizers.TryGetValue(session.RecordingId, out var previous))
+                                        {
+                                                  _disconnectFinalizers.Remove(session.RecordingId);
+                                                  previous.Cancel();
+                                                  previous.Dispose();
+                                        }
+                                        _disconnectFinalizers[session.RecordingId] = cts;
+                              }
+
+                              AppLog.Log($"[REC] Scheduled recording {session.RecordingId} to finalize after a disconnect grace period.");
+                              _ = FinalizeAfterDisconnectAsync(session.RecordingId, cts, token, gracePeriod ?? DisconnectFinalizeGracePeriod);
+                    }
+
+                    public void MarkRecorderConnected(string userId, string meetingId, string connectionId = "")
+                    {
+                              var session = RecordingSession.FirstOrDefault(x =>
+                                        x.UserId == userId && x.MeetingId == meetingId && !x.IsOnComplete);
+                              if (session is null) return;
+
+                              lock (_disconnectFinalizerSync)
+                              {
+                                        // The timer may have finalized the session just before this lock.
+                                        if (session.IsOnComplete) return;
+                                        if (_disconnectFinalizers.TryGetValue(session.RecordingId, out var pending))
+                                        {
+                                                  _disconnectFinalizers.Remove(session.RecordingId);
+                                                  pending.Cancel();
+                                                  pending.Dispose();
+                                        }
+                                        if (!string.IsNullOrWhiteSpace(connectionId))
+                                                  session.UserConnectionId = connectionId;
+                                        session.RecorderActive = true;
+                              }
+                              AppLog.Log($"[REC] Recorder reconnected for recording {session.RecordingId}; pending disconnect finalization cancelled.");
+                    }
+
+                    public void CancelDisconnectFinalization(string userId, string meetingId)
+                    {
+                              var sessions = RecordingSession.Where(x => x.UserId == userId && x.MeetingId == meetingId).ToList();
+                              lock (_disconnectFinalizerSync)
+                              {
+                                        foreach (var session in sessions)
+                                        {
+                                                  if (_disconnectFinalizers.TryGetValue(session.RecordingId, out var pending))
+                                                  {
+                                                            _disconnectFinalizers.Remove(session.RecordingId);
+                                                            pending.Cancel();
+                                                            pending.Dispose();
+                                                  }
+                                        }
+                              }
+                    }
+
+                    private async Task FinalizeAfterDisconnectAsync(string recordingId, CancellationTokenSource owner, CancellationToken token, TimeSpan gracePeriod)
+                    {
+                              try
+                              {
+                                        await Task.Delay(gracePeriod, token);
+                                        lock (_disconnectFinalizerSync)
+                                        {
+                                                  // Another schedule or a reconnect may have superseded this timer.
+                                                  if (!_disconnectFinalizers.TryGetValue(recordingId, out var current) || !ReferenceEquals(current, owner))
+                                                            return;
+                                                  _disconnectFinalizers.Remove(recordingId);
+
+                                                  var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
+                                                  if (session is null || session.IsOnComplete) return;
+                                                  session.RecorderActive = false;
+                                                  session.IsOnComplete = true;
+                                                  session.HasReceivedComplete = true;
+                                                  // Record the server-acknowledged size as the final known size.
+                                                  // This remains accurate even when a browser refresh prevents its stop callback.
+                                                  session.SessionDataSize = session.SessionReceivedSize;
+                                                  AppLog.Log($"[REC] Finalizing disconnected recording {recordingId} ({session.SessionReceivedSize} acknowledged bytes); buffered media will be flushed by the background uploader.");
+                                        }
+                              }
+                              catch (OperationCanceledException)
+                              {
+                                        // A reconnect or explicit stop owns the session now.
+                              }
+                              catch (Exception ex)
+                              {
+                                        AppLog.Log($"[REC] Failed to finalize disconnected recording {recordingId}: {ex.Message}");
+                              }
+                              finally
+                              {
+                                        lock (_disconnectFinalizerSync)
+                                        {
+                                                  if (_disconnectFinalizers.TryGetValue(recordingId, out var current) && ReferenceEquals(current, owner))
+                                                            _disconnectFinalizers.Remove(recordingId);
+                                        }
+                                        owner.Dispose();
                               }
                     }
 
                     public void RemoveRecordingSession(string recordingId)
                     {
                               
-                              var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId && x.IsOnComplete==true);
-                              Console.WriteLine($"Recording Sessions A {JsonSerializer.Serialize(RecordingSession.Select(x => x.RecordingId))} {session!.SessionReceivedSize}/{session.SessionDataSize} : {session.LastUploadLength}");
-                              if (session is not null) 
-                              {
-                                        if (session.HasData) 
-                                        {
-                                                  return;
-                                        }
-                              }
-                             
-                              RecordingSession = new ConcurrentBag<RecordSession>(RecordingSession.Except(new List<RecordSession> { session }));
+                              var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId && x.IsOnComplete == true);
+                              if (session is null) return;
+                              Console.WriteLine($"Recording Sessions A {JsonSerializer.Serialize(RecordingSession.Select(x => x.RecordingId))} {session.SessionReceivedSize}/{session.SessionDataSize} : {session.LastUploadLength}");
+                              if (session.HasData) return;
+
+                              RecordingSession = new ConcurrentBag<RecordSession>(RecordingSession.Where(x => x.RecordingId != recordingId));
                               Console.WriteLine($"Recording Sessions B {JsonSerializer.Serialize(RecordingSession.Select(x => x.RecordingId))}");
                     }
 

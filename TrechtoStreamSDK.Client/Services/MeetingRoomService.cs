@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.SignalR.Client;
+﻿using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.JSInterop;
 using StreamingSDK.Application;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
@@ -145,17 +145,39 @@ namespace TrechtoStreamSDK.Client.Services
                               OnMeetingLoaded?.Invoke(this,  EventArgs.Empty);
                     }
 
-                    private async Task SetHostWaitingPlaybackAsync(bool paused)
+                    // Screen sharing replaces the existing mediasoup video producer's track,
+                    // so no new ProducerAvailable notification is guaranteed. Reconcile that
+                    // producer's screen metadata from the authoritative presenter event instead.
+                    private void UpdateVideoProducerScreenState(string participantId, bool isScreen)
                     {
-                              if (JSModule is null) return;
-                              try
+                              if (MeetingVM is null || string.IsNullOrWhiteSpace(participantId)) return;
+
+                              var member = MeetingVM.Participants.FirstOrDefault(x => x.ParticipantId == participantId);
+                              var producerId = member?.ProducerTracks?.VideoProducerId;
+                              if (string.IsNullOrWhiteSpace(producerId))
                               {
-                                        await JSModule.InvokeVoidAsync("SetHostWaitingPlayback", paused);
+                                        producerId = MeetingVM.MemberTracks.LastOrDefault(x =>
+                                                  x.ParticipantId == participantId &&
+                                                  string.Equals(x.Kind, "video", StringComparison.OrdinalIgnoreCase))?.ProducerId;
                               }
-                              catch (Exception exception)
+                              if (string.IsNullOrWhiteSpace(producerId)) return;
+
+                              _producerIsScreen[producerId] = isScreen;
+                              var existingTrack = MeetingVM.MemberTracks.LastOrDefault(x =>
+                                        x.ParticipantId == participantId &&
+                                        x.ProducerId == producerId &&
+                                        string.Equals(x.Kind, "video", StringComparison.OrdinalIgnoreCase));
+                              if (existingTrack is null || existingTrack.IsScreen == isScreen) return;
+
+                              existingTrack.IsScreen = isScreen;
+                              OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs
                               {
-                                        AppLog.Log($"Could not {(paused ? "pause" : "resume")} media playback for host-first waiting: {exception.Message}");
-                              }
+                                        Kind = "video",
+                                        ParticipantId = participantId,
+                                        ProducerId = producerId,
+                                        IsScreen = isScreen,
+                                        Track = existingTrack.TrackJSObject
+                              });
                     }
 
                     public void SetupHandlers()
@@ -172,7 +194,7 @@ namespace TrechtoStreamSDK.Client.Services
                                         }
                               });
 
-                              connection.On("HostFirstHostAvailable", async () =>
+                              connection.On("HostFirstHostAvailable", () =>
                               {
                                         if (MeetingVM is null || !MeetingVM.Meeting.IsHostFirstProtocol)
                                         {
@@ -183,14 +205,13 @@ namespace TrechtoStreamSDK.Client.Services
                                         // Waiting-room users stay on the admission page; admitted users
                                         // leave the full-screen host-wait gate and reattach their retained tracks.
                                         MeetingVM.IsHostWaiting = false;
-                                        await SetHostWaitingPlaybackAsync(false);
                                         AppLog.Log(MeetingVM.IsWaitingRoom
                                                   ? "Host joined; participants in the waiting room may now join."
                                                   : "Host returned; restoring the admitted meeting view.");
                                         OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                               });
 
-                              connection.On("HostFirstHostUnavailable", async () =>
+                              connection.On("HostFirstHostUnavailable", () =>
                               {
                                         if (MeetingVM is null || !MeetingVM.Meeting.IsHostFirstProtocol ||
                                             string.Equals(MeetingVM.MeetingParticipant.Id, MeetingVM.Meeting.HostId, StringComparison.Ordinal))
@@ -202,7 +223,6 @@ namespace TrechtoStreamSDK.Client.Services
                                         // pre-admission group. Do not tear down consumers/transports: the
                                         // UI is replaced by an opaque gate, removing all audio/video sinks.
                                         MeetingVM.IsHostWaiting = true;
-                                        await SetHostWaitingPlaybackAsync(true);
                                         AppLog.Log(MeetingVM.IsWaitingRoom
                                                   ? "Host is away; participants remain in the waiting room."
                                                   : "Host is away; replacing the meeting UI with the waiting screen.");
@@ -393,7 +413,6 @@ namespace TrechtoStreamSDK.Client.Services
                                                   // host to the same room and let producer notifications create the
                                                   // missing consumers, avoiding a second media blackout.
                                                   MeetingVM.IsHostWaiting = false;
-                                                  await SetHostWaitingPlaybackAsync(false);
                                                   AppLog.Log("Host joined; keeping the existing live transports and media tracks.");
                                                   OnHostJoined?.Invoke(this, EventArgs.Empty);
                                         }
@@ -433,7 +452,6 @@ namespace TrechtoStreamSDK.Client.Services
                                                             MeetingVM.JoinedParticipants.RemoveAll(x => x.Id == response.ParticipantId);
                                                             MeetingVM.Participants.RemoveAll(x => x.ParticipantId == response.ParticipantId);
                                                             MeetingVM.IsHostWaiting = true;
-                                                            await SetHostWaitingPlaybackAsync(true);
                                                             OnHostLeft?.Invoke(this, EventArgs.Empty);
                                                             OnMemberLeft?.Invoke(this, new ParticipantLeftArgs { ParticipantId = response.ParticipantId, ParticipantUserName = string.Empty, Reason = response.Reason });
                                                             OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
@@ -639,6 +657,8 @@ namespace TrechtoStreamSDK.Client.Services
 
                               connection.On<ProducerUnavailableResponse>(ClientMethods.ReceiveProducerUnavailable, async response =>
                                {
+                                         var producerWasScreen = !string.IsNullOrWhiteSpace(response.ProducerId) &&
+                                                   _producerIsScreen.TryGetValue(response.ProducerId, out var knownScreen) && knownScreen;
                                          if (!string.IsNullOrWhiteSpace(response.ProducerId))
                                          {
                                                    _producerIsScreen.TryRemove(response.ProducerId, out _);
@@ -655,12 +675,29 @@ namespace TrechtoStreamSDK.Client.Services
                                          if (videoProducerStopped)
                                          {
                                                    tracks!.VideoProducerId = string.Empty;
-                                                   participant.IsVideoEnabled = false;
-                                                   var member = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
-                                                   if (member is not null)
+                                                   var joinedParticipant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                                   var stoppedScreenShare = producerWasScreen || joinedParticipant?.Screen == true;
+                                                   if (joinedParticipant is not null)
                                                    {
-                                                             member.Camera = false;
-                                                             member.Screen = false;
+                                                             if (stoppedScreenShare) joinedParticipant.Screen = false;
+                                                             else joinedParticipant.Camera = false;
+                                                             participant.IsVideoEnabled = joinedParticipant.Camera || joinedParticipant.Screen;
+                                                   }
+                                                   else
+                                                   {
+                                                             participant.IsVideoEnabled = false;
+                                                   }
+
+                                                   // If a share ends without its presenter-toggle message reaching
+                                                   // this client, still remove it from the presenter stack so the
+                                                   // previous active sharer (or the recorder's own camera) returns.
+                                                   if (stoppedScreenShare)
+                                                   {
+                                                             OnMemberPresenting?.Invoke(this, new ParticipantPresentingArgs
+                                                             {
+                                                                       ParticipantId = response.ParticipantId,
+                                                                       ToggleAction = false
+                                                             });
                                                    }
                                          }
                                          if (tracks is not null && audioProducerStopped)
@@ -729,7 +766,11 @@ namespace TrechtoStreamSDK.Client.Services
                                         {
                                                   member.IsVideoEnabled = response.Action || participant?.Camera == true;
                                         }
-                                        //participant.Camera = false;
+
+                                        // A screen share commonly uses producer.replaceTrack(), retaining the
+                                        // camera producer ID and its original IsScreen=false metadata. Update the
+                                        // existing consumer track when spotlight/presenter state changes.
+                                        UpdateVideoProducerScreenState(response.ParticipantId, response.Action);
                                         OnMemberPresenting?.Invoke(this, new ParticipantPresentingArgs() { ToggleAction = response.Action, ParticipantId = response.ParticipantId });
                               });
 
@@ -807,7 +848,11 @@ namespace TrechtoStreamSDK.Client.Services
                                                   }
                                                   if (!string.IsNullOrWhiteSpace(response.VideoProduceId))
                                                   {
-                                                            AppLog.Log($"Requesting video consumer for response {response.ParticipantId}");
+                                                            // Producer snapshots omit IsScreen. At join/start-recording time the
+                                                            // participant's Screen flag is the only reliable way to classify a
+                                                            // producer that was already active before this client subscribed.
+                                                            _producerIsScreen[response.VideoProduceId] = joinedParticipant?.Screen == true;
+                                                            AppLog.Log($"Requesting video consumer for response {response.ParticipantId}, screen={joinedParticipant?.Screen == true}");
                                                             await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.VideoProduceId, "video");
                                                   }
 
@@ -1037,7 +1082,6 @@ namespace TrechtoStreamSDK.Client.Services
                                         MeetingVM.IsJoining = true;
                                         if (shouldWaitForHost)
                                         {
-                                                  await SetHostWaitingPlaybackAsync(true);
                                                   await InvokeHostWaitingLobby();
                                                   OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                                         }
@@ -1215,6 +1259,7 @@ namespace TrechtoStreamSDK.Client.Services
                               await InvokeRequestNewTransports();
                               AppLog.Log(7);
                               OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                              OnMediaSessionRestored?.Invoke(this, EventArgs.Empty);
 
                     }
 

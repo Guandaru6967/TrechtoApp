@@ -1,4 +1,4 @@
-using Microsoft.JSInterop;
+﻿using Microsoft.JSInterop;
 using StreamingSDK.Application.ResponseSchema;
 using StreamingSDK.Domain.Interfaces;
 
@@ -25,6 +25,14 @@ namespace TrechtoStreamSDK.Client.Services
 
           // Local DTO for producer-available notifications. The shared Application DTO in
           // older deployments doesn't contain IsScreen, but the hub can safely send this extra field.
+          public sealed class ProducerRegistrationFailureResponse
+          {
+                    public string MeetingId { get; set; } = string.Empty;
+                    public string ParticipantId { get; set; } = string.Empty;
+                    public string RequestId { get; set; } = string.Empty;
+                    public string Error { get; set; } = string.Empty;
+          }
+
           public sealed class ProducerAvailableEventResponse
           {
                     public string ParticipantId { get; set; } = string.Empty;
@@ -112,6 +120,8 @@ namespace TrechtoStreamSDK.Client.Services
                     public event EventHandler OnDisconnected;
                     public event EventHandler OnReconnected;
                     public event EventHandler OnReconnecting;
+                    // Raised after the meeting reconnect workflow has rebuilt transports and requested fresh media.
+                    public event EventHandler? OnMediaSessionRestored;
 
           }
 

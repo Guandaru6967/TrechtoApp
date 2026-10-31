@@ -977,7 +977,8 @@ async function ReCreateSendTransport() {
  });
  transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
   try {
-   await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   const forwarded = await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
    callback();
   } catch (err) {
    console.error("Could not connect send transport", transport.id, err);
@@ -1064,7 +1065,8 @@ export async function CreateSendTransport(transportOptions) {
  transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
   console.log("send transport on connect event invoked", transport.id);
   try {
-   await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   const forwarded = await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
    callback();
   } catch (err) {
    console.error("Could not forward send-transport DTLS parameters", transport.id, err);
@@ -1145,7 +1147,8 @@ export async function CreateRecvTransport(transportOptions) {
  RecvTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
   console.log("recv transport is now active...");
   try {
-   await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", true, JSON.stringify(dtlsParameters));
+   const forwarded = await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", true, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
    callback();
   } catch (err) {
    console.log("error connecting recv transport ... ", err);

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.SignalR.Client;
+﻿using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.JSInterop;
 using StreamingSDK.Application;
 using StreamingSDK.Application.MediaSfuDefinitions.Requests;
@@ -119,6 +119,8 @@ namespace TrechtoStreamSDK.Client.Services
                     private readonly HashSet<string> ConsumerProducerRequests = new();
                     private readonly Dictionary<string, int> ConsumerProducerRetryCounts = new();
                     private readonly object ConsumerProducerRequestsLock = new();
+                    private readonly Dictionary<string, ProducerAvailableEventResponse> PendingProducerAnnouncements = new(StringComparer.Ordinal);
+                    private readonly object PendingProducerAnnouncementsLock = new();
              
                     //Dictionary<string, string> StreamProduceIds = new Dictionary<string, string>() { {"camera","" },{"mic","" },{ "screen" ,""},{"screen-audio","" } };
                    
@@ -159,22 +161,37 @@ namespace TrechtoStreamSDK.Client.Services
 
                               connection.On("HostFirstHostAvailable", () =>
                               {
-                                        if (MeetingVM is not null && MeetingVM.IsWaitingRoom)
+                                        if (MeetingVM is null || !MeetingVM.Meeting.IsHostFirstProtocol)
                                         {
-                                                  MeetingVM.IsHostWaiting = false;
-                                                  AppLog.Log("Host joined; participants in the waiting room may now join.");
-                                                  OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                                                  return;
                                         }
+
+                                        // The server emits this only after the host has been admitted.
+                                        // Waiting-room users stay on the admission page; admitted users
+                                        // leave the full-screen host-wait gate and reattach their retained tracks.
+                                        MeetingVM.IsHostWaiting = false;
+                                        AppLog.Log(MeetingVM.IsWaitingRoom
+                                                  ? "Host joined; participants in the waiting room may now join."
+                                                  : "Host returned; restoring the admitted meeting view.");
+                                        OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                               });
 
                               connection.On("HostFirstHostUnavailable", () =>
                               {
-                                        if (MeetingVM is not null && MeetingVM.IsWaitingRoom)
+                                        if (MeetingVM is null || !MeetingVM.Meeting.IsHostFirstProtocol ||
+                                            string.Equals(MeetingVM.MeetingParticipant.Id, MeetingVM.Meeting.HostId, StringComparison.Ordinal))
                                         {
-                                                  MeetingVM.IsHostWaiting = true;
-                                                  AppLog.Log("Host disconnected before admission; participants remain in the waiting room.");
-                                                  OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                                                  return;
                                         }
+
+                                        // This signal is sent to the active meeting group as well as the
+                                        // pre-admission group. Do not tear down consumers/transports: the
+                                        // UI is replaced by an opaque gate, removing all audio/video sinks.
+                                        MeetingVM.IsHostWaiting = true;
+                                        AppLog.Log(MeetingVM.IsWaitingRoom
+                                                  ? "Host is away; participants remain in the waiting room."
+                                                  : "Host is away; replacing the meeting UI with the waiting screen.");
+                                        OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
                               });
 
                               /* connection.On<HostJoinedResponse>(ClientMethods.ReceiveHostJoined, async response => 
@@ -292,7 +309,15 @@ namespace TrechtoStreamSDK.Client.Services
                                         }
 
                                         OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
-                                        if (!RecvTransportAvailable) return;
+                                        if (!RecvTransportAvailable)
+                                        {
+                                                  lock (PendingProducerAnnouncementsLock)
+                                                  {
+                                                            PendingProducerAnnouncements[response.ProducerId] = response;
+                                                  }
+                                                  AppLog.Log($"Queued producer {response.ProducerId} from participant {response.ParticipantId}; receive transport is not ready yet.");
+                                                  return;
+                                        }
 
                                         try
                                         {
@@ -482,10 +507,41 @@ namespace TrechtoStreamSDK.Client.Services
 
                               });
 
+                              // Fallback acknowledgement uses the meeting group. It covers the race where
+                              // producer registration succeeds on the SFU but the targeted response is sent
+                              // to an old SignalR connection during reconnect. Correlation IDs are unique, so
+                              // other members safely ignore the acknowledgement.
+                              connection.On<MemberProduceSuccess>("ProducerRegistrationAcknowledged", async response =>
+                              {
+                                        if (string.IsNullOrWhiteSpace(response.RequestId) || JSModule is null) return;
+                                        try
+                                        {
+                                                  await JSModule.InvokeVoidAsync("ResolveProducerRequest", response.RequestId, response.ProducerId);
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Could not resolve producer request {response.RequestId} from group acknowledgement: {exception.Message}");
+                                        }
+                              });
+
+                              connection.On<ProducerRegistrationFailureResponse>("ProducerRegistrationFailed", async response =>
+                              {
+                                        if (string.IsNullOrWhiteSpace(response.RequestId) || JSModule is null) return;
+                                        try
+                                        {
+                                                  await JSModule.InvokeVoidAsync("ResolveProducerRequest", response.RequestId, string.Empty, response.Error);
+                                        }
+                                        catch (Exception exception)
+                                        {
+                                                  AppLog.Log($"Could not report producer request failure {response.RequestId} to JavaScript: {exception.Message}");
+                                        }
+                              });
+
                               connection.On<MemberProduceSuccess>(ClientMethods.ProducerSuccess, async response =>
                               {
                                         if (!string.IsNullOrWhiteSpace(response.RequestId))
                                         {
+                                                  AppLog.Log($"Received producer registration acknowledgement for request {response.RequestId}: producer {response.ProducerId}.");
                                                   await JSModule!.InvokeVoidAsync("ResolveProducerRequest", response.RequestId, response.ProducerId);
                                         }
 
@@ -722,17 +778,17 @@ namespace TrechtoStreamSDK.Client.Services
                                                             }
                                                   }
 
-                                                  if (response.AudioProduceId != string.Empty)
+                                                  if (!string.IsNullOrWhiteSpace(response.AudioProduceId))
                                                   {
                                                             AppLog.Log($"Requesting audio consumer for response {response.ParticipantId}");
                                                             await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.AudioProduceId, "audio");
                                                   }
-                                                  if (response.SecondaryAudioProduceId != string.Empty)
+                                                  if (!string.IsNullOrWhiteSpace(response.SecondaryAudioProduceId))
                                                   {
                                                             AppLog.Log($"Requesting secondary audio consumer for response {response.ParticipantId}");
                                                             await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.SecondaryAudioProduceId, "audio");
                                                   }
-                                                  if (response.VideoProduceId != string.Empty)
+                                                  if (!string.IsNullOrWhiteSpace(response.VideoProduceId))
                                                   {
                                                             AppLog.Log($"Requesting video consumer for response {response.ParticipantId}");
                                                             await InvokeCreateConsumer(response.ParticipantId, rtpCapabilities, response.VideoProduceId, "video");
@@ -1141,6 +1197,7 @@ namespace TrechtoStreamSDK.Client.Services
                               await InvokeRequestNewTransports();
                               AppLog.Log(7);
                               OnMeetingLoaded?.Invoke(this, EventArgs.Empty);
+                              OnMediaSessionRestored?.Invoke(this, EventArgs.Empty);
 
                     }
 
@@ -1248,9 +1305,20 @@ namespace TrechtoStreamSDK.Client.Services
                               OnReconnected?.Invoke(this, EventArgs.Empty);
                               await ReconnectMeetingSession();
                     }
-                    public async Task ConnectionReconnecting(Exception e) 
+                    public async Task ConnectionReconnecting(Exception e)
                     {
-                              AppLog.Log("ConnectionReconnecting function invoked since disconnected ");
+                              AppLog.Log($"SignalR automatic reconnect started. State={connection?.State}; error={e?.Message}");
+                              try
+                              {
+                                        if (JSModule is not null)
+                                        {
+                                                  await JSModule.InvokeVoidAsync("NotifySignalRReconnecting");
+                                        }
+                              }
+                              catch (Exception notificationError)
+                              {
+                                        AppLog.Log($"Could not dispatch browser reconnect notification: {notificationError.Message}");
+                              }
                               await NotifyMeetingDisconnect();
                               OnReconnecting?.Invoke(this, EventArgs.Empty);
                               OnStreamWipe?.Invoke(this, EventArgs.Empty);

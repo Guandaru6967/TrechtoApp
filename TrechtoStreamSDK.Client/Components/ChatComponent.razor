@@ -8,9 +8,9 @@
                     <div class="trechto-chat__header p-4 border-b border-neutral-200 flex justify-between items-center bg-white/50 rounded-t-large">
                                <div class="flex flex-col gap-2">
                                              <div class="font-heading text-2xl font-semibold text-ThemeColorA">In-Call Messages</div>
-                                             <span class="text-sm poppins-regular text-neutral-800">@(ViewModel.MeetingSettings.MeetingChatMode==MeetingChatMode.HOSTONLY?"Members can chat; host can see all messages.":ViewModel.MeetingSettings.MeetingChatMode==MeetingChatMode.NONE?"Chat disabled.":"Message members.")</span>
+                                             <span class="text-sm poppins-regular text-neutral-800">@(ViewModel.MeetingSettings.MeetingChatMode==MeetingChatMode.HOSTONLY?"Members can message the host; the host can message everyone.":ViewModel.MeetingSettings.MeetingChatMode==MeetingChatMode.NONE?"Chat disabled.":"Message members.")</span>
                               </div>
-                              <button @onclick="@(async ()=>await ToggleChat())" class="p-1.5 hover:bg-neutral-100 rounded-full text-neutral-500 transition-colors">
+                              <button onclick="@(async ()=>await ToggleChat())" class="p-1.5 hover:bg-neutral-100 rounded-full text-neutral-500 transition-colors">
                                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
                               </button>
                     </div>
@@ -75,11 +75,19 @@
                     <!-- Input Area -->
                     <div class="trechto-chat__composer p-4 border-t border-neutral-200 bg-white/50 rounded-b-large">
                               <div class="relative">
-                                        <Microsoft.AspNetCore.Components.Forms.InputText type="text" readonly="@(ViewModel.MeetingSettings.MeetingChatMode == MeetingChatMode.NONE)" @bind-Value="TextMessage" placeholder="Enter  message..." class="w-full pl-4 pr-10 py-2.5 bg-white border border-neutral-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all shadow-sm" />
-                                        <button @onclick="@(async () => await SendMessage())" class="absolute right-1.5 top-1.5 p-1.5 bg-ThemeColorA  text-white  rounded rounded-full hover:bg-primary-600 transition-colors shadow-sm hover-scale">
+                                        <input @ref="_messageInput" type="text" data-testid="chat-message-input" readonly="@(ViewModel.MeetingSettings.MeetingChatMode == MeetingChatMode.NONE)" placeholder="Enter message..." aria-label="Chat message" class="w-full pl-4 pr-10 py-2.5 bg-white border border-neutral-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all shadow-sm" />
+                                        <button type="button" data-testid="chat-send-button" onclick="@OnSendButtonClick" disabled="@IsSendingMessage" aria-label="Send message" title="Send message" class="absolute right-1.5 top-1.5 p-1.5 bg-ThemeColorA text-white rounded-full hover:bg-primary-600 transition-colors shadow-sm hover-scale disabled:opacity-50 disabled:cursor-wait">
                                                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z" /><path d="M6 12h16" /></svg>
                                         </button>
                               </div>
+                              @if (IsSendingMessage)
+                              {
+                                        <p aria-live="polite" class="mt-2 text-xs text-neutral-500">Sending message…</p>
+                              }
+                              @if (!string.IsNullOrWhiteSpace(ChatError))
+                              {
+                                        <p role="alert" class="mt-2 text-xs text-red-600">@ChatError</p>
+                              }
                     </div>
           </aside>
 }

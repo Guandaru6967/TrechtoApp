@@ -95,13 +95,17 @@ namespace TrechtoStreamSDK.Client.Services
                               await connection!.InvokeAsync("GetMeetingRouterRtpCapabilities", new RouterRtpCapabilitiesRequest {MeetingId=MeetingVM!.Meeting.Id });
                     }
                     [JSInvokable]
-                    public async Task SendClientProducerRtpParams(string rtpParameters, string kind, string requestId, bool isScreen)
+                    public async Task<string> SendClientProducerRtpParams(string rtpParameters, string kind, string requestId, bool isScreen)
                     {
-                              await connection!.InvokeAsync("CreateClientProducerRtpParams", new ServerCreateProducerRequest
-                              { MeetingId = MeetingVM!.Meeting.Id ,
-                                        ParticipantId=MeetingVM!.MeetingParticipant.Id,
-                                        Kind=kind,
-                                        RtpParameters= rtpParameters,
+                              // The Hub waits for the SFU to create/register the producer and returns its
+                              // actual ID. This closes the race where the media page re-renders or SignalR
+                              // group membership changes before the out-of-band acknowledgement arrives.
+                              return await connection!.InvokeAsync<string>("CreateClientProducerRtpParams", new ServerCreateProducerRequest
+                              {
+                                        MeetingId = MeetingVM!.Meeting.Id,
+                                        ParticipantId = MeetingVM.MeetingParticipant.Id,
+                                        Kind = kind,
+                                        RtpParameters = rtpParameters,
                                         RequestId = requestId,
                                         IsScreen = isScreen
                               });

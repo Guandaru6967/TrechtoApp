@@ -8209,7 +8209,8 @@ async function pt() {
  });
  transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
   try {
-   await q.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   const forwarded = await q.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
    callback();
   } catch (error) {
    console.error("Could not connect send transport", transport.id, error);
@@ -8289,7 +8290,8 @@ async function mt(transportOptions) {
  transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
   console.log("send transport on connect event invoked", transport.id);
   try {
-   await q.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   const forwarded = await q.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
    callback();
   } catch (error) {
    console.error("Could not forward send-transport DTLS parameters", transport.id, error);
@@ -8337,7 +8339,7 @@ async function ht(e) {
 	return V = z.createRecvTransport(t), console.log("Created recv transport ", V, V.connectionState, " params : ", t), V.on("connect", async ({ dtlsParameters: e }, t, n) => {
 		console.log("recv transport is now active...");
 		try {
-			await q.invokeMethodAsync("ForwardDTLSParams", !0, JSON.stringify(e)), t();
+			const forwarded = await q.invokeMethodAsync("ForwardDTLSParams", !0, JSON.stringify(e)); if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection."); t();
 		} catch (e) {
 			console.log("error connecting recv transport ... ", e), n(e);
 		}

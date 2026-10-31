@@ -275,7 +275,6 @@ namespace TrechtoStreamingSDK.Controllers
                                         foreach(var recordingapp in ordered)
                                         {
                                                   recording = await ConfirmRecordingAsset(recordingapp);
-                                                  recording = recordingapp;
                                                   JsonSerializer.Serialize("Affirmed meeting created...");
                                                   var meetingRecording = new MeetingRecordingResponse
                                                   {
@@ -847,7 +846,7 @@ namespace TrechtoStreamingSDK.Controllers
                                         new_asset_settings = new
                                         {
                                                   id = recordingid,
-                                                  playback_policy = new[] { "public" },
+                                                  playback_policies = new[] { "public" },
                                                   video_quality = "plus",
                                                   max_resolution_tier="1080p"
                                         },
@@ -942,32 +941,58 @@ namespace TrechtoStreamingSDK.Controllers
                     
                     }
                     
-                    private async Task< IMeetingRecording> ConfirmRecordingAsset(IMeetingRecording recording)
+                    private async Task<IMeetingRecording> ConfirmRecordingAsset(IMeetingRecording recording)
                     {
-                              MuxAsset asset = null;
-                              if (recording.AssetId == string.Empty || recording.AssetId is null)
+                              MuxAsset asset;
+                              if (string.IsNullOrWhiteSpace(recording.AssetId))
                               {
-                                        AppLog.Log($"Getting recording for meeting id {recording.MeetingId} of upload id {recording.UploadId} {recording.AssetId}");
                                         asset = await GetRecordingAssetFromUploadId(recording.UploadId);
-                                        AppLog.Log($"Asset for meeting {recording.MeetingId} recording for meeting id has asset of {asset?.Id} and upload id {recording.UploadId}");
-                                        if (asset is not null )
-                                        {
-                                                  AppLog.Log($"Updating recording for meeting id {recording.MeetingId} of upload id {recording.UploadId} with asset id {asset.Id}");
-                                                  if (asset.Id != string.Empty && asset.Id is not null)
-                                                  {
-                                                            recording.AssetId = asset.Id;
-                                                            recording.Duration = asset.Duration;
-                                                            recording.State = RecordingStatus.READY;
-                                                            recording.PlaybackId = asset.PlaybackIds.Count > 0 ? asset.PlaybackIds.Select(x => x.Id).First() : "";
-                                                            await MeetingsRepository.UpdateMeetingRecording(recording);
-                                                  }
-                                        }
+                              }
+                              else if (string.IsNullOrWhiteSpace(recording.PlaybackId))
+                              {
+                                        asset = await GetRecordingAsset(recording.AssetId);
+                              }
+                              else
+                              {
                                         return recording;
                               }
-                              
+
+                              if (asset is null || string.IsNullOrWhiteSpace(asset.Id))
+                                        return recording;
+
+                              recording.AssetId = asset.Id;
+                              recording.Duration = asset.Duration;
+                              recording.State = RecordingStatus.READY;
+                              recording.PlaybackId = asset.PlaybackIds?.FirstOrDefault()?.Id ?? string.Empty;
+                              if (string.IsNullOrWhiteSpace(recording.PlaybackId))
+                                        recording.PlaybackId = await CreatePublicPlaybackId(asset.Id);
+
+                              await MeetingsRepository.UpdateMeetingRecording(recording);
                               return recording;
                     }
-                    
+
+                    private async Task<string> CreatePublicPlaybackId(string assetId)
+                    {
+                              string muxTokenId = Configuration.GetValue<string>("MUX:MUX_TOKEN_ID");
+                              string muxTokenSecret = Configuration.GetValue<string>("MUX:MUX_TOKEN_SECRET");
+                              using var httpClient = new HttpClient();
+                              var authHeader = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{muxTokenId}:{muxTokenSecret}"));
+                              httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", authHeader);
+                              using var content = new StringContent(JsonSerializer.Serialize(new { policy = "public" }), Encoding.UTF8, "application/json");
+                              using var response = await httpClient.PostAsync($"https://api.mux.com/video/v1/assets/{assetId}/playback-ids", content);
+                              var responseContent = await response.Content.ReadAsStringAsync();
+                              if (!response.IsSuccessStatusCode)
+                              {
+                                        AppLog.Log($"Could not create a public playback ID for Mux asset {assetId}: {(int)response.StatusCode} {responseContent}");
+                                        return string.Empty;
+                              }
+
+                              using var document = JsonDocument.Parse(responseContent);
+                              return document.RootElement.TryGetProperty("data", out var data) && data.TryGetProperty("id", out var id)
+                                        ? id.GetString() ?? string.Empty
+                                        : string.Empty;
+                    }
+
                     private  bool VerifyMuxSignature(string rawBody, string signatureHeader, string signingSecret)
                     {
                               // Extract timestamp and signature from the header

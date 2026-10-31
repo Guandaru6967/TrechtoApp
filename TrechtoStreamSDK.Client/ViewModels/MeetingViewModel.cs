@@ -42,7 +42,7 @@ namespace TrechtoStreamSDK.Client.ViewModels
                     public MeetingSettings MeetingSettings { get; set; } = new MeetingSettings();
 
                     public MemberProducerStates UserProducerState{ get; set; } =new MemberProducerStates();
-
+                    public string TextMessage { get; set; } = string.Empty;
                     public bool IsWaitingRoom { get; set; } = true;
                     public bool IsJoining { get; set; } = false;
                     public bool IsHostWaiting { get; set; } = false;

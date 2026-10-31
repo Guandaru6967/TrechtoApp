@@ -16,3 +16,4 @@
                     public RecordErrorSeverity Severity { get; set; } = RecordErrorSeverity.None;
           }
 }
+

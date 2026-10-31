@@ -1,4 +1,4 @@
-// RecordingSession.js is optional during meeting startup. A recording dependency
+﻿// RecordingSession.js is optional during meeting startup. A recording dependency
 // must never prevent the meeting's own media UI from loading, so resolve SignalR
 // lazily when a recording hub connection is actually requested.
 let signalR = globalThis.signalR || null;
@@ -251,7 +251,12 @@ var UserId = "";
 var WebsocketEndpoint = "";
 const mimeType = 'video/webm';
 let nextByteStart = 0;
-var CHUNK_SIZE = 1 * 1024 * 64;
+var CHUNK_SIZE = 1 * 1024 * 128;
+const MAX_RECORDING_CHUNK_SIZE = 1 * 1024 * 256;
+let recordingChunkSendInProgress = false;
+let pendingChunkRetryTimer = null;
+let pendingChunkRetryCount = 0;
+let lastUploadWarningAt = 0;
 const maxRetries = 3; // Number of upload retry attempts
 const lockName = 'uploadLock'; // Used by Web Locks API for sequential uploads
 let activeUploads = 0; // Track number of chunks currently uploading
@@ -266,6 +271,39 @@ let sessionbuffer = null;
 let wakeLock = null;
 let uploadComplete = false;
 
+// Best-effort full-page-exit hint. The server finalizes asynchronously after a reconnect grace
+// period, so this does not block navigation or add recording work to the UI thread.
+function notifyRecordingPageExit() {
+ // Ask MediaRecorder to emit its current segment even if SignalR has already dropped.
+ // The final segment is best-effort during a browser unload; all chunks already acknowledged
+ // by the server are finalized by the server-side disconnect handler.
+ try {
+  if (mediarecorder && mediarecorder.state === "recording") mediarecorder.requestData();
+ } catch (error) {
+  console.debug("[REC] Could not request the final MediaRecorder data on page exit:", error);
+ }
+
+ if (!connection || connection.state !== signalR.HubConnectionState.Connected || !MeetingId || !UserId) return;
+ try {
+  const sendResult = connection.send("NotifyRecordingPageExit", UserId, MeetingId);
+  if (sendResult && typeof sendResult.catch === "function") {
+   sendResult.catch(error => console.debug("[REC] Page-exit finalization hint was not delivered; server disconnect handling will finalize:", error));
+  }
+ } catch (error) {
+  console.debug("[REC] Page-exit finalization hint failed; server disconnect handling will finalize:", error);
+ }
+}
+
+window.addEventListener("pagehide", notifyRecordingPageExit);
+window.addEventListener("pageshow", (event) => {
+ // pageshow also fires on a normal load/refresh. Only a BFCache restore is the same
+ // live page/session; a fresh load must not cancel finalization of the previous recording.
+ if (!event.persisted) return;
+ if (connection && connection.state === signalR.HubConnectionState.Connected && MeetingId && UserId) {
+  connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId).catch(error =>
+   console.debug("[REC] Could not refresh recording liveness after pageshow:", error));
+ }
+});
 
 export async function RequestWakeLock() {
  try {
@@ -422,7 +460,7 @@ function CloseSocketConnection()
  socketConnection = null;
 }
 
-export async function InitiateConnectionSession()
+export async function InitiateConnectionSession(preserveExistingSession = false)
 {
  const signalRApi = requireSignalRClient();
  if (!uploadSubject) uploadSubject = new signalRApi.Subject();
@@ -444,20 +482,37 @@ export async function InitiateConnectionSession()
   );
   console.log("sent stream function");
  });
- connection.on("DuplicateReceived", data =>
- {
-  console.log("resetting on duplicate")
+ connection.on("DuplicateReceived", () => {
   sessionbuffer = null;
+  pendingChunkRetryCount = 0;
+  if (pendingChunkRetryTimer) clearTimeout(pendingChunkRetryTimer);
+  pendingChunkRetryTimer = null;
+  void PumpRecordingBuffer(true);
  });
  connection.on("StreamSuccess", (data) => {
-
-  console.log("data sent size vs buffer size :", sessionbuffer.size, data);
-  if (Number(data) == sessionbuffer.size) {
-   console.log("resetting")
+  if (sessionbuffer && Number(data) === sessionbuffer.size) {
    sessionbuffer = null;
+   pendingChunkRetryCount = 0;
+   if (pendingChunkRetryTimer) clearTimeout(pendingChunkRetryTimer);
+   pendingChunkRetryTimer = null;
+   // Flush even a sub-threshold tail so recent media isn't stranded in browser memory.
+   void PumpRecordingBuffer(true);
   }
  });
+ connection.onreconnected(async () => {
+  // A transient reconnect continues the same recording and cancels disconnect finalization.
+  try { await connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId); }
+  catch (error) { console.warn("[REC] Could not reactivate recording after SignalR reconnect:", error); }
+  if (sessionbuffer) void SendPendingRecordingChunk();
+  else void PumpRecordingBuffer(true);
+ });
  await connection.start();
+ // A fresh connection is not automatically a resume. Keep the existing upload session
+ // only when the caller explicitly says this connection is part of meeting reconnection.
+ if (preserveExistingSession) {
+  try { await connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId); }
+  catch (error) { console.warn("[REC] Could not preserve recording on meeting reconnect:", error); }
+ }
 }
 export async function InitiateSession(userJwtToken)
 {
@@ -474,25 +529,38 @@ export async function InitiateSession(userJwtToken)
 }
 async function CompleteSession()
 {
- sessionbuffer = buffer.slice(0, buffer.size);
- buffer = new Blob([]);
- const bytes = new Uint8Array(await sessionbuffer.arrayBuffer());
- console.log("[StreamBuffer] Sending final bytes ..", connection.state === signalR.HubConnectionState.Connected, "buffer size : ", buffer.size," final data size :",sessionbuffer.size);
- var data = bytesToBase64(bytes);
+ // Never finalize while any chunk is queued or awaiting acknowledgement. Keep waiting
+ // through transient disconnects; the current chunk retains its ID and byte position.
+ while (sessionbuffer || buffer.size > 0) {
+  if (!sessionbuffer && buffer.size > 0) await PumpRecordingBuffer(true);
+  if (sessionbuffer && connection?.state === signalR.HubConnectionState.Connected &&
+      !recordingChunkSendInProgress) void SendPendingRecordingChunk();
+  await new Promise(resolve => setTimeout(resolve, 100));
+ }
 
- //  console.log("data",data);
- await connection.invoke("StreamRecording", { Data: data, MeetingId: MeetingId });
-console.log("Completing session....");
- await connection.invoke("CompleteRecordingSession", {
-  userId: UserId,
-  meetingId: MeetingId,
-  sessionDataSize: total_datasize
- });
- console.log("Completed session")
- await RecordingSessionJSRef.invokeMethodAsync("OnJsUploadComplete");
+ // Finalization is retried as well: a transient server/SignalR failure must not mark
+ // a recording complete before the server has accepted the completion request.
+ while (true) {
+  if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
+   await reportRecordingUploadRetry("Waiting for the recording upload connection to recover. Retrying automatically.");
+   await new Promise(resolve => setTimeout(resolve, 1500));
+   continue;
+  }
+  try {
+   await connection.invoke("CompleteRecordingSession", {
+    userId: UserId,
+    meetingId: MeetingId,
+    sessionDataSize: total_datasize
+   });
+   await RecordingSessionJSRef.invokeMethodAsync("OnJsUploadComplete");
+   return;
+  } catch (error) {
+   console.warn("[REC] Recording finalization request failed; retrying:", error);
+   await reportRecordingUploadRetry("Recording could not be finalized yet. Retrying automatically; please keep this meeting open.");
+   await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+ }
 }
-
-
 
 
 async function UploadMediaData(data)
@@ -667,7 +735,18 @@ async function StartMediaRecorder()
 {
  if (!mediarecorder) {
   console.log("creating a media recorder instance");
-  mediarecorder = new MediaRecorder(outputStream);
+  // 720p30 output needs a practical video bitrate; 48 kHz audio is encoded at
+  // a high-quality bitrate so speech and shared audio are not heavily compressed.
+  try {
+   mediarecorder = new MediaRecorder(outputStream, {
+    mimeType,
+    videoBitsPerSecond: 5_000_000,
+    audioBitsPerSecond: 256_000
+   });
+  } catch (optionsError) {
+   console.warn("[REC] Browser rejected explicit recorder settings; falling back to its default encoder settings:", optionsError);
+   mediarecorder = new MediaRecorder(outputStream);
+  }
 
   mediarecorder.ondataavailable = async (event) => {
    // await HandleSocketStream(event);
@@ -770,58 +849,91 @@ async function uploadChunk(chunk, byteStart, isFinalChunk)
  return success;
 }
 function bytesToBase64(bytes) {
+ // Convert in bounded blocks to avoid one JS string append per byte on the UI thread.
  let binary = "";
- const len = bytes.byteLength;
-
- for (let i = 0; i < len; i++) {
-  binary += String.fromCharCode(bytes[i]);
+ const blockSize = 0x8000;
+ for (let offset = 0; offset < bytes.byteLength; offset += blockSize) {
+  binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + blockSize, bytes.byteLength)));
  }
-
  return btoa(binary);
 }
-let chunkidentifier =crypto.randomUUID();
-async function HandleSessionData(data)
-{
+let chunkidentifier = crypto.randomUUID();
 
-  total_datasize += data.size;
-  buffer = new Blob([buffer, data], { type: mimeType });
- if (data.size > CHUNK_SIZE)
- {
-  console.log("adjusting chunk size.");
-  CHUNK_SIZE = CHUNK_SIZE * 2;
+async function reportRecordingUploadRetry(message) {
+ const now = Date.now();
+ // Avoid flooding the user with toasts during a prolonged outage.
+ if (now - lastUploadWarningAt < 10000) return;
+ lastUploadWarningAt = now;
+ try {
+  if (RecordingSessionJSRef) await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingError", message);
+ } catch (error) {
+  console.warn("[REC] Could not show recording retry notification:", error);
  }
- console.log("[StreamBuffer] CHUNK SIZE :", CHUNK_SIZE, "buffer size: ", buffer.size, "sessionbuffer:", sessionbuffer);
- if (sessionbuffer !== null) {
-  console.log("attempting to send data chunk again.");
- }
- else
- {
-  if (!(CHUNK_SIZE >= buffer.size || sessionbuffer))
-  {
-   console.log("[StreamBuffer]  Setting session buffer");
+}
 
-   sessionbuffer = buffer.slice(0,
-	   CHUNK_SIZE
-   );
-   chunkidentifier =  crypto.randomUUID();
-   buffer = buffer.slice(CHUNK_SIZE);
-
+function schedulePendingChunkRetry(chunk, chunkId) {
+ if (pendingChunkRetryTimer) clearTimeout(pendingChunkRetryTimer);
+ pendingChunkRetryTimer = setTimeout(async () => {
+  pendingChunkRetryTimer = null;
+  // Acknowledgement handlers clear sessionbuffer. Never resend an already-acknowledged chunk.
+  if (sessionbuffer !== chunk || chunkidentifier !== chunkId || isFinalizing && !connection) return;
+  pendingChunkRetryCount++;
+  await reportRecordingUploadRetry(`Recording upload is taking longer than expected (attempt ${pendingChunkRetryCount + 1}). Retrying automatically; your recording is being kept.`);
+  if (connection?.state === signalR.HubConnectionState.Connected) {
+   void SendPendingRecordingChunk();
+  } else {
+   // Keep the chunk and retry after the connection has time to recover.
+   schedulePendingChunkRetry(chunk, chunkId);
   }
- }
- 
+ }, Math.min(5000 + Math.max(0, pendingChunkRetryCount - 1) * 1000, 15000));
+}
 
- if (connection && connection.state === signalR.HubConnectionState.Connected && sessionbuffer!==null)
- {
-  const bytes = new Uint8Array(await sessionbuffer.arrayBuffer());
-  console.log("[StreamBuffer] Sending bytes ..", connection.state === signalR.HubConnectionState.Connected, "buffer size : ",buffer.size);
-  var data = bytesToBase64(bytes);
-	 //  console.log("data",data);
-  await connection.invoke("StreamRecording", { Data: data, MeetingId: MeetingId, ChunkIdentifier: chunkidentifier });
-  console.log("Sent bytes");
- }
-  //console.log("[StreamBuffer] Setting sent bytes");
+async function SendPendingRecordingChunk() {
+ if (recordingChunkSendInProgress || !sessionbuffer || !connection ||
+     connection.state !== signalR.HubConnectionState.Connected) return;
 
+ recordingChunkSendInProgress = true;
+ const chunk = sessionbuffer;
+ const chunkId = chunkidentifier;
+ try {
+  const bytes = new Uint8Array(await chunk.arrayBuffer());
+  await connection.invoke("StreamRecording", {
+   Data: bytesToBase64(bytes),
+   MeetingId: MeetingId,
+   ChunkIdentifier: chunkId
+  });
+ } catch (error) {
+  // Keep the exact same chunk and ID; retrying with a stable ID allows server deduplication.
+  console.warn("[REC] Recording chunk send failed; retaining it for retry:", error);
+  await reportRecordingUploadRetry("A recording chunk could not be uploaded. Retrying automatically; your recording is being kept.");
+ } finally {
+  recordingChunkSendInProgress = false;
+  if (sessionbuffer === chunk && chunkidentifier === chunkId) schedulePendingChunkRetry(chunk, chunkId);
+  if (!sessionbuffer && buffer.size > 0) void PumpRecordingBuffer(true);
  }
+}
+
+async function PumpRecordingBuffer(allowPartial = false) {
+ if (sessionbuffer || recordingChunkSendInProgress || !connection ||
+     connection.state !== signalR.HubConnectionState.Connected ||
+     buffer.size === 0 || (!allowPartial && buffer.size < CHUNK_SIZE)) return;
+
+ const chunkSize = allowPartial ? Math.min(CHUNK_SIZE, buffer.size) : CHUNK_SIZE;
+ sessionbuffer = buffer.slice(0, chunkSize);
+ buffer = buffer.slice(chunkSize);
+ chunkidentifier = crypto.randomUUID();
+ await SendPendingRecordingChunk();
+}
+
+async function HandleSessionData(data) {
+ if (!data || data.size <= 0) return;
+ total_datasize += data.size;
+ buffer = new Blob([buffer, data], { type: mimeType });
+ // MediaRecorder emits about every 1.5s. Send partial chunks too, keeping the browser's
+ // unacknowledged tail small when a tab is closed. Upload/encoding stays asynchronous.
+ if (data.size > CHUNK_SIZE) CHUNK_SIZE = Math.min(CHUNK_SIZE * 2, MAX_RECORDING_CHUNK_SIZE);
+ await PumpRecordingBuffer(true);
+}
 
 async function* StreamBuffer() {
 
@@ -859,6 +971,8 @@ const audioSources = new Map(); // MediaStreamTrack -> { sourceNode }
 let activeVideoEl = null;
 let activeVideoTrack = null;
 let waitingForHost = false;
+let waitingTextLayout = null;
+let waitingTextLayoutKey = "";
 let outputVideoTrack = null;
 let outputRenderInterval = null;
 
@@ -883,10 +997,32 @@ function drawFrame() {
 		ctx.fillStyle = '#000';
 		ctx.fillRect(0, 0, outputWidth, outputHeight);
 		ctx.fillStyle = '#fff';
-		ctx.font = '600 48px "Poppins", sans-serif';
+		const layoutKey = `${outputWidth}x${outputHeight}`;
+		if (!waitingTextLayout || waitingTextLayoutKey !== layoutKey) {
+			const fontSize = Math.max(10, Math.min(18, Math.floor(outputWidth / 64), Math.floor(outputHeight / 13)));
+			ctx.font = `600 ${fontSize}px "Poppins", sans-serif`;
+			const maxWidth = Math.max(80, outputWidth * 0.84);
+			const words = 'Waiting for host to reconnect to the meeting'.split(/\s+/);
+			const lines = [];
+			let line = '';
+			for (const word of words) {
+				const candidate = line ? `${line} ${word}` : word;
+				if (line && ctx.measureText(candidate).width > maxWidth) { lines.push(line); line = word; }
+				else { line = candidate; }
+			}
+			if (line) lines.push(line);
+			waitingTextLayout = { fontSize, lineHeight: Math.ceil(fontSize * 1.4), lines };
+			waitingTextLayoutKey = layoutKey;
+		}
+		ctx.font = `600 ${waitingTextLayout.fontSize}px "Poppins", sans-serif`;
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		ctx.fillText('Waiting for host to reconnect to the meeting', outputWidth / 2, outputHeight / 2);
+		const totalHeight = waitingTextLayout.lineHeight * waitingTextLayout.lines.length;
+		let y = (outputHeight - totalHeight) / 2 + waitingTextLayout.lineHeight / 2;
+		for (const line of waitingTextLayout.lines) {
+			ctx.fillText(line, outputWidth / 2, y);
+			y += waitingTextLayout.lineHeight;
+		}
 		outputVideoTrack?.requestFrame?.();
 		return;
 	}
@@ -930,12 +1066,14 @@ export async function CreateWaitingForHostVideo() {
 
 export async function SetWaitingForHost(waiting) {
  waitingForHost = waiting;
+ waitingTextLayout = null;
+ waitingTextLayoutKey = "";
  if (waiting) {
-  await document.fonts.load('600 48px Poppins');
+  await document.fonts.load('600 18px Poppins');
  }
  if (ctx) drawFrame();
 }
-export function CreateColorMediaStream(hexColor = "#000000", width = 1280, height = 720, fps = 30)
+export function CreateColorMediaStream(hexColor = "#000000", width = 1280, height = 720, fps = 15)
 {
  // --- Video ---
  const canvas = document.createElement("canvas");
@@ -981,7 +1119,7 @@ export function CreateColorMediaStream(hexColor = "#000000", width = 1280, heigh
 // ------------------------------------------------------------------
 
 /** Call once before anything else. Returns the stable output MediaStream. */
-export async function InitMixer({ width = 1920, height = 1080, frameRate = 30 } = {}) {
+export async function InitMixer({ width = 1280, height = 720, frameRate = 30 } = {}) {
  waitingForHost = false;
  if (outputRenderInterval != null) clearInterval(outputRenderInterval);
  outputRenderInterval = null;
@@ -993,7 +1131,16 @@ export async function InitMixer({ width = 1920, height = 1080, frameRate = 30 } 
  canvas.height = height;
  ctx = canvas.getContext('2d', { alpha: false });
 
- audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+ const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+ try {
+  // 48 kHz is the standard high-quality WebM/Opus recording rate. All mixed
+  // microphone and remote tracks pass through this single audio clock.
+  audioCtx = new AudioContextConstructor({ sampleRate: 48000, latencyHint: 'interactive' });
+ } catch {
+  // Older browsers may reject an explicit sample rate; keep recording with the
+  // browser's native rate rather than failing the meeting's recording session.
+  audioCtx = new AudioContextConstructor({ latencyHint: 'interactive' });
+ }
  if (audioCtx.state === 'suspended') {
   try { await audioCtx.resume(); }
   catch (error) { console.warn('[REC] AudioContext resume was blocked; audio capture may remain silent.', error); }
@@ -1030,6 +1177,7 @@ export function AddVideoTrack(track)
 {
  console.log("video track to add: ",track);
  if (!track || track.kind !== 'video') { console.warn('AddVideoTrack: expected a video track'); return; }
+ // C# only calls AddVideoTrack after source-priority checks; this is a valid stream again.
  waitingForHost = false;
 
  const prevEl = activeVideoEl;
@@ -1070,10 +1218,23 @@ export function RemoveVideoTrack() {
 }
 
 /** Mix an additional audio track into the output. Safe to call with any number of tracks. */
-export function AddAudioTrack(track) {
+export async function AddAudioTrack(track) {
  if (!track || track.kind !== 'audio') { console.warn('AddAudioTrack: expected an audio track'); return; }
+ if (!audioCtx || !audioDestination) {
+  console.warn('[REC] Audio track arrived before the recording mixer was initialized.');
+  return;
+ }
+
+ // ROJ can initialize AudioContext before a user gesture, leaving it suspended.
+ // Re-attempt resume when a participant unmutes/adds a track; adding an already
+ // mixed track remains safe and still provides this resume opportunity.
+ if (audioCtx.state === 'suspended') {
+  try { await audioCtx.resume(); }
+  catch (error) { console.warn('[REC] AudioContext resume failed while adding a track.', error); }
+ }
  if (audioSources.has(track)) return; // already mixed in
- //console.log("the track", track);
+ if (track.readyState === 'ended') return;
+
  const sourceNode = audioCtx.createMediaStreamSource(new MediaStream([track]));
  sourceNode.connect(audioDestination);
  audioSources.set(track, { sourceNode });

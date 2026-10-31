@@ -16,6 +16,25 @@ let MeetingRoomService = null;
 let sendTransportParams = null;
 let producerRequestSequence = 0;
 const pendingProducerRequests = new Map();
+let pendingSendTransportPromise = null;
+let sendTransportReadyWaiter = null;
+let hostWaitingPlaybackPaused = false;
+
+function ResolveSendTransportWaiter(transport) {
+ if (!sendTransportReadyWaiter) return;
+ const waiter = sendTransportReadyWaiter;
+ sendTransportReadyWaiter = null;
+ clearTimeout(waiter.timeout);
+ waiter.resolve(transport);
+}
+
+function RejectSendTransportWaiter(error) {
+ if (!sendTransportReadyWaiter) return;
+ const waiter = sendTransportReadyWaiter;
+ sendTransportReadyWaiter = null;
+ clearTimeout(waiter.timeout);
+ waiter.reject(error);
+}
 // (Optional TURN servers)
 const turnServers = [
  {
@@ -91,13 +110,17 @@ async function UpdateScreenVideoProducerAvailability() {
  await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", HasScreenVideoProducer());
 }
 
-export function ResolveProducerRequest(requestId, producerId) {
+export function ResolveProducerRequest(requestId, producerId, errorMessage = null) {
  const pending = pendingProducerRequests.get(requestId);
  if (!pending) return;
 
  clearTimeout(pending.timeout);
  pendingProducerRequests.delete(requestId);
- pending.resolve(producerId);
+ if (errorMessage) {
+  pending.reject(new Error(errorMessage));
+ } else {
+  pending.resolve(producerId);
+ }
 }
 
 //const codec = mediasoupClient.getSupportedRtpCapabilities().codecs.find(c => c.mimeType.ToLowerCase() === "vide0/vp8");
@@ -114,14 +137,26 @@ export function NotifyDisconnected() {
 }
 
 export function NotifyReconnected() {
- if (typeof Notification === "undefined" || Notification.permission !== "granted") {
-  return;
+ if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+ try { new Notification("Connected to the Internet!", { body: "You have been reconnected to the internet." }); }
+ catch (error) { console.debug("Could not show the reconnection notification:", error); }
+}
+
+export function NotifySignalRReconnecting() {
+ const title = "Reconnecting to meeting";
+ const body = "Your meeting connection was interrupted. Trying to reconnect…";
+ // This event supports a visible in-app notice even when browser notification permission is denied.
+ try { window.dispatchEvent(new CustomEvent("trechto:signalr-reconnecting", { detail: { title, body } })); } catch { }
+ if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+  try { new Notification(title, { body, tag: "trechto-signalr-reconnecting", renotify: false }); }
+  catch (error) { console.debug("Could not show the reconnecting notification:", error); }
  }
- new Notification("Connected to the Internet!", {
-  body: "You have been reconnected from the internet."
- });
 }
 export const RegisterNetworkEvents = () => {
+ if (typeof Notification !== "undefined" && Notification.permission === "default") {
+  // Best effort. Browsers requiring a user gesture may defer permission; in-app notice still works.
+  RequestNotificationPermission().catch(() => {});
+ }
  window.addEventListener("offline", async () => {
   if (MeetingRoomService) {
    await MeetingRoomService.invokeMethodAsync("OnOffline");
@@ -718,7 +753,9 @@ export function AttachMemberVideoTrack(track, participantid) {
  if (videoelement.readyState >= HTMLMediaElement.HAVE_METADATA) reportResolution();
  // Avoid calling play() on every Blazor render: doing so can interrupt an in-flight
  // play request and cause flicker/rejected AbortErrors.
- if (!alreadyAttached || videoelement.paused) {
+ if (hostWaitingPlaybackPaused) {
+  videoelement.pause();
+ } else if (!alreadyAttached || videoelement.paused) {
   videoelement.play().catch(error => console.warn(`Could not play remote video for participant ${participantid}:`, error));
  }
 }
@@ -758,12 +795,45 @@ export async function AttachMemberAudioTrack(track, participantid) {
  const alreadyAttached = currentTracks.length === 1 && currentTracks[0].id === track.id && currentTracks[0].readyState === "live";
  if (!alreadyAttached) audioelement.srcObject = new MediaStream([track]);
  audioelement.playsInline = true;
- audioelement.muted = false;
  audioelement.autoplay = true;
+ if (hostWaitingPlaybackPaused) {
+  if (!Object.prototype.hasOwnProperty.call(audioelement.dataset, "trechtoHostPreviousMuted")) {
+   audioelement.dataset.trechtoHostPreviousMuted = String(audioelement.muted);
+  }
+  audioelement.muted = true;
+  audioelement.pause();
+  return;
+ }
+ audioelement.muted = false;
  try {
   if (audioelement.paused) await audioelement.play();
  } catch (error) {
   console.warn(`Could not play remote audio for participant ${participantid}:`, error);
+ }
+}
+
+export async function SetHostWaitingPlayback(paused) {
+ hostWaitingPlaybackPaused = Boolean(paused);
+ const elements = [...document.querySelectorAll('audio[id^="audio-"], video[id^="video-"]')];
+ for (const element of elements) {
+  if (hostWaitingPlaybackPaused) {
+   if (!Object.prototype.hasOwnProperty.call(element.dataset, "trechtoHostPreviousMuted")) {
+    element.dataset.trechtoHostPreviousMuted = String(element.muted);
+   }
+   element.pause();
+   if (element.tagName === "AUDIO") element.muted = true;
+   continue;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(element.dataset, "trechtoHostPreviousMuted")) {
+   element.muted = element.dataset.trechtoHostPreviousMuted === "true";
+   delete element.dataset.trechtoHostPreviousMuted;
+  }
+  const stream = element.srcObject;
+  if (stream instanceof MediaStream && stream.getTracks().some(track => track.readyState === "live")) {
+   try { await element.play(); }
+   catch (error) { console.debug("Could not resume media sink after host returned:", element.id, error); }
+  }
  }
 }
 
@@ -837,105 +907,135 @@ export async function LoadDeviceRtpCapabilities(routerRtpCapabilities) {
 export function GetRtpCapabilities() {
  return Device ? JSON.stringify(Device.rtpCapabilities) : null;
 }
-async function ReCreateSendTransport() {
- if (sendTransportParams) {
-  SendTransport = Device.createSendTransport(sendTransportParams);
-  SendTransport.on("connectionstatechange", async (state) => {
-   console.log("Send transport state : ", state);
-   switch (state) {
-    case "disconnected":
-     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SendTransportDisconnected");
-     break;
-    case "connecting":
-     break;
-    case "connected":
-     console.log("getting send transport stats");
-     var stats = await SendTransport.getStats();
-     //console.warn("send transport stats after connection:" ,stats);
-     break;
-    case "failed":
-     SendTransport.close();
-     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
-     break;
-    case "closed":
-     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
-     await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
-     console.log("send trasnport closed for user");
-     break
-   }
-  });
-  SendTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
-   console.log("send transport on connect event invoked");
-   try {
-    await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
-    callback();
-   } catch (err) {
-    console.log("error: ", err);
-    errback(err);
-   }
-  });
-  SendTransport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
-   const requestId = `${Date.now()}-${++producerRequestSequence}`;
-   const isScreen = appData?.isScreen === true;
-   let resolveProducer;
-   let rejectProducer;
-   const producerIdPromise = new Promise((resolve, reject) => {
-    resolveProducer = resolve;
-    rejectProducer = reject;
-   });
-   const timeout = setTimeout(() => {
-    pendingProducerRequests.delete(requestId);
-    rejectProducer(new Error(`Timed out waiting for SFU producer registration (${requestId})`));
-   }, 15000);
-   pendingProducerRequests.set(requestId, {
-    resolve: resolveProducer,
-    reject: rejectProducer,
-    timeout
-   });
-   try {
-    console.log("SendTransport on 'produce' event triggered", kind, rtpParameters);
-    await MeetingRoomService.invokeMethodAsync(
-     "SendClientProducerRtpParams",
-     JSON.stringify(rtpParameters),
-     kind,
-     requestId,
-     isScreen
-    );
-    const producerId = await producerIdPromise;
-    callback({ id: producerId });
-   } catch (err) {
-    const pending = pendingProducerRequests.get(requestId);
-    if (pending) {
-     clearTimeout(pending.timeout);
-     pendingProducerRequests.delete(requestId);
+
+async function LogSendTransportFailureDiagnostics(transport, state) {
+ const selectedStats = [];
+ try {
+  const report = await transport.getStats();
+  const rows = report && typeof report.values === "function" ? [...report.values()] : [];
+  for (const stat of rows) {
+   if (["transport", "candidate-pair", "local-candidate", "remote-candidate"].includes(stat.type)) {
+    const row = { type: stat.type };
+    for (const key of ["id", "state", "nominated", "selected", "bytesSent", "bytesReceived", "localCandidateId", "remoteCandidateId", "currentRoundTripTime", "requestsSent", "responsesReceived", "address", "port", "protocol", "candidateType", "url", "iceRole", "dtlsState", "iceState", "selectedCandidatePairId"]) {
+     if (stat[key] !== undefined) row[key] = stat[key];
     }
-    errback(err);
+    selectedStats.push(row);
    }
-  });
-
-
-
-  await MeetingRoomService.invokeMethodAsync("SetSenderTransportAvailability", true);
+  }
+ } catch (error) {
+  console.warn(`[WEBRTC] Could not read stats for failed send transport ${transport.id}:`, error);
  }
+ console.error("[WEBRTC] Send transport failure diagnostics", {
+  transportId: transport.id,
+  state,
+  isCurrentTransport: SendTransport === transport,
+  closed: transport.closed,
+  stats: selectedStats
+ });
+}
+
+async function ReCreateSendTransport() {
+ if (!sendTransportParams) return;
+ const transport = Device.createSendTransport(sendTransportParams);
+ SendTransport = transport;
+ transport.on("connectionstatechange", async (state) => {
+  const isCurrent = SendTransport === transport;
+  console.log(`[WEBRTC] Send transport state=${state}; id=${transport.id}; current=${isCurrent}; closed=${transport.closed}`);
+  if (!isCurrent) {
+   console.warn(`[WEBRTC] Ignoring state '${state}' from stale send transport ${transport.id}; current=${SendTransport?.id ?? "none"}`);
+   return;
+  }
+  switch (state) {
+   case "disconnected":
+    await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SendTransportDisconnected");
+    break;
+   case "connecting":
+    break;
+   case "connected":
+    try { await transport.getStats(); }
+    catch (error) { console.debug("Could not read connected send-transport stats:", error); }
+    break;
+   case "failed":
+    await LogSendTransportFailureDiagnostics(transport, state);
+    if (SendTransport !== transport) return;
+    console.error(`[WEBRTC] Current send transport ${transport.id} failed; closing only that instance.`);
+    try { transport.close(); } catch (error) { console.warn("Could not close failed send transport:", error); }
+    await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
+    break;
+   case "closed":
+    if (SendTransport !== transport) return;
+    await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
+    await MeetingRoomService.invokeMethodAsync("SetSendTransportState", false);
+    console.log("send transport closed for user", transport.id);
+    break;
+  }
+ });
+ transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
+  try {
+   const forwarded = await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
+   callback();
+  } catch (err) {
+   console.error("Could not connect send transport", transport.id, err);
+   errback(err);
+  }
+ });
+ transport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
+  const requestId = `${Date.now()}-${++producerRequestSequence}`;
+  const isScreen = appData?.isScreen === true;
+  let resolveProducer;
+  let rejectProducer;
+  const producerIdPromise = new Promise((resolve, reject) => { resolveProducer = resolve; rejectProducer = reject; });
+  const timeout = setTimeout(() => {
+   pendingProducerRequests.delete(requestId);
+   rejectProducer(new Error(`Timed out waiting for SFU producer registration (${requestId})`));
+  }, 15000);
+  pendingProducerRequests.set(requestId, { resolve: resolveProducer, reject: rejectProducer, timeout });
+  try {
+   const registeredProducerId = await MeetingRoomService.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind, requestId, isScreen);
+   if (typeof registeredProducerId === "string" && registeredProducerId.length > 0) ResolveProducerRequest(requestId, registeredProducerId);
+   const producerId = await producerIdPromise;
+   if (!producerId) throw new Error(`SFU returned an empty producer ID for ${kind}`);
+   callback({ id: producerId });
+  } catch (err) {
+   const pending = pendingProducerRequests.get(requestId);
+   if (pending) { clearTimeout(pending.timeout); pendingProducerRequests.delete(requestId); }
+   errback(err);
+  }
+ });
+ await MeetingRoomService.invokeMethodAsync("SetSenderTransportAvailability", true);
 }
 
 export async function CreateSendTransport(transportOptions) {
-
  if (!Device) throw new Error("Device not loaded");
  const params = JSON.parse(transportOptions);
  params.iceServers = turnServers;
- console.log(params, Device.loaded);
- sendTransportParams = params;
- SendTransport = Device.createSendTransport(params);
 
- console.log("created send transport")
- SendTransport.on("connectionstatechange", async (state) => {
-  console.log("Send transport state : ", state);
+ if (SendTransport && !SendTransport.closed && SendTransport.id === params.id) {
+  console.warn("Ignoring duplicate send-transport parameters for", params.id);
+  return SendTransport.id;
+ }
+
+ const previousTransport = SendTransport;
+ const transport = Device.createSendTransport(params);
+ sendTransportParams = params;
+ // Publish the new instance before closing the previous one. Any asynchronous
+ // close/failure callback from the previous instance will therefore be stale.
+ SendTransport = transport;
+ console.log("created send transport", transport.id);
+
+ transport.on("connectionstatechange", async (state) => {
+  const isCurrent = SendTransport === transport;
+  console.log(`[WEBRTC] Send transport state=${state}; id=${transport.id}; current=${isCurrent}; closed=${transport.closed}`);
+  if (!isCurrent) {
+   console.warn(`[WEBRTC] Ignoring state '${state}' from stale send transport ${transport.id}; current=${SendTransport?.id ?? "none"}`);
+   return;
+  }
   switch (state) {
    case "disconnected":
     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
@@ -946,77 +1046,90 @@ export async function CreateSendTransport(transportOptions) {
    case "connected":
     break;
    case "failed":
-    console.log("failed closing send transport");
-    SendTransport.close();
+    await LogSendTransportFailureDiagnostics(transport, state);
+    // A replacement may have arrived while getStats() was awaited. Never close
+    // that replacement from this older connection-state callback.
+    if (SendTransport !== transport) return;
+    console.error(`[WEBRTC] Current send transport ${transport.id} failed; closing only that instance.`);
+    try { transport.close(); } catch (error) { console.warn("Could not close failed send transport:", error); }
     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
     await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
     break;
    case "closed":
+    if (SendTransport !== transport) return;
     await MeetingRoomService.invokeMethodAsync("SetVideoProducerAvailability", false);
     await MeetingRoomService.invokeMethodAsync("SetScreenVideoProducerAvailability", false);
-    break
+    break;
   }
  });
- SendTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
-  console.log("send transport on connect event invoked");
+ transport.on("connect", async ({ dtlsParameters }, callback, errback) => {
+  console.log("send transport on connect event invoked", transport.id);
   try {
-   await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   const forwarded = await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", false, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
    callback();
   } catch (err) {
-   console.log("error: ", err);
+   console.error("Could not forward send-transport DTLS parameters", transport.id, err);
    errback(err);
   }
  });
- SendTransport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
+ transport.on("produce", async ({ kind, rtpParameters, appData }, callback, errback) => {
   const requestId = `${Date.now()}-${++producerRequestSequence}`;
   const isScreen = appData?.isScreen === true;
   let resolveProducer;
   let rejectProducer;
-  const producerIdPromise = new Promise((resolve, reject) => {
-   resolveProducer = resolve;
-   rejectProducer = reject;
-  });
+  const producerIdPromise = new Promise((resolve, reject) => { resolveProducer = resolve; rejectProducer = reject; });
   const timeout = setTimeout(() => {
    pendingProducerRequests.delete(requestId);
    rejectProducer(new Error(`Timed out waiting for SFU producer registration (${requestId})`));
   }, 15000);
-  pendingProducerRequests.set(requestId, {
-   resolve: resolveProducer,
-   reject: rejectProducer,
-   timeout
-  });
+  pendingProducerRequests.set(requestId, { resolve: resolveProducer, reject: rejectProducer, timeout });
   try {
-   console.log("SendTransport on 'produce' event triggered", kind, rtpParameters);
-   await MeetingRoomService.invokeMethodAsync(
-    "SendClientProducerRtpParams",
-    JSON.stringify(rtpParameters),
-    kind,
-    requestId,
-    isScreen
-   );
+   console.log("SendTransport on 'produce' event triggered", kind, rtpParameters, "transport", transport.id);
+   const registeredProducerId = await MeetingRoomService.invokeMethodAsync("SendClientProducerRtpParams", JSON.stringify(rtpParameters), kind, requestId, isScreen);
+   if (typeof registeredProducerId === "string" && registeredProducerId.length > 0) ResolveProducerRequest(requestId, registeredProducerId);
    const producerId = await producerIdPromise;
+   if (!producerId) throw new Error(`SFU returned an empty producer ID for ${kind}`);
    callback({ id: producerId });
   } catch (err) {
    const pending = pendingProducerRequests.get(requestId);
-   if (pending) {
-    clearTimeout(pending.timeout);
-    pendingProducerRequests.delete(requestId);
-   }
+   if (pending) { clearTimeout(pending.timeout); pendingProducerRequests.delete(requestId); }
    errback(err);
   }
  });
 
+ // Safe now: this instance is already the current transport, so callbacks from
+ // previousTransport cannot alter the new transport's state.
+ if (previousTransport && !previousTransport.closed) {
+  try { previousTransport.close(); }
+  catch (error) { console.warn("Could not close previous send transport:", previousTransport.id, error); }
+ }
 
  await MeetingRoomService.invokeMethodAsync("SetSenderTransportAvailability", true);
-
- return SendTransport.id;
-
+ ResolveSendTransportWaiter(transport);
+ return transport.id;
 }
 
 export async function CreateRecvTransport(transportOptions) {
  if (!Device) throw new Error("Device not loaded");
- console.log("Creating Recv Transport");
  const params = JSON.parse(transportOptions);
+
+ // Make repeated transport notifications harmless. The consumer snapshot is
+ // requested by ProcessTransportParamsAsync after this function returns.
+ if (RecvTransport && !RecvTransport.closed && RecvTransport.id === params.id) {
+  console.warn("Ignoring duplicate receive-transport parameters for", params.id);
+  return RecvTransport.id;
+ }
+ if (RecvTransport && !RecvTransport.closed) {
+  // Close local consumers before swapping the receive transport. Their IDs and
+  // tracks belong to the old SFU transport and must be rediscovered on the new one.
+  try { CloseAllConsumers(); }
+  catch (error) { console.warn("Could not clear consumers before replacing the receive transport:", error); }
+  try { RecvTransport.close(); }
+  catch (error) { console.warn("Could not close the previous receive transport:", error); }
+ }
+
+ console.log("Creating Recv Transport");
 /* RecvTransport.on("connectionstatechange", async (state) => {
   var stats = await RecvTransport.getStats();
   console.log("recv transport stats :", stats);
@@ -1034,7 +1147,8 @@ export async function CreateRecvTransport(transportOptions) {
  RecvTransport.on("connect", async ({ dtlsParameters }, callback, errback) => {
   console.log("recv transport is now active...");
   try {
-   await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", true, JSON.stringify(dtlsParameters));
+   const forwarded = await MeetingRoomService.invokeMethodAsync("ForwardDTLSParams", true, JSON.stringify(dtlsParameters));
+   if (forwarded !== true) throw new Error("Meeting signaling connection dropped during WebRTC setup. Retry after reconnection.");
    callback();
   } catch (err) {
    console.log("error connecting recv transport ... ", err);
@@ -1299,10 +1413,31 @@ export async function ProduceVideoTrack(track) {
 
 export async function CheckAndOpenSendTransport()
 {
+ if (SendTransport && !SendTransport.closed) return false;
+
+ // Wait until the server's replacement transport parameters have been processed.
+ // Returning immediately here loses the first mic/camera/share operation and forces
+ // the user to click again after reconnect.
+ if (!pendingSendTransportPromise) {
+  pendingSendTransportPromise = new Promise((resolve, reject) => {
+   const timeout = setTimeout(() => {
+    if (sendTransportReadyWaiter && sendTransportReadyWaiter.resolve === resolve) {
+     sendTransportReadyWaiter = null;
+    }
+    reject(new Error("Timed out waiting for the replacement send transport."));
+   }, 15000);
+   sendTransportReadyWaiter = { resolve, reject, timeout };
+   MeetingRoomService.invokeMethodAsync("RequestNewSendTransport").catch(error => {
+    RejectSendTransportWaiter(error);
+   });
+  }).finally(() => {
+   pendingSendTransportPromise = null;
+  });
+ }
+
+ await pendingSendTransportPromise;
  if (!SendTransport || SendTransport.closed) {
-  console.error("Send transport is closed requesting a new one");
-  await MeetingRoomService.invokeMethodAsync("RequestNewSendTransport");
-  return true
+  throw new Error("The replacement send transport was returned but is not usable.");
  }
  return false;
 }

@@ -42,7 +42,7 @@
                                         </button>
                               </div> *@
 
-                              <div onclick="@(async () => await ToggleView())" role="button" tabindex="0" aria-label="@(IsGridMode ? "Switch to spotlight view" : "Switch to grid view")" class="trechto-room__view-toggle pointer-events-auto glass-panel p-2 rounded-full shadow-sm hover:bg-white transition-colors cursor-pointer">
+                              <button type="button" data-testid="meeting-layout-toggle" data-layout-mode="@(IsGridMode ? "grid" : "spotlight")" onclick="@ToggleMeetingLayout" aria-pressed="@(!IsGridMode)" aria-label="@(IsGridMode ? "Switch to spotlight view" : "Switch to grid view")" title="@(IsGridMode ? "Switch to spotlight view" : "Switch to grid view")" style="pointer-events:auto !important; position:relative; z-index:1000; cursor:pointer;" class="trechto-room__view-toggle pointer-events-auto glass-panel p-2 rounded-full shadow-sm hover:bg-white transition-colors cursor-pointer">
                                         @if (IsGridMode)
                                         {
 
@@ -53,7 +53,7 @@
                                                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-neutral-600"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>
                                         }
 
-                              </div>
+                              </button>
                     </header>
 
                     <!-- Main Content Area: Flex Container to prevent overlap -->
@@ -80,7 +80,7 @@
                                                                       bool audioEnabled = participant is null ? member.IsAudioEnabled : participant.Mic;
                                                                       bool videoEnabled = hasVideoTrack || member.IsVideoEnabled ||
                                                                                 (participant is not null && (participant.Camera || participant.Screen));
-                                                                      <div id="tile-@member.ParticipantId" @key="member.ParticipantId" class="trechto-room__tile relative rounded-lg group cursor-pointer @(videoEnabled ? "bg-black" : "bg-ThemeColorA")" ondblclick="@(() => ToggleView(member.ParticipantId))">
+                                                                      <div id="tile-@member.ParticipantId" @key="member.ParticipantId" class="trechto-room__tile relative rounded-lg group cursor-pointer @(videoEnabled ? "bg-black" : "bg-ThemeColorA")" @ondblclick="@(() => ToggleView(member.ParticipantId))">
                                                                                 <audio id="audio-@member.ParticipantId" class="trechto-room__audio-sink" autoplay></audio>
                                                                                 @if (videoEnabled)
                                                                                 {
@@ -248,7 +248,8 @@
 
                                                                       <div id="mini-tile-@member.ParticipantId" @key="member.ParticipantId"
                                                                            class="trechto-room__mini-tile relative flex rounded-large group cursor-pointer min-h-[15vh] aspect-video shrink-0 @(videoEnabled ? "bg-black" : "bg-ThemeColorA")"
-                                                                           ondblclick="@(async () => await ToggleView(member.ParticipantId))">
+                                                                           title="Double-click to spotlight this participant"
+                                                                           @ondblclick="@(async () => await ToggleView(member.ParticipantId))">
                                                                                 <audio id="audio-@member.ParticipantId" class="trechto-room__audio-sink" autoplay></audio>
                                                                                 @if (videoEnabled)
                                                                                 {
