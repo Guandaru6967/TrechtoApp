@@ -34,6 +34,8 @@ builder.Services.AddSingleton<IUserRepository>(userRepository);
 builder.Services.AddSingleton<IThirdPartyRepository>(clientRepository);
 
 builder.Services.AddSingleton<IHubConnectionService, HubConnectionService>();
+builder.Services.AddSingleton<IChatAttachmentStorageService, ChatAttachmentStorageService>();
+builder.Services.AddSingleton<ChatAttachmentTicketService>();
 //builder.Services.AddSingleton<TrechtoStreamSDK.Client.Services.RecordingService>();
 
 builder.Services.AddSingleton<RecordingSessionService>();
@@ -54,13 +56,13 @@ builder.Services.AddSignalR(e =>
 }).AddMessagePackProtocol();
 
 //INT
-builder.Services.AddCors(options =>
+/*builder.Services.AddCors(options =>
 {
           options.AddDefaultPolicy(policy => policy.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("X-Pagination").WithExposedHeaders("Access-Token"));
-});
+});*/
 //SER
 
-/*builder.Services.AddCors(options =>
+builder.Services.AddCors(options =>
 {
           options.AddPolicy("CorsPolicy", policy =>
           {
@@ -74,7 +76,7 @@ builder.Services.AddCors(options =>
                         .WithExposedHeaders("Access-Token", "X-Pagination");
           });
 });
-*/
+
 
 
 builder.Services.AddResponseCompression(opts =>
@@ -158,12 +160,12 @@ app.MapScalarApiReference("documentation", options => options.WithTitle("Trechto
 
 //SER
 #if RELEASE
-//app.UseForwardedHeaders();
+app.UseForwardedHeaders();
 #endif
 
 //INT
 #if RELEASE
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 #endif
 
 app.UseWebSockets();
@@ -204,10 +206,10 @@ app.UseWebSockets();
 
 
 //INT
-app.UseCors(options => options.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("Access-Token").WithExposedHeaders("X-Pagination"));
+//app.UseCors(options => options.AllowAnyHeader().SetIsOriginAllowed(x => _ = true).AllowAnyHeader().AllowAnyOrigin().WithExposedHeaders("Access-Token").WithExposedHeaders("X-Pagination"));
 //SER
-/*app.UseRouting();
-app.UseCors("CorsPolicy");*/
+app.UseRouting();
+app.UseCors("CorsPolicy");
 
 app.UseAntiforgery();
 app.UseStaticFiles();

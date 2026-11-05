@@ -120,10 +120,13 @@
   outline-offset: 3px;
 }
 
-/* Main stage leaves dependable space for the floating toolbar. */
+/* Main stage leaves room for the meeting header and floating toolbar while
+   giving the video area and chat sidebar more vertical space. This is the
+   stylesheet loaded after Tailwind, so these values are the effective layout
+   offsets (Razor utility classes alone are overridden here). */
 .trechto-room .trechto-room__main {
   min-height: 0;
-  padding: 88px clamp(12px, 2.2vw, 30px) 108px;
+  padding: 64px clamp(12px, 2.2vw, 30px) 90px;
   gap: clamp(14px, 1.6vw, 24px);
 }
 
@@ -477,7 +480,10 @@
   width: clamp(292px, 27vw, 350px);
   max-width: 36vw;
   min-width: 0;
+  min-height: 0;
   height: 100%;
+  max-height: none;
+  align-self: stretch;
   overflow: hidden;
   border: 1px solid rgba(255,255,255,.9);
   border-radius: 21px !important;

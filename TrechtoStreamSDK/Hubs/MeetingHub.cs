@@ -21,8 +21,10 @@ namespace TrechtoStreamSDK.Hubs
                     protected RecordingSingleton RecordSingleton { get; set; }
                     protected IConfiguration Configuration;
                     protected IMemoryCache MemoryCache;
+                    protected IChatAttachmentStorageService ChatAttachmentStorage { get; }
+                    protected ChatAttachmentTicketService ChatAttachmentTickets { get; }
                     ILogger<MeetingHub> logger;
-                    public MeetingHub(ILogger<MeetingHub> _logger,IConfiguration config,IMemoryCache cache, IUserRepository userRepository, IMeetingsRepository meetingsRepository, IHubConnectionService connectionService, RecordingSingleton recordSingleton)
+                    public MeetingHub(ILogger<MeetingHub> _logger,IConfiguration config,IMemoryCache cache, IUserRepository userRepository, IMeetingsRepository meetingsRepository, IHubConnectionService connectionService, RecordingSingleton recordSingleton, IChatAttachmentStorageService chatAttachmentStorage, ChatAttachmentTicketService chatAttachmentTickets)
                     {
                               Configuration = config;
                               UserRepository = userRepository;
@@ -31,6 +33,8 @@ namespace TrechtoStreamSDK.Hubs
                               MemoryCache = cache;
                               ConnectionService = connectionService;
                               RecordSingleton = recordSingleton;
+                              ChatAttachmentStorage = chatAttachmentStorage;
+                              ChatAttachmentTickets = chatAttachmentTickets;
                               logger = _logger;
                     }
 
