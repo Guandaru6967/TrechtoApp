@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using StreamingSDK.Application;
 using StreamingSDK.Application.MediaSfuDefinitions.Responses;
@@ -10,6 +10,7 @@ using System.Net.WebSockets;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using TrechtoStreamingSDK.Services;
 using TrechtoStreamingSDK.Services.VideoStorage;
 using TrechtoStreamSDK.Client.Services;
 
@@ -42,45 +43,6 @@ namespace TrechtoStreamSDK.Hubs
 
                               return new JwtSecurityTokenHandler().WriteToken(token);
                     }
-                    private async Task<MuxUploadResponse> CreateRecordingUpload(string recordingid, string meetingTitle)
-                    {
-                              HttpClient httpClient = new HttpClient();
-                              string muxTokenId = Configuration.GetValue<string>("MUX:MUX_TOKEN_ID");
-                              string muxTokenSecret = Configuration.GetValue<string>("MUX:MUX_TOKEN_SECRET");
-                              string url = "https://api.mux.com/video/v1/uploads";
-                              Console.WriteLine($" Token-Id : {muxTokenId} |  Token-Secret {muxTokenSecret}");
-                              var requestData = new
-                              {
-                                        new_asset_settings = new
-                                        {
-                                                  id = recordingid,
-                                                  playback_policy = new[] { "public" },
-                                                  video_quality = "plus",
-                                                  max_resolution_tier = "1080p",
-                                                   meta = new
-                                                   {
-                                                             external_id = recordingid,
-                                                             title = meetingTitle
-                                                   }
-                                        },
-                                        cors_origin = "https://meet.trecho.in"
-                              };
-
-                              string jsonPayload = JsonSerializer.Serialize(requestData);
-                              var requestContent = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-                              // Add Basic Auth header
-                              var authHeader = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{muxTokenId}:{muxTokenSecret}"));
-                              httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", authHeader);
-
-                              // Send POST request
-                              HttpResponseMessage response = await httpClient.PostAsync(url, requestContent);
-                              // Read and display response
-                              string responseContent = await response.Content.ReadAsStringAsync();
-                              var responseObject = JsonSerializer.Deserialize<MuxUploadResponse>(responseContent);
-                              Console.WriteLine($"Response url: {responseContent} , recording id : {recordingid} ");
-                              return responseObject;
-                    }
                     public async Task RequestRecordingSessionToken(RecordingSessionTokenRequest request) 
                     {
                               await Clients.Caller.SendAsync(ClientMethods.RecordSessionToken, new RecordingSessionTokenResponse { Token = GenerateRecordingSessionAccessToken(request.ParticipantId) });
@@ -88,97 +50,197 @@ namespace TrechtoStreamSDK.Hubs
                     // Called whenever the recorder's SignalR connection starts or successfully
                     // reconnects. Cancels only a pending disconnect finalizer; it never creates
                     // another upload session and does not perform media work on the caller thread.
-                    public Task KeepRecordingSessionAlive(string userId, string meetingId)
+                    public async Task KeepRecordingSessionAlive(string userId, string meetingId, string participantId = "")
                     {
-                              RecordSingleton.MarkRecorderConnected(userId, meetingId, Context.ConnectionId);
-                              return Task.CompletedTask;
+                              await RecordSingleton.RecoverPendingProviderSessionsAsync();
+                              await RecordSingleton.MarkRecorderConnectedAsync(userId, meetingId, Context.ConnectionId, participantId);
                     }
 
                     // pagehide/refresh is a best-effort early warning. The server owns finalization,
                     // so an unload does not have to wait for a client-side stop/upload handshake.
-                    public Task NotifyRecordingPageExit(string userId, string meetingId)
+                    public Task NotifyRecordingPageExit(string userId, string meetingId, string participantId = "")
                     {
-                              RecordSingleton.ScheduleFinalizeAfterDisconnect(userId, meetingId, TimeSpan.FromSeconds(15), Context.ConnectionId);
+                              RecordSingleton.ScheduleFinalizeAfterDisconnect(userId, meetingId, TimeSpan.FromSeconds(15), Context.ConnectionId, participantId);
                               return Task.CompletedTask;
                     }
 
-                    public async Task InitiateRecordingSession(RecordingSessionInitiateRequest request)
+                    // A complete browser refresh destroys the old MediaRecorder, but the
+                    // server-side recording session and acknowledged media remain recoverable.
+                    // This endpoint only rebinds that session; it deliberately never creates
+                    // a replacement recording when no recoverable session exists.
+                    public async Task<bool> TryResumeRecordingSession(RecordingSessionInitiateRequest request, string recorderEpochId = "")
                     {
-                              AppLog.Log($"Checking if User id {request.UserId} {JsonSerializer.Serialize(request)} has recordings of meeting id  {request!.MeetingId}   \n  recording user ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.UserId).ToList())} \n recording meeting ids {JsonSerializer.Serialize(RecordSingleton.RecordingSession.Select(x => x.MeetingId).ToList())} ");
-                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == request.UserId && request.MeetingId == x.MeetingId && !x.IsOnComplete);
-                              if (session is not null)
-                              {
-                                        RecordSingleton.CancelDisconnectFinalization(request.UserId, request.MeetingId);
-                                        AppLog.Log("Finalizing the previous recording before creating a new upload session.");
-                                        session.IsOnComplete = true;
-                                        session.HasReceivedComplete = true;
-                              }
-                              var recordid = Guid.NewGuid().ToString();
-                              var meeting = await MeetingsRepository.GetMeeting(request.MeetingId);
-                              var uploadresponse = await CreateRecordingUpload(recordid, meeting.Title);
-                              var recording = new MeetingRecordingEntity { Id = recordid, MeetingId = request.MeetingId, PassCode = meeting.PassCode, StartTime = DateTime.UtcNow, RecordingParticipantId = request.ParticipantId, Title = meeting.Title, State = RecordingStatus.ONGOING, VideoUrl = uploadresponse.Data.Url, UploadId = uploadresponse.Data.Id };
-                              AppLog.Log($"recording : {JsonSerializer.Serialize(recording)}");
-                              await MeetingsRepository.AddMeetingRecording(recording);
-                              await RecordSingleton.StartRecordingSession(request.MeetingId, recordid, request.UserId, uploadresponse.Data.Url, Context.ConnectionId);
+                              if (request is null || string.IsNullOrWhiteSpace(request.MeetingId) ||
+                                        (string.IsNullOrWhiteSpace(request.UserId) && string.IsNullOrWhiteSpace(request.ParticipantId)))
+                                        return false;
+
+                              await RecordSingleton.RecoverPendingProviderSessionsAsync();
+                              var activeSession = RecordSingleton.RecordingSession
+                                        .Where(x => x.MeetingId == request.MeetingId &&
+                                                    (x.UserId == request.UserId || (!string.IsNullOrWhiteSpace(request.ParticipantId) && x.UserId == request.ParticipantId)) &&
+                                                    !x.ExplicitlyCompleted && !x.FinalizationUploadStarted &&
+                                                    (!x.IsOnComplete || (x.IsDisconnectFinalized && x.DisconnectFinalizedAtUtc.HasValue &&
+                                                     DateTime.UtcNow - x.DisconnectFinalizedAtUtc.Value < RecordingSingleton.DisconnectRecoveryWindow)))
+                                        .OrderByDescending(x => x.CreatedAtUtc)
+                                        .FirstOrDefault();
+                              if (activeSession is null) return false;
+
+                              var resumed = await RecordSingleton.MarkRecorderConnectedAsync(activeSession, Context.ConnectionId, recorderEpochId);
+                              if (!resumed || activeSession.IsOnComplete || activeSession.FinalizationUploadStarted)
+                                        return false;
+
+                              AppLog.Log($"[REC] Recovered existing recording {activeSession.RecordingId} for meeting {request.MeetingId}; provider={activeSession.StorageProviderName}.");
                               await Clients.Caller.SendAsync("StartStream");
-                              //  var message = JsonSerializer.Serialize(new RecordSessionPacket { Message = "RecordingStarted" });
-                              //var message_data = Encoding.UTF8.GetBytes(message);
-                              // await websocket.SendAsync(message_data, WebSocketMessageType.Text, true, CancellationToken.None);
+                              return true;
                     }
-                    public Task CompleteRecordingSession(RecordingSessionCompleteRequest request)
+
+                    public async Task InitiateRecordingSession(RecordingSessionInitiateRequest request, string recorderEpochId = "")
                     {
-                              RecordSingleton.CancelDisconnectFinalization(request.UserId, request.MeetingId);
-                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == request.UserId && x.MeetingId == request.MeetingId && !x.IsOnComplete);
+                              if (request is null || string.IsNullOrWhiteSpace(request.MeetingId) || string.IsNullOrWhiteSpace(request.UserId))
+                                        throw new HubException("A meeting ID and recorder user ID are required to start recording.");
+
+                              await RecordSingleton.RecoverPendingProviderSessionsAsync();
+                              var activeSession = RecordSingleton.RecordingSession
+                                        .Where(x => x.MeetingId == request.MeetingId &&
+                                                    (x.UserId == request.UserId || (!string.IsNullOrWhiteSpace(request.ParticipantId) && x.UserId == request.ParticipantId)) &&
+                                                    !x.ExplicitlyCompleted && !x.FinalizationUploadStarted &&
+                                                    (!x.IsOnComplete || (x.IsDisconnectFinalized && x.DisconnectFinalizedAtUtc.HasValue &&
+                                                     DateTime.UtcNow - x.DisconnectFinalizedAtUtc.Value < RecordingSingleton.DisconnectRecoveryWindow)))
+                                        .OrderByDescending(x => x.CreatedAtUtc)
+                                        .FirstOrDefault();
+                              if (activeSession is not null)
+                              {
+                                        var resumed = await RecordSingleton.MarkRecorderConnectedAsync(activeSession, Context.ConnectionId, recorderEpochId);
+                                        if (!resumed || activeSession.IsOnComplete || activeSession.FinalizationUploadStarted)
+                                                  throw new HubException("The previous recording has passed its recovery window and is being finalized. Start a new recording after it completes.");
+
+                                        AppLog.Log($"Recording {activeSession.RecordingId} is already active for meeting {request.MeetingId}; reusing the existing recording and rebinding the new recorder connection.");
+                                        await Clients.Caller.SendAsync("StartStream");
+                                        return;
+                              }
+
+                              var meeting = await MeetingsRepository.GetMeeting(request.MeetingId);
+                              if (meeting is null)
+                                        throw new HubException("The meeting could not be found.");
+
+                              var recordid = Guid.NewGuid().ToString();
+                              var provider = VideoStorageProviders.Current;
+                              var uploadTarget = await provider.CreateRecordingAsync(recordid, meeting.Title ?? $"Meeting {meeting.Id}");
+                              var recording = new MeetingRecordingEntity
+                              {
+                                        Id = recordid,
+                                        MeetingId = request.MeetingId,
+                                        PassCode = meeting.PassCode,
+                                        StartTime = DateTime.UtcNow,
+                                        RecordingParticipantId = request.ParticipantId,
+                                        Title = meeting.Title,
+                                        State = RecordingStatus.ONGOING,
+                                        VideoUrl = uploadTarget.PlaybackUrl,
+                                        UploadId = uploadTarget.UploadId,
+                                        AssetId = uploadTarget.AssetId,
+                                        PlaybackId = uploadTarget.PlaybackId
+                              };
+
+                              var recordingRowSaved = false;
+                              try
+                              {
+                                        await MeetingsRepository.AddMeetingRecording(recording);
+                                        recordingRowSaved = true;
+                                        var started = await RecordSingleton.TryStartRecordingSessionAsync(request.MeetingId, recordid, request.UserId, uploadTarget, Context.ConnectionId, meeting.Title, recorderEpochId);
+                                        if (!started)
+                                                  throw new HubException("A recording session is already active for this meeting. Reconnect to the existing recording instead of starting another one.");
+                              }
+                              catch
+                              {
+                                        if (recordingRowSaved)
+                                        {
+                                                  try { await MeetingsRepository.DeleteMeetingRecording(recordid); }
+                                                  catch (Exception cleanupException) { logger.LogError(cleanupException, "Could not remove orphaned recording row {RecordingId}.", recordid); }
+                                        }
+
+                                        var providerAssetId = provider.Name.Equals("BunnyStream", StringComparison.OrdinalIgnoreCase)
+                                                  ? uploadTarget.VideoId
+                                                  : uploadTarget.AssetId;
+                                        if (!string.IsNullOrWhiteSpace(providerAssetId))
+                                        {
+                                                  try { await provider.DeleteAsync(providerAssetId); }
+                                                  catch (Exception cleanupException) { logger.LogError(cleanupException, "Could not remove orphaned {Provider} recording asset {AssetId}.", provider.Name, providerAssetId); }
+                                        }
+                                        throw;
+                              }
+
+                              AppLog.Log($"Started {provider.Name} recording {recordid} for meeting {request.MeetingId}.");
+                              await Clients.Caller.SendAsync("StartStream");
+                    }
+                    public async Task CompleteRecordingSession(RecordingSessionCompleteRequest request, string participantId = "")
+                    {
+                              // The session service owns the completion transition. Do not set
+                              // completion flags here: chunk persistence, reconnect and finalization
+                              // all serialize through the same IncomingChunkGate.
+                              var session = RecordSingleton.RecordingSession
+                                        .Where(x => x.MeetingId == request.MeetingId &&
+                                                    (x.UserId == request.UserId || (!string.IsNullOrWhiteSpace(participantId) && x.UserId == participantId)) &&
+                                                    !x.ExplicitlyCompleted && !x.FinalizationUploadStarted)
+                                        .OrderByDescending(x => x.CreatedAtUtc)
+                                        .FirstOrDefault();
                               if (session is not null)
                               {
-                                        session.IsOnComplete = true;
-                                        session.HasReceivedComplete = true;
-                                        session.ExplicitlyCompleted = true;
-                                        session.RecorderActive = false;
+                                        await RecordSingleton.MarkRecordingCompleteAsync(session);
                                         Console.WriteLine($"Completed stream for user id {request.UserId}, meeting {request.MeetingId}, reported bytes {request.SessionDataSize}, server received bytes {session.SessionReceivedSize}.");
                               }
                               else
                               {
-                                        AppLog.Log($"[REC] CompleteRecordingSession found no active session for user {request.UserId}, meeting {request.MeetingId}.");
+                                        AppLog.Log($"[REC] CompleteRecordingSession found no recoverable active session for user {request.UserId}, meeting {request.MeetingId}.");
                               }
-                              return Task.CompletedTask;
                     }
                     public async Task StreamRecording(RecordingChunk chunk)
                     {
-                              var userid = Context.UserIdentifier;
-                              // A reconnect can race the server's disconnect finalizer. Accept late,
-                              // already-buffered chunks into the same session if it was only finalized
-                              // by the disconnect grace timer. Never revive an explicitly stopped session.
-                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x =>
-                                        x.MeetingId == chunk.MeetingId && !x.ExplicitlyCompleted &&
-                                        (x.IsOnComplete || !string.IsNullOrWhiteSpace(x.RecordingId)));
-                              if (session is not null && session.IsOnComplete && !session.ExplicitlyCompleted)
+                              var session = RecordSingleton.RecordingSession
+                                        .Where(x => x.MeetingId == chunk.MeetingId &&
+                                                    !x.ExplicitlyCompleted && !x.FinalizationUploadStarted)
+                                        .OrderByDescending(x => x.CreatedAtUtc)
+                                        .FirstOrDefault();
+
+                              if (session is not null &&
+                                        (session.IsOnComplete || !string.Equals(session.UserConnectionId, Context.ConnectionId, StringComparison.Ordinal)))
                               {
-                                        RecordSingleton.MarkRecorderConnected(session.UserId, session.MeetingId, Context.ConnectionId);
+                                        // Page refreshes create a new SignalR connection. Rebind it to
+                                        // the existing session before accepting more bytes.
+                                        var resumed = await RecordSingleton.MarkRecorderConnectedAsync(
+                                                  session.UserId, session.MeetingId, Context.ConnectionId);
+                                        if (!resumed) session = null;
                               }
-                              if (session is null || session.IsOnComplete)
+
+                              if (session is null || session.IsOnComplete || session.FinalizationUploadStarted)
                               {
-                                        AppLog.Log($"[REC] Ignoring recording chunk because no active session exists for meeting {chunk.MeetingId}.");
+                                        AppLog.Log($"[REC] Ignoring recording chunk because no recoverable recording session exists for meeting {chunk.MeetingId}.");
                                         await Clients.Caller.SendAsync("RecordingSessionUnavailable");
                                         return;
                               }
 
-                              var data = Convert.FromBase64String(chunk.Data);
-                              if (session.LastChunkId == chunk.ChunkIdentifier)
+                              byte[] data;
+                              try
                               {
-                                        AppLog.Log($"Duplicate chunk received for meeting {session.MeetingId} by userid {userid}, {data.LongLength} bytes already saved.");
-                                        await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
+                                        data = Convert.FromBase64String(chunk.Data);
+                              }
+                              catch (FormatException)
+                              {
+                                        AppLog.Log($"[REC] Rejected malformed recording chunk for meeting {chunk.MeetingId}.");
+                                        await Clients.Caller.SendAsync("RecordingSessionUnavailable");
                                         return;
                               }
 
-                              session.LastChunkId = chunk.ChunkIdentifier;
-                              session.RecorderActive = true;
-                              session.MediaBuffer.PushChunk(data);
-                              session.SessionReceivedSize += data.LongLength;
-                              await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
-                              /*session!.IsOnComplete = true;
-                              session!.HasReceivedComplete = true;*/
+                              var accepted = await RecordSingleton.PersistIncomingChunkAsync(session, data, chunk.ChunkIdentifier);
+                              if (!accepted)
+                              {
+                                        // Do not acknowledge an uncommitted chunk. The browser's
+                                        // existing retry queue will resend the same chunk identifier.
+                                        AppLog.Log($"[REC] Could not persist chunk {chunk.ChunkIdentifier} for recording {session.RecordingId}; acknowledgement withheld.");
+                                        return;
+                              }
 
+                              session.RecorderActive = true;
+                              await Clients.Caller.SendAsync("StreamSuccess", data.LongLength);
                     } 
           }
 }

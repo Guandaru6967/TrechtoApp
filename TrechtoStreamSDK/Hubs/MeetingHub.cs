@@ -1,9 +1,10 @@
-﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Caching.Memory;
 using StreamingSDK.Application.RequestSchema;
 using StreamingSDK.Domain.IRepository;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services;
+using TrechtoStreamingSDK.Services.VideoStorage;
 using TrechtoStreamSDK.Client.Services;
 
 namespace TrechtoStreamSDK.Hubs
@@ -14,7 +15,7 @@ namespace TrechtoStreamSDK.Hubs
                     /// <summary>
                     /// ConnectionId->UserId
                     /// </summary>
-
+                 
                     protected Dictionary<string, string> WebRTCOfferDictionary { get; } = new Dictionary<string, string>();
                     protected IMeetingsRepository MeetingsRepository { get; set; }
                     protected IHubConnectionService ConnectionService { get; set; }
@@ -23,8 +24,9 @@ namespace TrechtoStreamSDK.Hubs
                     protected IMemoryCache MemoryCache;
                     protected IChatAttachmentStorageService ChatAttachmentStorage { get; }
                     protected ChatAttachmentTicketService ChatAttachmentTickets { get; }
+                    protected IVideoStorageProviderFactory VideoStorageProviders { get; }
                     ILogger<MeetingHub> logger;
-                    public MeetingHub(ILogger<MeetingHub> _logger,IConfiguration config,IMemoryCache cache, IUserRepository userRepository, IMeetingsRepository meetingsRepository, IHubConnectionService connectionService, RecordingSingleton recordSingleton, IChatAttachmentStorageService chatAttachmentStorage, ChatAttachmentTicketService chatAttachmentTickets)
+                    public MeetingHub(ILogger<MeetingHub> _logger,IConfiguration config,IMemoryCache cache, IUserRepository userRepository, IMeetingsRepository meetingsRepository, IHubConnectionService connectionService, RecordingSingleton recordSingleton, IChatAttachmentStorageService chatAttachmentStorage, ChatAttachmentTicketService chatAttachmentTickets, IVideoStorageProviderFactory videoStorageProviders)
                     {
                               Configuration = config;
                               UserRepository = userRepository;
@@ -35,6 +37,7 @@ namespace TrechtoStreamSDK.Hubs
                               RecordSingleton = recordSingleton;
                               ChatAttachmentStorage = chatAttachmentStorage;
                               ChatAttachmentTickets = chatAttachmentTickets;
+                              VideoStorageProviders = videoStorageProviders;
                               logger = _logger;
                     }
 
@@ -49,12 +52,10 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task CompleteRecording(RecordingCompleteRequest request)
                     {
-
-                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x => x.RecordingId == request.RecordingId);
+                              var session = RecordSingleton.RecordingSession.FirstOrDefault(x =>
+                                        x.RecordingId == request.RecordingId && !x.ExplicitlyCompleted && !x.FinalizationUploadStarted);
                               if (session is not null)
-                              {
-                                        session.IsOnComplete = true;
-                              }
+                                        await RecordSingleton.MarkRecordingCompleteAsync(session);
                     }
 
     /*                protected void MeetingRecordSessionComplete(string meetingid) 
@@ -70,19 +71,7 @@ namespace TrechtoStreamSDK.Hubs
                                         }
                               }
                     }*/
-                    protected void RecordSessionComplete(string userid, string meetingid)
-                    {
-                              AppLog.Log($"{userid} : Completing recording for meeting {meetingid}.");
-                              if (RecordSingleton.RecordingSession.Any(x => x.UserId == userid && x.MeetingId == meetingid))
-                              {
-                                        var recordSession = RecordSingleton.RecordingSession.FirstOrDefault(x => x.UserId == userid && x.MeetingId == meetingid);
-                                        if (recordSession is not null)
-                                        {
-                                                  AppLog.Log($"Setting recording session by user {recordSession.UserId} of meeting id {recordSession.MeetingId} to COMPLETE.");
-                                                  recordSession.IsOnComplete = true;
-                                        }
-                              }
-                    }
+
 
                     
 

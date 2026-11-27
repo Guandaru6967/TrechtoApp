@@ -61,7 +61,7 @@ namespace TrechtoStreamingSDK.Services
           public interface IHubConnectionService
           {
                     public List<ParticipantSession> GetMeetingPartcipants(string meetingid);
-
+                    public Dictionary<string, List<string>> UidNames { get; set; } 
                     public List<MeetingSession> MeetingSession { get; set; }
                     /// <summary>
                     /// ConnectionID->UserID
@@ -136,6 +136,7 @@ namespace TrechtoStreamingSDK.Services
           {
                     private readonly object connectionCollectionLock = new();
                     private readonly List<ParticipantSession> connectionCollection = new();
+                    public Dictionary<string, List<string>> UidNames { get; set; } = new Dictionary<string, List<string>>();
                     public ParticipantSession? GetParticipantSession(string participantid, string meetingid)
                     {
                               lock (connectionCollectionLock)

@@ -1,0 +1,23 @@
+{
+  "RecordingId": "ab94b77e-a8eb-4d12-9e03-3c06ab187ff5",
+  "MeetingId": "74d4aece-7b2a-4d04-b213-d1822943a7d7",
+  "UserId": "498",
+  "BunnyVideoId": "92e9a3d3-f45e-44fb-962c-2451fb12c0b1",
+  "BunnyLibraryId": "800952",
+  "LastChunkId": "0c5425eb-e1e4-470e-8e31-9e1cc5ec968d:6b10ae76-4026-4e5e-b096-7e22cefce641",
+  "TusUploadUrl": "",
+  "TusAuthorizationExpire": 0,
+  "TusUploadOffset": 0,
+  "SpoolLength": 16140890,
+  "BunnyRecorderEpochId": "0c5425eb-e1e4-470e-8e31-9e1cc5ec968d",
+  "BunnySegmentIndex": 1,
+  "BunnyCurrentSegmentLength": 6104430,
+  "PreparedUploadLength": 0,
+  "PreparedUploadContentType": "",
+  "TusUploadComplete": false,
+  "ExplicitlyCompleted": true,
+  "FinalizationUploadStarted": true,
+  "NextProviderRetryAtUtc": null,
+  "RecordingTitle": "ashwini 15th oct testing ",
+  "UpdatedAtUtc": "2026-11-07T03:28:19.5663004Z"
+}

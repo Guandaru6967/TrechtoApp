@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.ResponseCompression;
+﻿using Microsoft.AspNetCore.ResponseCompression;
 using Scalar.AspNetCore;
 using StreamingSDK.Application;
 using StreamingSDK.Application.Repository.Schema;
@@ -7,6 +7,8 @@ using StreamingSDK.Domain.IRepository;
 using StreamingSDK.Domain.IService;
 using System.Text;
 using TrechtoStreamingSDK.Services;
+using TrechtoStreamingSDK.Services.VideoStorage;
+using TrechtoStreamingSDK.Services.VideoStorage.Providers;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Client.ViewModels;
 using TrechtoStreamSDK.Components;
@@ -37,6 +39,12 @@ builder.Services.AddSingleton<IHubConnectionService, HubConnectionService>();
 builder.Services.AddSingleton<IChatAttachmentStorageService, ChatAttachmentStorageService>();
 builder.Services.AddSingleton<ChatAttachmentTicketService>();
 //builder.Services.AddSingleton<TrechtoStreamSDK.Client.Services.RecordingService>();
+
+builder.Services.AddHttpClient("MuxVideoStorage", client => client.Timeout = TimeSpan.FromMinutes(5));
+builder.Services.AddHttpClient("BunnyStream", client => client.Timeout = TimeSpan.FromMinutes(15));
+builder.Services.AddSingleton<MuxVideoStorageProvider>();
+builder.Services.AddSingleton<BunnyStreamVideoStorageProvider>();
+builder.Services.AddSingleton<IVideoStorageProviderFactory, VideoStorageProviderFactory>();
 
 builder.Services.AddSingleton<RecordingSessionService>();
 builder.Services.AddSingleton<RecordingSingleton>();
@@ -76,8 +84,6 @@ builder.Services.AddCors(options =>
                         .WithExposedHeaders("Access-Token", "X-Pagination");
           });
 });
-
-
 
 builder.Services.AddResponseCompression(opts =>
 {

@@ -7,6 +7,8 @@
 @using TrechtoStreamSDK.Client.Services
 @using TrechtoStreamingSDK.Services.VideoStorage
 @rendermode @(new InteractiveServerRenderMode())
+@inject IVideoStorageProviderFactory VideoStorageProviders
+
 @* <div class="min-h-screen w-full bg-background flex flex-col relative font-sans">
           <!-- Header Section -->
           <header class="border-b border-border bg-card px-6 py-4">
@@ -28,7 +30,21 @@
                               {
                                         <div onclick="@(()=>OpenRecordingModal(recording))" class="group bg-card border border-border rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer">
                                                   <div class="relative aspect-video bg-muted overflow-hidden">
-                                                            <img src="@($"https://image.mux.com/{recording.PlaybackId}/thumbnail.jpg?time=5")" alt="Recording thumbnail" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                                            @if (IsBunnyRecording(recording))
+                                                            {
+                                                                      @if (!string.IsNullOrWhiteSpace(GetBunnyThumbnailUrl(recording)))
+                                                                      {
+                                                                                <img src="@GetBunnyThumbnailUrl(recording)" alt="Recording thumbnail" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                                                      }
+                                                                      else
+                                                                      {
+                                                                                <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-800 to-slate-950 text-white"><span class="text-sm font-semibold">Bunny Stream recording</span></div>
+                                                                      }
+                                                            }
+                                                            else
+                                                            {
+                                                                      <img src="@($"https://image.mux.com/{recording.PlaybackId}/thumbnail.jpg?time=5")" alt="Recording thumbnail" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                                            }
                                                             <div class="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
                                                                       <div class="w-12 h-12 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center text-white border border-white/30">
                                                                                 <iconify-icon icon="lucide:play" class="text-2xl fill-current"></iconify-icon>
@@ -64,14 +80,14 @@
     <div class="max-w-6xl mx-auto">
         <!-- Meeting Info -->
         <div id="meeting-header" class="mb-8">
-            <h1 class="text-3xl font-bold text-themeA mb-2">@Meeting!.Title</h1>
+            <h1 class="text-3xl font-bold text-themeA mb-2">@(Meeting?.Title ?? "Recording")</h1>
             <div class="flex flex-wrap gap-6 text-sm text-themeC font-medium mb-4">
-                <span><i class="fa-solid fa-clock mr-2"></i>Duration: @Meeting.StartTime</span>
-                <span><i class="fa-solid fa-hashtag mr-2"></i>ID: @Meeting.Id</span>
+                <span><i class="fa-solid fa-clock mr-2"></i>Duration: @(Meeting?.StartTime)</span>
+                <span><i class="fa-solid fa-hashtag mr-2"></i>ID: @(Meeting?.Id)</span>
             </div>
             <div class="p-6 bg-themeE/10 border-l-4 border-themeA rounded-r-lg">
                 <h3 class="font-bold text-themeB mb-1 text-sm uppercase tracking-wider">Description</h3>
-                <p class="text-themeC leading-relaxed">@Meeting.Description</p>
+                <p class="text-themeC leading-relaxed">@(Meeting?.Description)</p>
             </div>
         </div>
 
@@ -153,7 +169,7 @@
 
    
 </div>
-@if (ShowRecording)
+@if (ShowRecording && Recording is not null && Meeting is not null)
 {
                   <!-- INFO MODAL (Hidden by default) -->
           <div id="info-modal" class="fixed inset-0 z-50 ">
@@ -164,7 +180,7 @@
                               <div class="flex justify-between items-start mb-6">
                                         <div>
                                                   <div>
-                                                            <h2 class="font-heading font-bold text-lg text-foreground leading-tight">@Meeting.Title</h2>
+                                                            <h2 class="font-heading font-bold text-lg text-foreground leading-tight">@Meeting?.Title</h2>
                                                             <p class="text-xs text-muted-foreground">@Recording.StartTime - @Recording.EndTime</p>
                                                   </div>
                                         </div>
@@ -174,14 +190,25 @@
                               </div>
                               <!-- Player Area -->
                               <div class="relative bg-black aspect-video group">
-                                        <mux-player stream-type="on-demand"
-                                                    thumbnail-time="5"
-                                                    id="mux-player"
-                                                    playback-id="@Recording.PlaybackId"
-                                                    controls
-                                                    width="640"
-                                                    height="360">
-                                        </mux-player>
+                                        @if (IsBunnyRecording(Recording))
+                                        {
+                                                  <iframe src="@GetBunnyEmbedUrl(Recording)"
+                                                          title="@($"{Recording.Title} recording")"
+                                                          class="w-full h-full min-h-[360px]"
+                                                          loading="lazy"
+                                                          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                                                          allowfullscreen></iframe>
+                                        }
+                                        else
+                                        {
+                                                  <mux-player stream-type="on-demand"
+                                                              thumbnail-time="5"
+                                                              id="mux-player"
+                                                              playback-id="@Recording.PlaybackId"
+                                                              controls
+                                                              width="640"
+                                                              height="360"></mux-player>
+                                        }
                               </div>
 
                               <!-- Modal Footer / Details -->
@@ -189,7 +216,7 @@
                                         <div class="col-span-2">
                                                   <h3 class="font-semibold text-foreground mb-2">Description</h3>
                                                   <p class="text-sm text-muted-foreground leading-relaxed">
-                                                            This is a meeting recording entailing : @Meeting.Description
+                                                            This is a meeting recording entailing : @Meeting?.Description
                                                   </p>
                                         </div>
 
@@ -226,7 +253,7 @@
                                                                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-play-icon lucide-play text-xl text-ThemeColorA"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>
                                                             </div>
                                                             <div>
-                                                                      <h2 class="font-heading font-bold text-lg text-foreground leading-tight">@Meeting.Title</h2>
+                                                                      <h2 class="font-heading font-bold text-lg text-foreground leading-tight">@Meeting?.Title</h2>
                                                                       <p class="text-xs text-muted-foreground">@Recording.StartTime - @Recording.EndTime</p>
                                                             </div>
                                                   </div>
@@ -255,7 +282,7 @@
                                                   <div class="col-span-2">
                                                             <h3 class="font-semibold text-foreground mb-2">Description</h3>
                                                             <p class="text-sm text-muted-foreground leading-relaxed">
-                                                                      This is a meeting recording entailing : @Meeting.Description
+                                                                      This is a meeting recording entailing : @Meeting?.Description
                                                             </p>
                                                   </div>
                                                   @*    <div class="flex flex-col gap-4">
@@ -304,11 +331,36 @@
           [Inject]
           public IConfiguration Configuration { get; set; }
 
+          private static bool IsBunnyRecording(IMeetingRecording recording)
+          {
+                    return recording?.VideoUrl is not null && Uri.TryCreate(recording.VideoUrl, UriKind.Absolute, out var uri) &&
+                              uri.Host.Equals("player.mediadelivery.net", StringComparison.OrdinalIgnoreCase);
+          }
+
+          private string GetBunnyEmbedUrl(IMeetingRecording recording)
+          {
+                    if (!string.IsNullOrWhiteSpace(recording?.VideoUrl)) return recording.VideoUrl;
+                    var libraryId = Configuration["BunnyStream:LibraryId"];
+                    var videoId = recording?.PlaybackId ?? recording?.UploadId ?? recording?.AssetId;
+                    return !string.IsNullOrWhiteSpace(libraryId) && !string.IsNullOrWhiteSpace(videoId)
+                              ? $"https://player.mediadelivery.net/embed/{Uri.EscapeDataString(libraryId)}/{Uri.EscapeDataString(videoId)}"
+                              : string.Empty;
+          }
+
+          private string GetBunnyThumbnailUrl(IMeetingRecording recording)
+          {
+                    var hostname = Configuration["BunnyStream:PullZoneHostname"];
+                    var videoId = recording?.PlaybackId ?? recording?.UploadId ?? recording?.AssetId;
+                    if (string.IsNullOrWhiteSpace(hostname) || string.IsNullOrWhiteSpace(videoId)) return string.Empty;
+                    hostname = hostname.Trim().Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase).TrimEnd('/');
+                    return $"https://{hostname}/{Uri.EscapeDataString(videoId)}/thumbnail.jpg";
+          }
+
           IMeeting Meeting { get; set; }
           protected override async Task OnParametersSetAsync()
           {
                     await base.OnParametersSetAsync();
-                    if (MeetingId is not null && MeetingId != string.Empty)
+                    if (!string.IsNullOrWhiteSpace(MeetingId))
                     {
                               Meeting = await MeetingRepository.GetMeeting(MeetingId);
                               await LoadRecordings();
@@ -386,6 +438,21 @@
 
           private async Task<IMeetingRecording> ConfirmRecordingAsset(IMeetingRecording recording)
           {
+                    if (IsBunnyRecording(recording))
+                    {
+                              var videoId = !string.IsNullOrWhiteSpace(recording.UploadId) ? recording.UploadId : recording.AssetId;
+                              var bunnyStatus = await VideoStorageProviders.Get("BunnyStream").GetAssetStatusAsync(videoId);
+                              if (bunnyStatus?.IsReady == true)
+                              {
+                                        recording.State = RecordingStatus.READY;
+                                        recording.Duration = bunnyStatus.DurationSeconds;
+                                        recording.AssetId = videoId;
+                                        recording.PlaybackId = videoId;
+                                        await MeetingRepository.UpdateMeetingRecording(recording);
+                              }
+                              return recording;
+                    }
+
                     MuxAsset asset;
                     if (string.IsNullOrWhiteSpace(recording.AssetId))
                     {
@@ -446,11 +513,22 @@
                     if (MeetingId != string.Empty)
                     {
                               var recordings = await MeetingRepository.GetMeetingRecordingByMeetingId(MeetingId);
+                              if (recordings is null)
+                              {
+                                        return;
+                              }
                               AppLog.Log(JsonSerializer.Serialize(recordings));
-                              var ordered = recordings.OrderBy(x => x.StartTime).Where(x => x.State == RecordingStatus.COMPLETE || x.State == RecordingStatus.READY).ToList();
+                              var ordered = recordings.Where(x => x is not null)
+                                        .OrderBy(x => x.StartTime)
+                                        .Where(x => x.State == RecordingStatus.COMPLETE || x.State == RecordingStatus.READY)
+                                        .ToList();
                               foreach (var recordingapp in ordered)
                               {
                                         recording = await ConfirmRecordingAsset(recordingapp);
+                                        if (recording is null)
+                                                  continue;
+                                        if (IsBunnyRecording(recording) && recording.State != RecordingStatus.READY)
+                                                  continue;
                                         JsonSerializer.Serialize("Affirmed meeting created...");
                                         var meetingRecording = new MeetingRecordingEntity
                                         {

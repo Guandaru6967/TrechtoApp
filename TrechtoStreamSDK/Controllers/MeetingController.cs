@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,6 +14,7 @@ using StreamingSDK.Domain.IRepository;
 using StreamingSDK.Domain.IService;
 using Supabase.Gotrue;
 using System.Diagnostics;
+using System.Net.Http.Headers;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -39,6 +40,8 @@ namespace TrechtoStreamingSDK.Controllers
                     IConfiguration Configuration { get; set; }
                     IMeetingService MeetService { get; set; }
                     RecordingSingleton RecordSessionService { get; set; }
+                    private readonly IVideoStorageProviderFactory _videoStorageProviders;
+                    private readonly IHttpClientFactory _httpClientFactory;
                     /// <summary>
                     /// Constructs a new <see cref="MeetingController"/>.
                     /// </summary>
@@ -48,13 +51,15 @@ namespace TrechtoStreamingSDK.Controllers
                     /// <param name="configuration">Application configuration.</param>
                     /// <param name="recordSession">Singleton recording session manager.</param>
                     readonly IMemoryCache MemoryCache;
-                    public MeetingController(IMemoryCache cache,IMeetingService meetingService,IMeetingsRepository meetingsRepository,IUserRepository userRepository,IConfiguration configuration, RecordingSingleton recordSession) 
+                    public MeetingController(IMemoryCache cache,IMeetingService meetingService,IMeetingsRepository meetingsRepository,IUserRepository userRepository,IConfiguration configuration, RecordingSingleton recordSession, IVideoStorageProviderFactory videoStorageProviders, IHttpClientFactory httpClientFactory) 
                     {
                               MeetingsRepository = meetingsRepository;
                               Configuration=configuration;
                               UserRepository = userRepository;
                               MeetService = meetingService;
                               RecordSessionService=recordSession;
+                              _videoStorageProviders = videoStorageProviders;
+                              _httpClientFactory = httpClientFactory;
                               MemoryCache=cache;
                     }
                     /// <summary>
@@ -277,7 +282,12 @@ namespace TrechtoStreamingSDK.Controllers
                                         foreach(var recordingapp in ordered)
                                         {
                                                   recording = await ConfirmRecordingAsset(recordingapp);
-                                                  recording = recordingapp;
+                                                  if (recording is null || recording.State != RecordingStatus.READY)
+                                                  {
+                                                            // Only list a Bunny recording after at least one playable rendition is ready.
+                                                            if (_videoStorageProviders.GetForRecording(recordingapp.VideoUrl).Name.Equals("BunnyStream", StringComparison.OrdinalIgnoreCase))
+                                                                      continue;
+                                                  }
                                                   JsonSerializer.Serialize("Affirmed meeting created...");
                                                   var meetingRecording = new MeetingRecordingResponse
                                                   {
@@ -378,15 +388,13 @@ namespace TrechtoStreamingSDK.Controllers
                                         State=RecordingStatus.ONGOING
                               };
                         
-                              var recordingUpload = await CreateRecordingUpload(meeting.Id);
-                              //string muxTokenId = Configuration.GetValue<string>("MUX:MUX_TOKEN_ID");       // Replace with your MUX token
-                              //string muxTokenSecret = Configuration.GetValue<string>("MUX:MUX_TOKEN_SECRET");
-                              AppLog.Log($"Asset id :  {recordingUpload.Data.AssetId}");
-                              meetingRecording.AssetId = recordingUpload.Data.AssetId;
-                              meetingRecording.VideoUrl= recordingUpload.Data.Url;
-                              meetingRecording.UploadId = recordingUpload.Data.Id;
-                              response.Data = new MeetingRecordingCreateResponse {RecordingEntity=meetingRecording };
-                              AppLog.Log(JsonSerializer.Serialize(response.Data));
+                              var provider = _videoStorageProviders.Current;
+                              var uploadTarget = await provider.CreateRecordingAsync(meetingRecording.Id, meetingRecording.Title ?? $"Meeting {meeting.Id}");
+                              meetingRecording.AssetId = uploadTarget.AssetId;
+                              meetingRecording.VideoUrl = uploadTarget.PlaybackUrl;
+                              meetingRecording.UploadId = uploadTarget.UploadId;
+                              meetingRecording.PlaybackId = uploadTarget.PlaybackId;
+                              response.Data = new MeetingRecordingCreateResponse { RecordingEntity = meetingRecording };
                               response.Status = true;
                               response.Message = "success";
                               await MeetingsRepository.AddMeetingRecording(meetingRecording);
@@ -956,32 +964,84 @@ namespace TrechtoStreamingSDK.Controllers
                     
                     }
                     
-                    private async Task< IMeetingRecording> ConfirmRecordingAsset(IMeetingRecording recording)
+                    private async Task<IMeetingRecording> ConfirmRecordingAsset(IMeetingRecording recording)
                     {
-                              MuxAsset asset = null;
-                              if (recording.AssetId == string.Empty || recording.AssetId is null)
+                              if (recording is null) return recording;
+                              var provider = _videoStorageProviders.GetForRecording(recording.VideoUrl);
+                              if (provider.Name.Equals("BunnyStream", StringComparison.OrdinalIgnoreCase))
                               {
-                                        AppLog.Log($"Getting recording for meeting id {recording.MeetingId} of upload id {recording.UploadId} {recording.AssetId}");
-                                        asset = await GetRecordingAssetFromUploadId(recording.UploadId);
-                                        AppLog.Log($"Asset for meeting {recording.MeetingId} recording for meeting id has asset of {asset?.Id} and upload id {recording.UploadId}");
-                                        if (asset is not null )
+                                        var videoId = !string.IsNullOrWhiteSpace(recording.UploadId)
+                                                  ? recording.UploadId
+                                                  : recording.AssetId;
+                                        var status = await provider.GetAssetStatusAsync(videoId);
+                                        if (status is null) return recording;
+                                        if (status.IsFailed)
                                         {
-                                                  AppLog.Log($"Updating recording for meeting id {recording.MeetingId} of upload id {recording.UploadId} with asset id {asset.Id}");
-                                                  if (asset.Id != string.Empty && asset.Id is not null)
-                                                  {
-                                                            recording.AssetId = asset.Id;
-                                                            recording.Duration = asset.Duration;
-                                                            recording.State = RecordingStatus.READY;
-                                                            recording.PlaybackId = asset.PlaybackIds.Count > 0 ? asset.PlaybackIds.Select(x => x.Id).First() : "";
-                                                            await MeetingsRepository.UpdateMeetingRecording(recording);
-                                                  }
+                                                  AppLog.Log($"Bunny Stream reports recording {recording.Id} failed processing (status {status.StatusCode}).");
+                                                  return recording;
+                                        }
+                                        if (status.IsReady)
+                                        {
+                                                  recording.State = RecordingStatus.READY;
+                                                  recording.Duration = status.DurationSeconds;
+                                                  recording.AssetId = videoId;
+                                                  recording.PlaybackId = videoId;
+                                                  await MeetingsRepository.UpdateMeetingRecording(recording);
                                         }
                                         return recording;
                               }
-                              
+
+                              MuxAsset asset;
+                              if (string.IsNullOrWhiteSpace(recording.AssetId))
+                                        asset = await GetRecordingAssetFromUploadId(recording.UploadId);
+                              else if (string.IsNullOrWhiteSpace(recording.PlaybackId))
+                                        asset = await GetRecordingAsset(recording.AssetId);
+                              else
+                                        return recording;
+
+                              if (asset is null || string.IsNullOrWhiteSpace(asset.Id)) return recording;
+                              recording.AssetId = asset.Id;
+                              recording.Duration = asset.Duration;
+                              recording.State = RecordingStatus.READY;
+                              recording.PlaybackId = asset.PlaybackIds?.FirstOrDefault()?.Id ?? string.Empty;
+                              if (string.IsNullOrWhiteSpace(recording.PlaybackId))
+                                        recording.PlaybackId = await CreatePublicPlaybackId(asset.Id);
+                              await MeetingsRepository.UpdateMeetingRecording(recording);
                               return recording;
                     }
                     
+                    // Legacy Mux recordings may not have a public playback ID yet. Keep this
+                    // controller helper local to the server; the Razor component helper is not
+                    // visible from controllers.
+                    private async Task<string> CreatePublicPlaybackId(string assetId)
+                    {
+                              var tokenId = Configuration["MUX:MUX_TOKEN_ID"];
+                              var tokenSecret = Configuration["MUX:MUX_TOKEN_SECRET"];
+                              if (string.IsNullOrWhiteSpace(tokenId) || string.IsNullOrWhiteSpace(tokenSecret) || string.IsNullOrWhiteSpace(assetId))
+                                        return string.Empty;
+
+                              var client = _httpClientFactory.CreateClient("MuxVideoStorage");
+                              using var request = new HttpRequestMessage(HttpMethod.Post,
+                                        $"https://api.mux.com/video/v1/assets/{Uri.EscapeDataString(assetId)}/playback-ids");
+                              var auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{tokenId}:{tokenSecret}"));
+                              request.Headers.Authorization = new AuthenticationHeaderValue("Basic", auth);
+                              request.Content = new StringContent(JsonSerializer.Serialize(new { policy = "public" }), Encoding.UTF8, "application/json");
+
+                              using var response = await client.SendAsync(request);
+                              var responseBody = await response.Content.ReadAsStringAsync();
+                              if (!response.IsSuccessStatusCode)
+                              {
+                                        AppLog.Log($"Could not create a public playback ID for Mux asset {assetId}: {(int)response.StatusCode} {responseBody}");
+                                        return string.Empty;
+                              }
+
+                              using var document = JsonDocument.Parse(responseBody);
+                              return document.RootElement.TryGetProperty("data", out var data) &&
+                                        data.TryGetProperty("id", out var id)
+                                        ? id.GetString() ?? string.Empty
+                                        : string.Empty;
+                    }
+
                     private  bool VerifyMuxSignature(string rawBody, string signatureHeader, string signingSecret)
                     {
                               // Extract timestamp and signature from the header
