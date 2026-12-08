@@ -1,4 +1,4 @@
-﻿
+
 using Sentry.Protocol;
 using StreamingSDK.Application;
 using StreamingSDK.Application.RequestSchema;
@@ -12,6 +12,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using TrechtoStreamingSDK.Services.VideoStorage;
+using TrechtoStreamingSDK.Services.VideoStorage.Providers;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Models;
 using static System.Runtime.InteropServices.JavaScript.JSType;
@@ -250,6 +251,7 @@ namespace TrechtoStreamingSDK.Services
                     public string LastChunkId { get; set; } = string.Empty;
                     public ListChunkBuffer MediaBuffer { get; set; } = new ListChunkBuffer();
                     public string Id { get; set; } = Guid.NewGuid().ToString();
+                    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
                     public long SessionDataSize { get; set; } = 0;
                     public long SessionReceivedSize { get; set; } = 0;
                     public string UserConnectionId { get; set; } = string.Empty;
@@ -257,11 +259,45 @@ namespace TrechtoStreamingSDK.Services
                     public string RecordingId { get; set; } = string.Empty;
                     public long LastUploadLength { get; set; } = 0;
                     public string UploadPath { get; set; } = string.Empty;
+                    public string StorageProviderName { get; set; } = "Mux";
+                    public string BunnyVideoId { get; set; } = string.Empty;
+                    public string BunnyLibraryId { get; set; } = string.Empty;
+                    // Bunny stores every browser MediaRecorder generation in a separate
+                    // WebM segment. A full page refresh creates a new recorder generation;
+                    // automatic SignalR reconnects keep using the current generation.
+                    public string BunnyRecorderEpochId { get; set; } = string.Empty;
+                    public int BunnySegmentIndex { get; set; } = 0;
+                    public long BunnyCurrentSegmentLength { get; set; } = 0;
+                    public string SpoolFilePath { get; set; } = string.Empty;
+                    public string TusUploadUrl { get; set; } = string.Empty;
+                    public long TusAuthorizationExpire { get; set; } = 0;
+                    public long TusUploadOffset { get; set; } = 0;
+                    public long SpoolLength { get; set; } = 0;
+                    // Bunny's prepared TUS source is stored beside the original durable WebM.
+                    // Its deterministic path is reconstructed from RecordingId after a restart.
+                    public long PreparedUploadLength { get; set; } = 0;
+                    public string PreparedUploadContentType { get; set; } = string.Empty;
+                    public bool TusUploadComplete { get; set; } = false;
+                    public string RecordingTitle { get; set; } = string.Empty;
+                    public SemaphoreSlim StorageGate { get; } = new(1, 1);
+                    public SemaphoreSlim IncomingChunkGate { get; } = new(1, 1);
+                    public bool IsDisconnectFinalized { get; set; } = false;
+                    public DateTime? DisconnectFinalizedAtUtc { get; set; }
+                    public bool FinalizationUploadStarted { get; set; } = false;
+                    public DateTime? NextProviderRetryAtUtc { get; set; }
+                    // Permanent local-media failures must not be retried every background cycle.
+                    // The Bunny provider persists these fields in its manifest and retains the spool.
+                    public bool ProviderFinalizationBlocked { get; set; } = false;
+                    public string ProviderFinalizationError { get; set; } = string.Empty;
+                    public DateTime? ProviderFinalizationBlockedAtUtc { get; set; }
                     public string filesession { get; set; } = Guid.NewGuid().ToString();
                     public bool RecorderActive { get; set; } = false;
                     public string UserId { get; set; } = string.Empty;
                     public string MeetingId { get; set; } = string.Empty;
                     public bool HasReceivedComplete { get; set; } = false;
+                    // Distinguish an explicit user stop from the temporary disconnect timeout.
+                    // A reconnect may revive a disconnect-finalized session while it is still retained.
+                    public bool ExplicitlyCompleted { get; set; } = false;
                     public bool HasData { get => MediaBuffer.DataAvailable() > 0; }
           }
           public class MeetingRecordingEventArgs : EventArgs
@@ -270,7 +306,19 @@ namespace TrechtoStreamingSDK.Services
           }
           public class RecordingSingleton
           {
+                    // Reuse connections across chunk PUTs; creating an HttpClient per chunk
+                    // repeatedly pays connection/TLS setup costs and can exhaust sockets.
+                    private static readonly HttpClient RecordingUploadClient = new HttpClient
+                    {
+                              Timeout = TimeSpan.FromMinutes(5)
+                    };
+
                     public ConcurrentBag<RecordSession> RecordingSession { get; set; } = new ConcurrentBag<RecordSession>() { };
+                    private readonly IVideoStorageProviderFactory _videoStorageProviders;
+                    private readonly SemaphoreSlim _sessionCreationGate = new(1, 1);
+                    private readonly SemaphoreSlim _providerRecoveryGate = new(1, 1);
+                    private bool _providerRecoveryCompleted;
+                    public static readonly TimeSpan DisconnectRecoveryWindow = TimeSpan.FromMinutes(2);
 
                     //public List<RecordStreamProcessor> RecordProcesses { get; set; } = new List<RecordStreamProcessor>();
 
@@ -284,38 +332,340 @@ namespace TrechtoStreamingSDK.Services
                     // runs asynchronously and is cancelled by KeepRecordingSessionAlive.
                     private readonly object _disconnectFinalizerSync = new();
                     private readonly Dictionary<string, CancellationTokenSource> _disconnectFinalizers = new(StringComparer.Ordinal);
-                    private static readonly TimeSpan DisconnectFinalizeGracePeriod = TimeSpan.FromSeconds(15);
+                    private static readonly TimeSpan DisconnectFinalizeGracePeriod = TimeSpan.FromSeconds(60);
 
-                    public RecordingSingleton()
+                    public RecordingSingleton(IVideoStorageProviderFactory videoStorageProviders)
                     {
+                              _videoStorageProviders = videoStorageProviders;
                               Directory.CreateDirectory("Recordings");
                             //  FFmpeg.AutoGen.ffmpeg.RootPath = Path.Combine(AppContext.BaseDirectory, "ffmpeg");
 
                               //   avdevice_register_all();
                     }
 
-                    public async Task StartRecordingSession(string meetingid, string recordingid, string userid, string upoadurl,string connectionid="")
+                    public async Task StartRecordingSession(string meetingid, string recordingid, string userid, VideoUploadTarget uploadTarget, string connectionid = "", string recordingTitle = "")
                     {
-                              // A completed recording may still be draining through the background
-                              // uploader. It must not block a newer recording for the same meeting.
-                              if (!RecordingSession.Any(x => x.MeetingId == meetingid && x.IsOnComplete == false))
+                              await TryStartRecordingSessionAsync(meetingid, recordingid, userid, uploadTarget, connectionid, recordingTitle);
+                    }
+
+                    public async Task<bool> TryStartRecordingSessionAsync(string meetingid, string recordingid, string userid, VideoUploadTarget uploadTarget, string connectionid = "", string recordingTitle = "", string recorderEpochId = "")
+                    {
+                              if (uploadTarget is null)
+                                        throw new ArgumentNullException(nameof(uploadTarget));
+
+                              await _sessionCreationGate.WaitAsync();
+                              try
                               {
-                                        var session = new RecordSession() { RecordingId = recordingid, UploadPath = upoadurl, RecorderActive = true, UserId = userid, MeetingId = meetingid, UserConnectionId = connectionid };
+                                        if (RecordingSession.Any(x => x.MeetingId == meetingid && !x.ExplicitlyCompleted &&
+                                                  (!x.IsOnComplete || (x.IsDisconnectFinalized && !x.FinalizationUploadStarted &&
+                                                   x.DisconnectFinalizedAtUtc.HasValue && DateTime.UtcNow - x.DisconnectFinalizedAtUtc.Value < DisconnectRecoveryWindow))))
+                                        {
+                                                  AppLog.Log($"A recording session is already active for meeting {meetingid}; not creating duplicate recording {recordingid}.");
+                                                  return false;
+                                        }
+
+                                        var session = new RecordSession
+                                        {
+                                                  RecordingId = recordingid,
+                                                  CreatedAtUtc = DateTime.UtcNow,
+                                                  UploadPath = uploadTarget.UploadUrl,
+                                                  StorageProviderName = uploadTarget.Provider,
+                                                  BunnyVideoId = uploadTarget.VideoId,
+                                                  BunnyLibraryId = uploadTarget.LibraryId,
+                                                  BunnyRecorderEpochId = string.IsNullOrWhiteSpace(recorderEpochId) ? Guid.NewGuid().ToString("N") : recorderEpochId,
+                                                  SpoolFilePath = uploadTarget.SpoolFilePath,
+                                                  RecorderActive = true,
+                                                  UserId = userid,
+                                                  MeetingId = meetingid,
+                                                  UserConnectionId = connectionid,
+                                                  RecordingTitle = recordingTitle
+                                        };
+
+                                        // Prepare provider-owned state before publishing the session to
+                                        // StreamRecording/background processing. A failed spool init
+                                        // must never leave a half-initialized active session in the bag.
+                                        var provider = _videoStorageProviders.Get(session.StorageProviderName);
+                                        try
+                                        {
+                                                  await provider.InitializeSessionAsync(session);
+                                        }
+                                        catch
+                                        {
+                                                  try { await provider.CleanupSessionAsync(session); }
+                                                  catch (Exception cleanupException) { AppLog.Log($"[REC] Could not clean failed recording initialization {recordingid}: {cleanupException.Message}"); }
+                                                  throw;
+                                        }
                                         RecordingSession.Add(session);
-                                        Console.WriteLine($"Created recording session : {JsonSerializer.Serialize(session)}");
+                                        Console.WriteLine($"Created {session.StorageProviderName} recording session : {JsonSerializer.Serialize(new { session.RecordingId, session.MeetingId, session.StorageProviderName })}");
+                                        return true;
                               }
-                              else
+                              finally
                               {
-                                        AppLog.Log($"A recording session is already active for meeting {meetingid}; not creating duplicate recording {recordingid}.");
+                                        _sessionCreationGate.Release();
                               }
                     }
 
-                    public void ScheduleFinalizeAfterDisconnect(string userId, string meetingId, TimeSpan? gracePeriod = null, string? connectionId = null)
+                    // Compatibility overload for older callers that already have a Mux upload URL.
+                    public Task StartRecordingSession(string meetingid, string recordingid, string userid, string uploadurl, string connectionid = "")
                     {
-                              // Prefer the exact recorder connection when one is known. This avoids
-                              // finalizing a recording because an unrelated meeting/UI connection dropped.
+                              return StartRecordingSession(meetingid, recordingid, userid,
+                                        new VideoUploadTarget { Provider = "Mux", UploadUrl = uploadurl, PlaybackUrl = uploadurl },
+                                        connectionid);
+                    }
+
+                    public async Task<bool> PersistIncomingChunkAsync(RecordSession session, byte[] data, string chunkIdentifier = "")
+                    {
+                              if (session is null || data is null) return false;
+                              await session.IncomingChunkGate.WaitAsync();
+                              try
+                              {
+                                        // Serialize every provider's chunk acceptance with explicit
+                                        // stop, disconnect finalization, reconnect and final upload.
+                                        if (session.IsOnComplete || session.FinalizationUploadStarted ||
+                                                  !RecordingSession.Any(x => ReferenceEquals(x, session)))
+                                                  return false;
+
+                                        if (!string.IsNullOrWhiteSpace(chunkIdentifier) &&
+                                                  string.Equals(session.LastChunkId, chunkIdentifier, StringComparison.Ordinal))
+                                        {
+                                                  if (session.StorageProviderName.Equals("BunnyStream", StringComparison.OrdinalIgnoreCase))
+                                                  {
+                                                            try
+                                                            {
+                                                                      await _videoStorageProviders.Get(session.StorageProviderName).SaveSessionStateAsync(session);
+                                                            }
+                                                            catch (Exception ex)
+                                                            {
+                                                                      AppLog.Log($"[REC] Could not commit duplicate chunk {chunkIdentifier}: {ex.Message}");
+                                                                      return false;
+                                                            }
+                                                  }
+                                                  return true;
+                                        }
+
+                                        if (session.StorageProviderName.Equals("BunnyStream", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                                  var provider = _videoStorageProviders.Get(session.StorageProviderName);
+                                                  var previousChunkId = session.LastChunkId;
+                                                  var previousReceivedSize = session.SessionReceivedSize;
+                                                  var previousDataSize = session.SessionDataSize;
+
+                                                  // Prepare the acknowledgement metadata before the provider
+                                                  // commits the appended bytes and manifest as one transaction.
+                                                  session.LastChunkId = chunkIdentifier ?? string.Empty;
+                                                  session.SessionReceivedSize += data.LongLength;
+                                                  session.SessionDataSize = session.SessionReceivedSize;
+                                                  if (!await provider.AppendChunkAsync(session, data, false))
+                                                  {
+                                                            session.LastChunkId = previousChunkId;
+                                                            session.SessionReceivedSize = previousReceivedSize;
+                                                            session.SessionDataSize = previousDataSize;
+                                                            return false;
+                                                  }
+                                        }
+                                        else
+                                        {
+                                                  // Keep Mux's existing in-memory buffer and chunked
+                                                  // upload behavior; only serialize appends against stop.
+                                                  session.MediaBuffer.PushChunk(data);
+                                                  session.SessionReceivedSize += data.LongLength;
+                                                  session.SessionDataSize = session.SessionReceivedSize;
+                                                  session.LastChunkId = chunkIdentifier ?? string.Empty;
+                                        }
+                                        return true;
+                              }
+                              finally
+                              {
+                                        session.IncomingChunkGate.Release();
+                              }
+                    }
+
+                    public async Task MarkRecordingCompleteAsync(RecordSession session)
+                    {
+                              if (session is null) return;
+                              await session.IncomingChunkGate.WaitAsync();
+                              try
+                              {
+                                        lock (_disconnectFinalizerSync)
+                                        {
+                                                  if (session.FinalizationUploadStarted && !session.ExplicitlyCompleted)
+                                                            return;
+                                                  session.IsOnComplete = true;
+                                                  session.HasReceivedComplete = true;
+                                                  session.ExplicitlyCompleted = true;
+                                                  session.RecorderActive = false;
+                                                  session.SessionDataSize = session.SessionReceivedSize;
+                                                  if (_disconnectFinalizers.TryGetValue(session.RecordingId, out var pending))
+                                                  {
+                                                            _disconnectFinalizers.Remove(session.RecordingId);
+                                                            pending.Cancel();
+                                                            pending.Dispose();
+                                                  }
+                                        }
+                                        await _videoStorageProviders.Get(session.StorageProviderName).SaveSessionStateAsync(session);
+                              }
+                              finally
+                              {
+                                        session.IncomingChunkGate.Release();
+                              }
+                    }
+
+                    // The background uploader and hub recovery share a single-flight scan.
+                    // A refreshed meeting must not create a new recording before persisted
+                    // Bunny sessions have been restored into this process.
+                    public async Task<IReadOnlyList<RecordSession>> RecoverPendingProviderSessionsAsync(CancellationToken cancellationToken = default)
+                    {
+                              await _providerRecoveryGate.WaitAsync(cancellationToken);
+                              try
+                              {
+                                        if (_providerRecoveryCompleted) return Array.Empty<RecordSession>();
+                                        var provider = _videoStorageProviders.Get("BunnyStream");
+                                        var recovered = await provider.RecoverPendingSessionsAsync(cancellationToken);
+                                        foreach (var session in recovered)
+                                        {
+                                                  if (!RecordingSession.Any(x => x.RecordingId == session.RecordingId))
+                                                            RecordingSession.Add(session);
+                                        }
+                                        _providerRecoveryCompleted = true;
+                                        return recovered;
+                              }
+                              finally
+                              {
+                                        _providerRecoveryGate.Release();
+                              }
+                    }
+
+                    public Task<bool> MarkRecorderConnectedAsync(string userId, string meetingId, string connectionId = "", string participantId = "")
+                    {
+                              var session = RecordingSession
+                                        .Where(x => x.MeetingId == meetingId && !x.ExplicitlyCompleted &&
+                                                  (x.UserId == userId || (!string.IsNullOrWhiteSpace(participantId) && x.UserId == participantId)))
+                                        .OrderByDescending(x => x.CreatedAtUtc)
+                                        .FirstOrDefault();
+                              return session is null ? Task.FromResult(false) : MarkRecorderConnectedAsync(session, connectionId);
+                    }
+
+                    public async Task<bool> MarkRecorderConnectedAsync(RecordSession session, string connectionId = "", string recorderEpochId = "")
+                    {
+                              if (session is null) return false;
+                              await session.IncomingChunkGate.WaitAsync();
+                              try
+                              {
+                                        lock (_disconnectFinalizerSync)
+                                        {
+                                                  if (session.ExplicitlyCompleted || session.FinalizationUploadStarted ||
+                                                            !RecordingSession.Any(x => ReferenceEquals(x, session)))
+                                                            return false;
+
+                                                  if (session.IsDisconnectFinalized && session.DisconnectFinalizedAtUtc.HasValue &&
+                                                            DateTime.UtcNow - session.DisconnectFinalizedAtUtc.Value >= DisconnectRecoveryWindow)
+                                                            return false;
+                                        }
+
+                                        var provider = _videoStorageProviders.Get(session.StorageProviderName);
+                                        // A full browser refresh creates a new MediaRecorder and therefore
+                                        // a new WebM container. Bunny must start a new durable segment
+                                        // rather than append a second EBML header to the previous segment.
+                                        // Ordinary SignalR reconnects pass no epoch and remain in the
+                                        // existing segment; Mux is unaffected by this optional capability.
+                                        if (!string.IsNullOrWhiteSpace(recorderEpochId) &&
+                                                  provider is IRecorderEpochAwareVideoStorageProvider epochAwareProvider)
+                                        {
+                                                  // Do this before cancelling the recovery timer or marking
+                                                  // the session live. If segment persistence fails, the old
+                                                  // disconnect recovery state remains intact and retryable.
+                                                  await epochAwareProvider.BeginRecorderEpochAsync(session, recorderEpochId);
+                                        }
+
+                                        lock (_disconnectFinalizerSync)
+                                        {
+                                                  if (session.ExplicitlyCompleted || session.FinalizationUploadStarted ||
+                                                            !RecordingSession.Any(x => ReferenceEquals(x, session)))
+                                                            return false;
+
+                                                  // Always update the recorder connection ID, including a
+                                                  // page refresh that reconnects before the disconnect timer fires.
+                                                  if (!string.IsNullOrWhiteSpace(connectionId))
+                                                            session.UserConnectionId = connectionId;
+                                                  session.IsOnComplete = false;
+                                                  session.HasReceivedComplete = false;
+                                                  session.IsDisconnectFinalized = false;
+                                                  session.DisconnectFinalizedAtUtc = null;
+                                                  session.RecorderActive = true;
+
+                                                  if (_disconnectFinalizers.TryGetValue(session.RecordingId, out var pending))
+                                                  {
+                                                            _disconnectFinalizers.Remove(session.RecordingId);
+                                                            pending.Cancel();
+                                                            pending.Dispose();
+                                                  }
+                                        }
+
+                                        await provider.SaveSessionStateAsync(session);
+                                        AppLog.Log($"[REC] Recorder connected for recording {session.RecordingId}; connection ID refreshed, recorder epoch {(string.IsNullOrWhiteSpace(recorderEpochId) ? "preserved" : "verified")}, and pending disconnect finalization cancelled.");
+                                        return true;
+                              }
+                              finally
+                              {
+                                        session.IncomingChunkGate.Release();
+                              }
+                    }
+
+                    public async Task<bool> TryBeginFinalizationUploadAsync(RecordSession session, CancellationToken cancellationToken = default)
+                    {
+                              if (session is null) return false;
+                              await session.IncomingChunkGate.WaitAsync(cancellationToken);
+                              var claimedHere = false;
+                              try
+                              {
+                                        lock (_disconnectFinalizerSync)
+                                        {
+                                                  if (!session.IsOnComplete || !RecordingSession.Any(x => ReferenceEquals(x, session)))
+                                                            return false;
+                                                  if (!session.ExplicitlyCompleted && session.IsDisconnectFinalized &&
+                                                            session.DisconnectFinalizedAtUtc.HasValue &&
+                                                            DateTime.UtcNow - session.DisconnectFinalizedAtUtc.Value < DisconnectRecoveryWindow)
+                                                            return false;
+                                                  if (!session.FinalizationUploadStarted)
+                                                  {
+                                                            session.FinalizationUploadStarted = true;
+                                                            claimedHere = true;
+                                                  }
+                                        }
+
+                                        // Persist the irreversible transition before any TUS resource
+                                        // is created or bytes are sent to Bunny. If persistence fails,
+                                        // roll back a newly claimed transition so the retry/reconnect
+                                        // path is not blocked by an in-memory-only flag.
+                                        try
+                                        {
+                                                  await _videoStorageProviders.Get(session.StorageProviderName).SaveSessionStateAsync(session, cancellationToken);
+                                                  return true;
+                                        }
+                                        catch
+                                        {
+                                                  if (claimedHere)
+                                                  {
+                                                            lock (_disconnectFinalizerSync)
+                                                                      session.FinalizationUploadStarted = false;
+                                                  }
+                                                  throw;
+                                        }
+                              }
+                              finally
+                              {
+                                        session.IncomingChunkGate.Release();
+                              }
+                    }
+
+                    public void ScheduleFinalizeAfterDisconnect(string userId, string meetingId, TimeSpan? gracePeriod = null, string? connectionId = null, string? participantId = null)
+                    {
+                              // Prefer the exact recorder connection when one is known. Also accept
+                              // the participant ID for older sessions created before UserId was
+                              // correctly kept as the stable account identity.
                               var session = RecordingSession.FirstOrDefault(x =>
-                                        x.UserId == userId && x.MeetingId == meetingId && !x.IsOnComplete &&
+                                        (x.UserId == userId || (!string.IsNullOrWhiteSpace(participantId) && x.UserId == participantId)) &&
+                                        x.MeetingId == meetingId && !x.IsOnComplete &&
                                         (string.IsNullOrWhiteSpace(connectionId) || string.Equals(x.UserConnectionId, connectionId, StringComparison.Ordinal)));
                               if (session is null || string.IsNullOrWhiteSpace(session.RecordingId)) return;
 
@@ -345,29 +695,6 @@ namespace TrechtoStreamingSDK.Services
                               _ = FinalizeAfterDisconnectAsync(session.RecordingId, cts, token, gracePeriod ?? DisconnectFinalizeGracePeriod);
                     }
 
-                    public void MarkRecorderConnected(string userId, string meetingId, string connectionId = "")
-                    {
-                              var session = RecordingSession.FirstOrDefault(x =>
-                                        x.UserId == userId && x.MeetingId == meetingId && !x.IsOnComplete);
-                              if (session is null) return;
-
-                              lock (_disconnectFinalizerSync)
-                              {
-                                        // The timer may have finalized the session just before this lock.
-                                        if (session.IsOnComplete) return;
-                                        if (_disconnectFinalizers.TryGetValue(session.RecordingId, out var pending))
-                                        {
-                                                  _disconnectFinalizers.Remove(session.RecordingId);
-                                                  pending.Cancel();
-                                                  pending.Dispose();
-                                        }
-                                        if (!string.IsNullOrWhiteSpace(connectionId))
-                                                  session.UserConnectionId = connectionId;
-                                        session.RecorderActive = true;
-                              }
-                              AppLog.Log($"[REC] Recorder reconnected for recording {session.RecordingId}; pending disconnect finalization cancelled.");
-                    }
-
                     public void CancelDisconnectFinalization(string userId, string meetingId)
                     {
                               var sessions = RecordingSession.Where(x => x.UserId == userId && x.MeetingId == meetingId).ToList();
@@ -387,28 +714,41 @@ namespace TrechtoStreamingSDK.Services
 
                     private async Task FinalizeAfterDisconnectAsync(string recordingId, CancellationTokenSource owner, CancellationToken token, TimeSpan gracePeriod)
                     {
+                              RecordSession? completedSession = null;
                               try
                               {
                                         await Task.Delay(gracePeriod, token);
-                                        lock (_disconnectFinalizerSync)
-                                        {
-                                                  // Another schedule or a reconnect may have superseded this timer.
-                                                  if (!_disconnectFinalizers.TryGetValue(recordingId, out var current) || !ReferenceEquals(current, owner))
-                                                            return;
-                                                  _disconnectFinalizers.Remove(recordingId);
+                                        completedSession = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
+                                        if (completedSession is null) return;
 
-                                                  var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
-                                                  if (session is null || session.IsOnComplete) return;
-                                                  session.RecorderActive = false;
-                                                  session.IsOnComplete = true;
-                                                  session.HasReceivedComplete = true;
-                                                  // Record the server-acknowledged size as the final known size.
-                                                  // This remains accurate even when a browser refresh prevents its stop callback.
-                                                  session.SessionDataSize = session.SessionReceivedSize;
-                                                  AppLog.Log($"[REC] Finalizing disconnected recording {recordingId} ({session.SessionReceivedSize} acknowledged bytes); buffered media will be flushed by the background uploader.");
+                                        // Serialize the disconnect transition with chunk writes and
+                                        // reconnects. Either the new connection wins and cancels this
+                                        // finalizer, or this finalizer wins and starts the recovery window.
+                                        await completedSession.IncomingChunkGate.WaitAsync(token);
+                                        try
+                                        {
+                                                  lock (_disconnectFinalizerSync)
+                                                  {
+                                                            if (!_disconnectFinalizers.TryGetValue(recordingId, out var current) || !ReferenceEquals(current, owner))
+                                                                      return;
+                                                            _disconnectFinalizers.Remove(recordingId);
+                                                            if (!RecordingSession.Any(x => ReferenceEquals(x, completedSession)) || completedSession.IsOnComplete) return;
+                                                            completedSession.RecorderActive = false;
+                                                            completedSession.IsOnComplete = true;
+                                                            completedSession.HasReceivedComplete = true;
+                                                            completedSession.IsDisconnectFinalized = true;
+                                                            completedSession.DisconnectFinalizedAtUtc = DateTime.UtcNow;
+                                                            completedSession.SessionDataSize = completedSession.SessionReceivedSize;
+                                                            AppLog.Log($"[REC] Finalizing disconnected recording {recordingId} ({completedSession.SessionReceivedSize} acknowledged bytes); recovery remains available for {DisconnectRecoveryWindow.TotalMinutes:0} minutes.");
+                                                  }
+                                                  await _videoStorageProviders.Get(completedSession.StorageProviderName).SaveSessionStateAsync(completedSession, token);
+                                        }
+                                        finally
+                                        {
+                                                  completedSession.IncomingChunkGate.Release();
                                         }
                               }
-                              catch (OperationCanceledException)
+                              catch (OperationCanceledException) when (token.IsCancellationRequested)
                               {
                                         // A reconnect or explicit stop owns the session now.
                               }
@@ -455,79 +795,26 @@ namespace TrechtoStreamingSDK.Services
 
                     }
 
-                    public static async Task<bool> UploadData(long lastupload, byte[] data, string uploadpath, bool islastupload)
-                    {
-                              //var contentSizeHeader = $"bytes {lastupload}-{(lastupload + data.LongLength - 1)}/{lastupload + data.LongLength}";
-                              var contentSizeHeader = islastupload ? $"bytes {lastupload}-{(lastupload + data.LongLength - 1)}/{lastupload + data.LongLength}" : $"bytes {lastupload}-{(lastupload + data.Length - 1)}/*";
-                              //Console.WriteLine($"data.Length : {data.Length} ,contentSizeHeader: {contentSizeHeader} {uploadpath} {islastupload}");
-
-                              var content = new ByteArrayContent(data, 0, data.Length);
-                              content.Headers.Add("Content-Length", data.Length.ToString());
-
-                              content.Headers.Add("Content-Range", contentSizeHeader);
-                              
-                              CancellationToken cancellationToken = default;
-                              HttpClient recordingClient = new HttpClient();
-
-                              try
-                              {
-                                        var response = await recordingClient.PutAsync(uploadpath, content, cancellationToken);
-                                        if (response.IsSuccessStatusCode || (int)response.StatusCode == 308)
-                                        {
-                                                  Console.WriteLine($"Successfully uploaded chunk of size {data.Length} to server \n uploaded chunk range : {contentSizeHeader}");
-                                                  return true;
-                                        }
-                                        else
-                                        {
-                                                  return false;
-                                                  //throw new HttpRequestException($"Chunk upload failed with status code: {response.StatusCode}");
-                                        }
-                              }
-                              catch(Exception e)
-                              {
-                                        AppLog.Log($"Error uploading data chunk :  {e.Message }");
-                                        return false;
-                              }
-                              
-                              return false;
-
-
-                    }
-
                     public async Task NextUpload(string recordingid)
                     {
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingid);
-                              if (session is not null)
+                              if (session is null) return;
+
+                              var provider = _videoStorageProviders.Get(session.StorageProviderName);
+                              const int maxChunksPerPass = 8;
+                              for (int i = 0; i < maxChunksPerPass; i++)
                               {
-                                   /*     if (session.RecorderActive == false) 
-                                        {
-                                                  return;
-                                        }*/
-                                        /*
-                                        var data = session.BufferManager.GetNextChunk();
-                                        Console.WriteLine("Uploading data of chunk size");
-                                         if (data.Length > 0)
-                                        {
-                                                  bool isUploaded = await UploadData(session.LastUploadLength, data, session.UploadPath, false);
-                                                  if (isUploaded)
-                                                  {
-                                                            session.LastUploadLength += data.LongLength;
-                                                  }
+                                        if (session.MediaBuffer.DataAvailable() < ListChunkBuffer.CHUNK_SIZE)
+                                                  break;
 
-                                        }*/
-                                        if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE)
-                                        {
-                                                  var data = session.MediaBuffer.PeekNextChunk();
-                                                  bool isUploaded = await UploadData(session.LastUploadLength, data, session.UploadPath, false);
-                                                  if (isUploaded)
-                                                  {
-                                                            session.MediaBuffer.DiscardUploadedChunk(data.Length);
-                                                            session.LastUploadLength += data.LongLength;
-                                                            await WriteToFile(session.RecordingId, data);
-                                                  }
+                                        var data = session.MediaBuffer.PeekNextChunk();
+                                        bool saved = await provider.AppendChunkAsync(session, data, false);
+                                        if (!saved) break;
 
-                                        }
-                                       
+                                        session.MediaBuffer.DiscardUploadedChunk(data.Length);
+                                        if (session.StorageProviderName.Equals("Mux", StringComparison.OrdinalIgnoreCase))
+                                                  await WriteToFile(session.RecordingId, data);
+                                        session.SessionDataSize = session.LastUploadLength + session.SpoolLength;
                               }
                     }
 
@@ -547,33 +834,21 @@ namespace TrechtoStreamingSDK.Services
                     public async Task<bool> CompleteUpload(string recordingId)
                     {
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
-                              if (session is null)
-                              {
-                                        return false;
-                              }
+                              if (session is null) return false;
 
+                              var provider = _videoStorageProviders.Get(session.StorageProviderName);
                               var available = session.MediaBuffer.DataAvailable();
-                              if (available == 0)
+                              if (available > 0)
                               {
-                                        return true;
+                                        var data = session.MediaBuffer.PeekAll();
+                                        if (!await provider.AppendChunkAsync(session, data, true))
+                                                  return false;
+                                        session.MediaBuffer.DiscardUploadedChunk(data.Length);
+                                        if (session.StorageProviderName.Equals("Mux", StringComparison.OrdinalIgnoreCase))
+                                                  await WriteToFile(session.RecordingId, data);
                               }
 
-                              if (available > int.MaxValue)
-                              {
-                                        throw new InvalidOperationException($"Recording {recordingId} has too much buffered data for a single final upload.");
-                              }
-
-                              var data = session.MediaBuffer.PeekAll();
-                              bool isUploaded = await UploadData(session.LastUploadLength, data, session.UploadPath, true);
-                              if (!isUploaded)
-                              {
-                                        return false;
-                              }
-
-                              session.MediaBuffer.DiscardUploadedChunk(data.Length);
-                              session.LastUploadLength += data.LongLength;
-                              await WriteToFile(session.RecordingId, data);
-                              return true;
+                              return await provider.CompleteAsync(session);
                     }
                     public async Task WriteToFile(string sessionid,byte[] data) 
                     {
@@ -590,23 +865,19 @@ sessionid + ".webm",
                     }
                     public async Task ClearUpload(string recordingId)
                     {
-
                               var session = RecordingSession.FirstOrDefault(x => x.RecordingId == recordingId);
-                              if (session is not null)
+                              if (session is null) return;
+                              var provider = _videoStorageProviders.Get(session.StorageProviderName);
+                              var data = session.MediaBuffer.GetAllRemaining();
+                              if (data.Length == 0) return;
+                              if (await provider.AppendChunkAsync(session, data, false))
                               {
-                                        var data = session.MediaBuffer.GetAllRemaining();
-                                        //  Console.WriteLine("Uploading data of chunk size");
-                                        if (data.Length > 0)
-                                        {
-                                                  //await AppendBlobSession(recordingId, data);
-                                                  //  return;
-                                                  bool isUploaded = await UploadData(session.LastUploadLength, data, session.UploadPath, false);
-                                                  if (isUploaded)
-                                                  {
-                                                            session.LastUploadLength += data.LongLength;
-                                                  }
-
-                                        }
+                                        session.SessionDataSize = session.LastUploadLength + session.SpoolLength;
+                                        await provider.SaveSessionStateAsync(session);
+                              }
+                              else
+                              {
+                                        session.MediaBuffer.PushChunk(data);
                               }
                     }
 
@@ -624,13 +895,15 @@ sessionid + ".webm",
                     IConfiguration Configuration { get; set; }
 
                     IHubConnectionService HubConnService { get; set; }
+                    private readonly IVideoStorageProviderFactory _videoStorageProviders;
 
-                    public RecordingBackgroundService(RecordingSingleton service, IMeetingsRepository meetingrepo, IConfiguration configuration, IHubConnectionService hubConnService, ILogger<RecordingBackgroundService> logger)
+                    public RecordingBackgroundService(RecordingSingleton service, IMeetingsRepository meetingrepo, IConfiguration configuration, IHubConnectionService hubConnService, IVideoStorageProviderFactory videoStorageProviders, ILogger<RecordingBackgroundService> logger)
                     {
                               RecordingSessService = service;
                               MeetingsRepository = meetingrepo;
                               Configuration = configuration;
                               HubConnService = hubConnService;
+                              _videoStorageProviders = videoStorageProviders;
                               _logger = logger;
                               /// throw new Exception("");
                     }
@@ -644,6 +917,14 @@ sessionid + ".webm",
                     // This runs in the background when the host starts
                     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
                     {
+                              try
+                              {
+                                        await RecordingSessService.RecoverPendingProviderSessionsAsync(stoppingToken);
+                              }
+                              catch (Exception ex)
+                              {
+                                        _logger.LogError(ex, "Failed to recover pending Bunny Stream recordings at startup.");
+                              }
                               RecordingSessService.OnMeetingStreamComplete += RecordingSessServiceOnMeetingStreamComplete;
                               try
                               {
@@ -653,9 +934,16 @@ sessionid + ".webm",
                                                   {
                                                             try
                                                             {
+                                                                      if (session.ProviderFinalizationBlocked)
+                                                                                continue;
+
                                                                       if (session.IsOnComplete)
                                                                       {
-                                                                                if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE * 2)
+                                                                                if (session.NextProviderRetryAtUtc.HasValue && session.NextProviderRetryAtUtc.Value > DateTime.UtcNow)
+                                                                                          continue;
+                                                                                if (!await RecordingSessService.TryBeginFinalizationUploadAsync(session, stoppingToken))
+                                                                                          continue;
+                                                                                if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE)
                                                                                 {
                                                                                           await RecordingSessService.NextUpload(session.RecordingId);
                                                                                           continue;
@@ -664,9 +952,16 @@ sessionid + ".webm",
                                                                                 bool uploaded = await RecordingSessService.CompleteUpload(session.RecordingId);
                                                                                 if (!uploaded)
                                                                                 {
-                                                                                          _logger.LogWarning("Final recording upload failed for recording {RecordingId}; buffered data will be retried.", session.RecordingId);
+                                                                                          if (session.ProviderFinalizationBlocked)
+                                                                                                    continue;
+                                                                                          // Providers may request a longer backoff for permanent/expired
+                                                                                          // upload resources. Keep that value instead of overwriting it.
+                                                                                          if (!session.NextProviderRetryAtUtc.HasValue || session.NextProviderRetryAtUtc.Value <= DateTime.UtcNow)
+                                                                                                    session.NextProviderRetryAtUtc = DateTime.UtcNow.AddSeconds(5);
+                                                                                          _logger.LogWarning("Final recording upload failed for recording {RecordingId}; next retry is scheduled for {RetryAtUtc}.", session.RecordingId, session.NextProviderRetryAtUtc);
                                                                                           continue;
                                                                                 }
+                                                                                session.NextProviderRetryAtUtc = null;
 
                                                                                 if (!string.IsNullOrEmpty(session.RecordingId))
                                                                                 {
@@ -679,11 +974,12 @@ sessionid + ".webm",
                                                                                           }
                                                                                 }
 
+                                                                                await _videoStorageProviders.Get(session.StorageProviderName).CleanupSessionAsync(session, stoppingToken);
                                                                                 RecordingSessService.RemoveRecordingSession(session.RecordingId);
                                                                                 continue;
                                                                       }
 
-                                                                      if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE * 2)
+                                                                      if (session.MediaBuffer.DataAvailable() >= ListChunkBuffer.CHUNK_SIZE)
                                                                       {
                                                                                 await RecordingSessService.NextUpload(session.RecordingId);
                                                                       }
@@ -694,7 +990,7 @@ sessionid + ".webm",
                                                             }
                                                   }
 
-                                                  await Task.Delay(TimeSpan.FromMilliseconds(500), stoppingToken);
+                                                  await Task.Delay(TimeSpan.FromMilliseconds(100), stoppingToken);
                                         }
                               }
                               catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -747,11 +1043,9 @@ sessionid + ".webm",
           [Obsolete("This is no longer needed.")]
           public class RecordingSessionService : IRecordingSessionWebSocketHandler
           {
-                    IConfiguration Configuration { get; set; }
-
                     private RecordingSingleton RecordService { get; set; }
+                    private readonly IVideoStorageProviderFactory _videoStorageProviders;
 
-                    
                     public ListChunkBuffer BufferManager { get; set; } = new ListChunkBuffer();
 
                     IMeetingsRepository MeetingsRepository { get; set; }
@@ -763,48 +1057,11 @@ sessionid + ".webm",
                     /// </summary>
                     /// <param name="hubConnectionService"></param>
                     /// <param name="logger"></param>
-                    public RecordingSessionService(RecordingSingleton recordService, IMeetingsRepository meetingsRepository, IConfiguration configuration)
+                    public RecordingSessionService(RecordingSingleton recordService, IMeetingsRepository meetingsRepository, IVideoStorageProviderFactory videoStorageProviders)
                     {
                               RecordService = recordService;
                               MeetingsRepository = meetingsRepository;
-                              Configuration = configuration;
-
-                    }
-
-                    private async Task<MuxUploadResponse> CreateRecordingUpload(string recordingid, string meetingTitle)
-                    {
-                              HttpClient httpClient = new HttpClient();
-                              string muxTokenId = Configuration.GetValue<string>("MUX:MUX_TOKEN_ID");
-                              string muxTokenSecret = Configuration.GetValue<string>("MUX:MUX_TOKEN_SECRET");
-                              string url = "https://api.mux.com/video/v1/uploads";
-                              Console.WriteLine($" Token-Id : {muxTokenId} |  Token-Secret {muxTokenSecret}");
-                              var requestData = new
-                              {
-                                        new_asset_settings = new
-                                        {
-                                                  id = recordingid,
-                                                  playback_policy = new[] { "public" },
-                                                  video_quality = "plus",
-                                                  max_resolution_tier = "1080p",
-                                                  passthrough = meetingTitle
-                                        },
-                                        cors_origin = "https://meet.trecho.in"
-                              };
-
-                              string jsonPayload = JsonSerializer.Serialize(requestData);
-                              var requestContent = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
-                              // Add Basic Auth header
-                              var authHeader = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{muxTokenId}:{muxTokenSecret}"));
-                              httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", authHeader);
-
-                              // Send POST request
-                              HttpResponseMessage response = await httpClient.PostAsync(url, requestContent);
-                              // Read and display response
-                              string responseContent = await response.Content.ReadAsStringAsync();
-                              var responseObject = JsonSerializer.Deserialize<MuxUploadResponse>(responseContent);
-                              Console.WriteLine($"Response url: {responseContent} ");
-                              return responseObject;
+                              _videoStorageProviders = videoStorageProviders;
                     }
                     
                     public long ReceviedData = 0;
@@ -816,18 +1073,40 @@ sessionid + ".webm",
                                         var request = JsonSerializer.Deserialize<MeetingRecordingStartRequest>(packetmessage.Data);
                                         AppLog.Log($"Checking if User id {packetmessage.UserId} {JsonSerializer.Serialize(packetmessage)} has recordings of meeting id  {packetmessage!.MeetingId}   \n  recording user ids {JsonSerializer.Serialize(RecordService.RecordingSession.Select(x => x.UserId).ToList())} \n recording meeting ids {JsonSerializer.Serialize(RecordService.RecordingSession.Select(x => x.MeetingId).ToList())} ");
                                         var session = RecordService.RecordingSession.FirstOrDefault(x => x.UserId == packetmessage.UserId && packetmessage!.MeetingId == x.MeetingId);
-                                        if (session is not null)
-                                        {
-                                                  AppLog.Log("Setting meeting recording on complete");
-                                                  session.IsOnComplete = true;
-                                        }
+                                        if (session is not null && !session.ExplicitlyCompleted && !session.FinalizationUploadStarted)
+                                                  throw new InvalidOperationException($"A recording session is already active for meeting {packetmessage.MeetingId}.");
                                         var recordid = Guid.NewGuid().ToString();
                                         var meeting = await MeetingsRepository.GetMeeting(request.MeetingId);
-                                        var uploadresponse = await CreateRecordingUpload(recordid, meeting.Title);
-                                        var recording = new MeetingRecordingEntity { Id = recordid, MeetingId = request.MeetingId, PassCode = meeting.PassCode, StartTime = DateTime.UtcNow, RecordingParticipantId = request.ParticipantId, Title = meeting.Title, State = RecordingStatus.ONGOING, VideoUrl = uploadresponse.Data.Url, UploadId = uploadresponse.Data.Id };
+                                        if (meeting is null)
+                                                  throw new InvalidOperationException($"Meeting {request.MeetingId} could not be found.");
+
+                                        var provider = _videoStorageProviders.Current;
+                                        var uploadTarget = await provider.CreateRecordingAsync(recordid, meeting.Title ?? $"Meeting {meeting.Id}");
+                                        var recording = new MeetingRecordingEntity
+                                        {
+                                                  Id = recordid,
+                                                  MeetingId = request.MeetingId,
+                                                  PassCode = meeting.PassCode,
+                                                  StartTime = DateTime.UtcNow,
+                                                  RecordingParticipantId = request.ParticipantId,
+                                                  Title = meeting.Title,
+                                                  State = RecordingStatus.ONGOING,
+                                                  VideoUrl = uploadTarget.PlaybackUrl,
+                                                  UploadId = uploadTarget.UploadId,
+                                                  AssetId = uploadTarget.AssetId,
+                                                  PlaybackId = uploadTarget.PlaybackId
+                                        };
                                         AppLog.Log($"recording : {JsonSerializer.Serialize(recording)}");
                                         await MeetingsRepository.AddMeetingRecording(recording);
-                                        await RecordService.StartRecordingSession(request.MeetingId, recordid, request.UserId, uploadresponse.Data.Url);
+                                        var started = await RecordService.TryStartRecordingSessionAsync(request.MeetingId, recordid, request.UserId, uploadTarget);
+                                        if (!started)
+                                        {
+                                                  await MeetingsRepository.DeleteMeetingRecording(recordid);
+                                                  var assetId = provider.Name.Equals("BunnyStream", StringComparison.OrdinalIgnoreCase) ? uploadTarget.VideoId : uploadTarget.AssetId;
+                                                  if (!string.IsNullOrWhiteSpace(assetId))
+                                                            await provider.DeleteAsync(assetId);
+                                                  throw new InvalidOperationException($"A recording session is already active for meeting {request.MeetingId}.");
+                                        }
 
                                         var message = JsonSerializer.Serialize(new RecordSessionPacket { Message = "RecordingStarted" });
                                         var message_data = Encoding.UTF8.GetBytes(message);
@@ -839,9 +1118,7 @@ sessionid + ".webm",
                                         Console.WriteLine($"Completing stream for user id {packetmessage.UserId} meeting id : {packetmessage.MeetingId}  total size : {packetmessage.Data} \n existing meeting ids {JsonSerializer.Serialize(RecordService.RecordingSession.Select(x => x.MeetingId).ToList())} \n existing userids {JsonSerializer.Serialize(RecordService.RecordingSession.Select(x => x.UserId).ToList())}........");
                                         if (session is not null)
                                         {
-
-                                                  session.IsOnComplete = true;
-                                                  session.HasReceivedComplete = true;
+                                                  await RecordService.MarkRecordingCompleteAsync(session);
                                                   Console.WriteLine($"Completed stream for user id {packetmessage.UserId} {packetmessage.MeetingId}........");
                                         }
 

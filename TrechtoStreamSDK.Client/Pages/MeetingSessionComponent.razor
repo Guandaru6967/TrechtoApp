@@ -6,7 +6,7 @@
    After admission, IsHostWaiting overlays the meeting and pauses remote playback without destroying its media component. *@
 @if (ViewModel.IsWaitingRoom)
 {
-          <TrechtoStreamSDK.Client.Components.WaitingRoomComponent UserId="@UserId" JoinMeetingFunction="JoinRoomFunction" UserName="@UserName"></TrechtoStreamSDK.Client.Components.WaitingRoomComponent>
+          <TrechtoStreamSDK.Client.Components.WaitingRoomComponent @key="WaitingRoomComponentKey" UserId="@UserId" JoinMeetingFunction="JoinRoomFunction" UserName="@UserName" SkipServerRegistration="@MeetingService.SkipWaitingRoomRegistration"></TrechtoStreamSDK.Client.Components.WaitingRoomComponent>
 }
 else if (ViewModel.IsJoining && !ViewModel.IsHostWaiting)
 {

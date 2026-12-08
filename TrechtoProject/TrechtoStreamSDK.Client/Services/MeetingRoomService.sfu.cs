@@ -291,6 +291,17 @@ namespace TrechtoStreamSDK.Client.Services
                               if (enabled)
                               {
                                         await ProduceAudioTrack(MicAudioTrack);
+
+                                        // The track can be the same object that existed while muted, so no
+                                        // LoadMicAudioTrack callback fires on unmute. Re-notify recording so
+                                        // it can ensure this track is in the mix and resume its AudioContext.
+                                        OnMemberTrackReady?.Invoke(this, new ParticipantTrackReadyArgs
+                                        {
+                                                  Kind = "audio",
+                                                  ParticipantId = MeetingVM!.MeetingParticipant.Id,
+                                                  Track = MicAudioTrack,
+                                                  IsScreen = false
+                                        });
                               }
                               return true;
                     }

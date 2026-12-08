@@ -162,7 +162,9 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.MapControllers();
 app.UseWebAssemblyDebugging();
 app.MapSwagger("/openapi/{documentName}.json");
-app.MapScalarApiReference("documentation", options => options.WithTitle("Trechto StreamSDK API Documentation"));
+app.MapScalarApiReference("documentation", options => options
+    .WithTitle("Trechto StreamSDK API Documentation")
+    .WithOpenApiRoutePattern("/openapi/{documentName}.json"));
 
 //SER
 #if RELEASE

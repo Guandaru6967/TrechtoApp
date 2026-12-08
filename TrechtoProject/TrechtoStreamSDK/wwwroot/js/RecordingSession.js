@@ -1,4 +1,4 @@
-// RecordingSession.js is optional during meeting startup. A recording dependency
+﻿// RecordingSession.js is optional during meeting startup. A recording dependency
 // must never prevent the meeting's own media UI from loading, so resolve SignalR
 // lazily when a recording hub connection is actually requested.
 let signalR = globalThis.signalR || null;
@@ -241,6 +241,7 @@ class StreamComposer {
 var uploadSubject = signalR && signalR.Subject ? new signalR.Subject() : null;
 var outputurl = "";
 var connection = null;
+var recordingConnectionStartTask = null;
 var complete = false;
 var total_datasize = 0;
 var socketConnection = null;
@@ -248,12 +249,23 @@ var MeetingId = "";
 var RecordingId = "";
 var ParticipantId = "";
 var UserId = "";
+let RecorderEpochId = "";
+
+function createRecorderEpochId() {
+ if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+  return globalThis.crypto.randomUUID();
+ }
+ return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
 var WebsocketEndpoint = "";
 const mimeType = 'video/webm';
 let nextByteStart = 0;
 var CHUNK_SIZE = 1 * 1024 * 128;
 const MAX_RECORDING_CHUNK_SIZE = 1 * 1024 * 256;
 let recordingChunkSendInProgress = false;
+let pendingChunkRetryTimer = null;
+let pendingChunkRetryCount = 0;
+let lastUploadWarningAt = 0;
 const maxRetries = 3; // Number of upload retry attempts
 const lockName = 'uploadLock'; // Used by Web Locks API for sequential uploads
 let activeUploads = 0; // Track number of chunks currently uploading
@@ -282,7 +294,7 @@ function notifyRecordingPageExit() {
 
  if (!connection || connection.state !== signalR.HubConnectionState.Connected || !MeetingId || !UserId) return;
  try {
-  const sendResult = connection.send("NotifyRecordingPageExit", UserId, MeetingId);
+  const sendResult = connection.send("NotifyRecordingPageExit", UserId, MeetingId, ParticipantId);
   if (sendResult && typeof sendResult.catch === "function") {
    sendResult.catch(error => console.debug("[REC] Page-exit finalization hint was not delivered; server disconnect handling will finalize:", error));
   }
@@ -297,7 +309,7 @@ window.addEventListener("pageshow", (event) => {
  // live page/session; a fresh load must not cancel finalization of the previous recording.
  if (!event.persisted) return;
  if (connection && connection.state === signalR.HubConnectionState.Connected && MeetingId && UserId) {
-  connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId).catch(error =>
+  connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId, ParticipantId).catch(error =>
    console.debug("[REC] Could not refresh recording liveness after pageshow:", error));
  }
 });
@@ -390,7 +402,13 @@ export function SetupParameters({ recordingid , meetingid , userid, participanti
  RecordingId = recordingid;
  MeetingId = meetingid;
  ParticipantId = participantid;
- UserId = participantid;
+ // UserId is the stable account identity. ParticipantId is the meeting-scoped
+ // participant identity and is sent separately for compatibility with sessions
+ // created by earlier builds that incorrectly stored ParticipantId as UserId.
+ UserId = userid;
+ // A new module setup means a new browser MediaRecorder generation. Keep this ID
+ // stable for retries in this page; a full page refresh gets a different ID.
+ RecorderEpochId = createRecorderEpochId();
  WebsocketEndpoint = endpoint;
  RecordingSessionJSRef = recordingsession;
  console.log("Parameters: ",{ recordingid, meetingid, userid, participantid, endpoint, recordingsession });
@@ -460,92 +478,172 @@ function CloseSocketConnection()
 export async function InitiateConnectionSession(preserveExistingSession = false)
 {
  const signalRApi = requireSignalRClient();
- if (!uploadSubject) uploadSubject = new signalRApi.Subject();
- var hubendpoint = WebsocketEndpoint + "meeting-manager";
- console.log("session endpoint :", hubendpoint);
- connection = new signalRApi.HubConnectionBuilder()
-  .withUrl(hubendpoint
-  /* , {
-   accessTokenFactory: () => userJwtToken // User's normal auth token
-  }*/
-  )
-  .withAutomaticReconnect()
-  .build();
- connection.on("StartStream", async () => {
-  console.log("sending stream function");
-  connection.send(
-   "StreamRecording", uploadSubject
-   //StreamBuffer()
-  );
-  console.log("sent stream function");
- });
- connection.on("DuplicateReceived", () => {
-  sessionbuffer = null;
-  void PumpRecordingBuffer(true);
- });
- connection.on("StreamSuccess", (data) => {
-  if (sessionbuffer && Number(data) === sessionbuffer.size) {
-   sessionbuffer = null;
-   // Flush even a sub-threshold tail so recent media isn't stranded in browser memory.
-   void PumpRecordingBuffer(true);
-  }
- });
- connection.onreconnected(async () => {
-  // A transient reconnect continues the same recording and cancels disconnect finalization.
-  try { await connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId); }
-  catch (error) { console.warn("[REC] Could not reactivate recording after SignalR reconnect:", error); }
-  if (sessionbuffer) void SendPendingRecordingChunk();
-  else void PumpRecordingBuffer(true);
- });
- await connection.start();
- // A fresh connection is not automatically a resume. Keep the existing upload session
- // only when the caller explicitly says this connection is part of meeting reconnection.
- if (preserveExistingSession) {
-  try { await connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId); }
-  catch (error) { console.warn("[REC] Could not preserve recording on meeting reconnect:", error); }
- }
-}
-export async function InitiateSession(userJwtToken)
-{
 
- await InitiateConnectionSession();
- console.log("Sending session  start..");
-  await connection.invoke("InitiateRecordingSession", {
+ // Meeting SignalR can reconnect independently of the recording uploader. Reuse a
+ // healthy uploader instead of replacing it and leaving an orphaned connection whose
+ // later disconnect could incorrectly schedule finalization for this same recording.
+ if (connection && connection.state === signalRApi.HubConnectionState.Connected) {
+  if (preserveExistingSession) {
+   try { await connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId, ParticipantId); }
+   catch (error) { console.warn("[REC] Could not preserve recording on meeting reconnect:", error); }
+  }
+  return;
+ }
+
+ // Automatic SignalR reconnect is already in progress. Its onreconnected handler below
+ // performs KeepRecordingSessionAlive and flushes queued chunks; do not create a second hub.
+ if (connection && (connection.state === signalRApi.HubConnectionState.Connecting ||
+                    connection.state === signalRApi.HubConnectionState.Reconnecting)) {
+  if (recordingConnectionStartTask) await recordingConnectionStartTask;
+  return;
+ }
+
+ // Serialize concurrent start attempts, and shut down a genuinely disconnected client
+ // before replacing it. This keeps exactly one recording upload connection per browser.
+ if (recordingConnectionStartTask) {
+  await recordingConnectionStartTask;
+  if (connection && connection.state === signalRApi.HubConnectionState.Connected) {
+   if (preserveExistingSession) {
+    try { await connection.invoke("KeepRecordingSessionAlive", UserId, MeetingId, ParticipantId); }
+    catch (error) { console.warn("[REC] Could not preserve recording on meeting reconnect:", error); }
+   }
+   return;
+  }
+ }
+
+ const previousConnection = connection;
+ connection = null;
+ if (previousConnection) {
+  try { await previousConnection.stop(); }
+  catch (error) { console.debug("[REC] Previous recording upload connection was already stopped:", error); }
+ }
+
+ recordingConnectionStartTask = (async () => {
+  if (!uploadSubject) uploadSubject = new signalRApi.Subject();
+  var hubendpoint = WebsocketEndpoint + "meeting-manager";
+  console.log("session endpoint :", hubendpoint);
+  const newConnection = new signalRApi.HubConnectionBuilder()
+   .withUrl(hubendpoint)
+   .withAutomaticReconnect()
+   .build();
+  connection = newConnection;
+
+  newConnection.on("StartStream", async () => {
+   console.log("sending stream function");
+   newConnection.send("StreamRecording", uploadSubject);
+   console.log("sent stream function");
+  });
+  newConnection.on("DuplicateReceived", () => {
+   sessionbuffer = null;
+   pendingChunkRetryCount = 0;
+   if (pendingChunkRetryTimer) clearTimeout(pendingChunkRetryTimer);
+   pendingChunkRetryTimer = null;
+   void PumpRecordingBuffer(true);
+  });
+  newConnection.on("StreamSuccess", (data) => {
+   if (sessionbuffer && Number(data) === sessionbuffer.size) {
+    sessionbuffer = null;
+    pendingChunkRetryCount = 0;
+    if (pendingChunkRetryTimer) clearTimeout(pendingChunkRetryTimer);
+    pendingChunkRetryTimer = null;
+    // Flush even a sub-threshold tail so recent media isn't stranded in browser memory.
+    void PumpRecordingBuffer(true);
+   }
+  });
+  newConnection.on("RecordingSessionUnavailable", async () => {
+   console.error("[REC] Server no longer has a recoverable recording session for this uploader.");
+   if (RecordingSessionJSRef) {
+    try { await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingError", "The recording upload session is no longer available. Check the existing recording before starting another one."); }
+    catch { }
+   }
+  });
+  newConnection.onreconnected(async () => {
+   // A transient uploader reconnect continues the same session. Rebind the new
+   // SignalR connection and retry any unacknowledged chunk without restarting MediaRecorder.
+   try { await newConnection.invoke("KeepRecordingSessionAlive", UserId, MeetingId, ParticipantId); }
+   catch (error) { console.warn("[REC] Could not reactivate recording after SignalR reconnect:", error); }
+   if (sessionbuffer) void SendPendingRecordingChunk();
+   else void PumpRecordingBuffer(true);
+  });
+
+  await newConnection.start();
+  if (preserveExistingSession) {
+   try { await newConnection.invoke("KeepRecordingSessionAlive", UserId, MeetingId, ParticipantId); }
+   catch (error) { console.warn("[REC] Could not preserve recording on meeting reconnect:", error); }
+  }
+ })();
+
+ try { await recordingConnectionStartTask; }
+ finally { recordingConnectionStartTask = null; }
+}
+
+export async function InitiateSession(userJwtToken, resumeOnly = false)
+{
+ if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
+  await InitiateConnectionSession();
+ }
+ if (resumeOnly) {
+  // A refresh can destroy the browser MediaRecorder while the server still owns
+  // the acknowledged part of the recording. Resume that session only; never create
+  // a new recording from this recovery probe.
+  const resumed = await connection.invoke("TryResumeRecordingSession", {
    userId: UserId,
    participantId: ParticipantId,
    meetingId: MeetingId
-  });
- console.log("sent session start ");
+  }, RecorderEpochId);
+  if (!resumed) {
+   console.log("No recoverable recording session exists for this meeting participant.");
+   // Do not leave an idle upload-hub connection behind after a negative probe.
+   try { await connection.stop(); } catch { }
+   connection = null;
+   return false;
+  }
+  console.log("Resumed the existing recording session after a full page reconnect.");
+  return true;
+ }
 
+ console.log("Sending session start..");
+ await connection.invoke("InitiateRecordingSession", {
+  userId: UserId,
+  participantId: ParticipantId,
+  meetingId: MeetingId
+ }, RecorderEpochId);
+ console.log("Sent session start.");
+ return true;
 }
 async function CompleteSession()
 {
- const deadline = Date.now() + 30000;
- // Do not overwrite a chunk that is currently awaiting its server acknowledgement.
- // Drain queued full chunks first, then send the final partial chunk with its own ID.
- while (sessionbuffer || buffer.size >= CHUNK_SIZE) {
-  if (!sessionbuffer && buffer.size >= CHUNK_SIZE) await PumpRecordingBuffer();
-  if (Date.now() >= deadline) throw new Error("Timed out waiting for recording chunks to upload before finalization.");
-  await new Promise(resolve => setTimeout(resolve, 50));
+ // Never finalize while any chunk is queued or awaiting acknowledgement. Keep waiting
+ // through transient disconnects; the current chunk retains its ID and byte position.
+ while (sessionbuffer || buffer.size > 0) {
+  if (!sessionbuffer && buffer.size > 0) await PumpRecordingBuffer(true);
+  if (sessionbuffer && connection?.state === signalR.HubConnectionState.Connected &&
+      !recordingChunkSendInProgress) void SendPendingRecordingChunk();
+  await new Promise(resolve => setTimeout(resolve, 100));
  }
 
- if (buffer.size > 0) {
-  await PumpRecordingBuffer(true);
-  while (sessionbuffer) {
-   if (Date.now() >= deadline) throw new Error("Timed out waiting for the final recording chunk acknowledgement.");
-   await new Promise(resolve => setTimeout(resolve, 50));
+ // Finalization is retried as well: a transient server/SignalR failure must not mark
+ // a recording complete before the server has accepted the completion request.
+ while (true) {
+  if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
+   await reportRecordingUploadRetry("Waiting for the recording upload connection to recover. Retrying automatically.");
+   await new Promise(resolve => setTimeout(resolve, 1500));
+   continue;
+  }
+  try {
+   await connection.invoke("CompleteRecordingSession", {
+    userId: UserId,
+    meetingId: MeetingId,
+    sessionDataSize: total_datasize
+   }, ParticipantId);
+   await RecordingSessionJSRef.invokeMethodAsync("OnJsUploadComplete");
+   return;
+  } catch (error) {
+   console.warn("[REC] Recording finalization request failed; retrying:", error);
+   await reportRecordingUploadRetry("Recording could not be finalized yet. Retrying automatically; please keep this meeting open.");
+   await new Promise(resolve => setTimeout(resolve, 2000));
   }
  }
-
- if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
-  throw new Error("Recording upload connection is unavailable; the recording could not be finalized.");
- }
- await connection.invoke("CompleteRecordingSession", {
-  userId: UserId,
-  meetingId: MeetingId,
-  sessionDataSize: total_datasize
- });
- await RecordingSessionJSRef.invokeMethodAsync("OnJsUploadComplete");
 }
 
 
@@ -721,15 +819,16 @@ async function StartMediaRecorder()
 {
  if (!mediarecorder) {
   console.log("creating a media recorder instance");
-  // Explicit bitrates keep ROJ recording from driving unnecessary browser CPU/encoder load.
+  // 720p30 output needs a practical video bitrate; 48 kHz audio is encoded at
+  // a high-quality bitrate so speech and shared audio are not heavily compressed.
   try {
    mediarecorder = new MediaRecorder(outputStream, {
     mimeType,
-    videoBitsPerSecond: 700_000,
-    audioBitsPerSecond: 64_000
+    videoBitsPerSecond: 5_000_000,
+    audioBitsPerSecond: 256_000
    });
   } catch (optionsError) {
-   console.warn("[REC] Browser rejected explicit recorder settings; using its defaults:", optionsError);
+   console.warn("[REC] Browser rejected explicit recorder settings; falling back to its default encoder settings:", optionsError);
    mediarecorder = new MediaRecorder(outputStream);
   }
 
@@ -844,6 +943,35 @@ function bytesToBase64(bytes) {
 }
 let chunkidentifier = crypto.randomUUID();
 
+async function reportRecordingUploadRetry(message) {
+ const now = Date.now();
+ // Avoid flooding the user with toasts during a prolonged outage.
+ if (now - lastUploadWarningAt < 10000) return;
+ lastUploadWarningAt = now;
+ try {
+  if (RecordingSessionJSRef) await RecordingSessionJSRef.invokeMethodAsync("OnJsRecordingError", message);
+ } catch (error) {
+  console.warn("[REC] Could not show recording retry notification:", error);
+ }
+}
+
+function schedulePendingChunkRetry(chunk, chunkId) {
+ if (pendingChunkRetryTimer) clearTimeout(pendingChunkRetryTimer);
+ pendingChunkRetryTimer = setTimeout(async () => {
+  pendingChunkRetryTimer = null;
+  // Acknowledgement handlers clear sessionbuffer. Never resend an already-acknowledged chunk.
+  if (sessionbuffer !== chunk || chunkidentifier !== chunkId || isFinalizing && !connection) return;
+  pendingChunkRetryCount++;
+  await reportRecordingUploadRetry(`Recording upload is taking longer than expected (attempt ${pendingChunkRetryCount + 1}). Retrying automatically; your recording is being kept.`);
+  if (connection?.state === signalR.HubConnectionState.Connected) {
+   void SendPendingRecordingChunk();
+  } else {
+   // Keep the chunk and retry after the connection has time to recover.
+   schedulePendingChunkRetry(chunk, chunkId);
+  }
+ }, Math.min(5000 + Math.max(0, pendingChunkRetryCount - 1) * 1000, 15000));
+}
+
 async function SendPendingRecordingChunk() {
  if (recordingChunkSendInProgress || !sessionbuffer || !connection ||
      connection.state !== signalR.HubConnectionState.Connected) return;
@@ -859,11 +987,12 @@ async function SendPendingRecordingChunk() {
    ChunkIdentifier: chunkId
   });
  } catch (error) {
-  // Keep the current chunk and its ID for retry; don't discard media on disconnect.
+  // Keep the exact same chunk and ID; retrying with a stable ID allows server deduplication.
   console.warn("[REC] Recording chunk send failed; retaining it for retry:", error);
+  await reportRecordingUploadRetry("A recording chunk could not be uploaded. Retrying automatically; your recording is being kept.");
  } finally {
   recordingChunkSendInProgress = false;
-  // The StreamSuccess event can arrive before Invoke's completion continuation.
+  if (sessionbuffer === chunk && chunkidentifier === chunkId) schedulePendingChunkRetry(chunk, chunkId);
   if (!sessionbuffer && buffer.size > 0) void PumpRecordingBuffer(true);
  }
 }
@@ -1074,7 +1203,7 @@ export function CreateColorMediaStream(hexColor = "#000000", width = 1280, heigh
 // ------------------------------------------------------------------
 
 /** Call once before anything else. Returns the stable output MediaStream. */
-export async function InitMixer({ width = 960, height = 540, frameRate = 10 } = {}) {
+export async function InitMixer({ width = 1280, height = 720, frameRate = 30 } = {}) {
  waitingForHost = false;
  if (outputRenderInterval != null) clearInterval(outputRenderInterval);
  outputRenderInterval = null;
@@ -1086,7 +1215,16 @@ export async function InitMixer({ width = 960, height = 540, frameRate = 10 } = 
  canvas.height = height;
  ctx = canvas.getContext('2d', { alpha: false });
 
- audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+ const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+ try {
+  // 48 kHz is the standard high-quality WebM/Opus recording rate. All mixed
+  // microphone and remote tracks pass through this single audio clock.
+  audioCtx = new AudioContextConstructor({ sampleRate: 48000, latencyHint: 'interactive' });
+ } catch {
+  // Older browsers may reject an explicit sample rate; keep recording with the
+  // browser's native rate rather than failing the meeting's recording session.
+  audioCtx = new AudioContextConstructor({ latencyHint: 'interactive' });
+ }
  if (audioCtx.state === 'suspended') {
   try { await audioCtx.resume(); }
   catch (error) { console.warn('[REC] AudioContext resume was blocked; audio capture may remain silent.', error); }
@@ -1164,10 +1302,23 @@ export function RemoveVideoTrack() {
 }
 
 /** Mix an additional audio track into the output. Safe to call with any number of tracks. */
-export function AddAudioTrack(track) {
+export async function AddAudioTrack(track) {
  if (!track || track.kind !== 'audio') { console.warn('AddAudioTrack: expected an audio track'); return; }
+ if (!audioCtx || !audioDestination) {
+  console.warn('[REC] Audio track arrived before the recording mixer was initialized.');
+  return;
+ }
+
+ // ROJ can initialize AudioContext before a user gesture, leaving it suspended.
+ // Re-attempt resume when a participant unmutes/adds a track; adding an already
+ // mixed track remains safe and still provides this resume opportunity.
+ if (audioCtx.state === 'suspended') {
+  try { await audioCtx.resume(); }
+  catch (error) { console.warn('[REC] AudioContext resume failed while adding a track.', error); }
+ }
  if (audioSources.has(track)) return; // already mixed in
- //console.log("the track", track);
+ if (track.readyState === 'ended') return;
+
  const sourceNode = audioCtx.createMediaStreamSource(new MediaStream([track]));
  sourceNode.connect(audioDestination);
  audioSources.set(track, { sourceNode });

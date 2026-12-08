@@ -34,6 +34,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\TrechtoStreamSDK.Client\TrechtoStreamSDK.Client.csproj" />
+    <ProjectReference Include="..\..\StreamSDK\StreamingSDK.Application\StreamingSDK.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.4" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.4" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.5" />
@@ -44,13 +49,22 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\TrechtoStreamSDK.Client\TrechtoStreamSDK.Client.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
     <None Update="package.json" CopyToPublishDirectory="Never" />
     <None Update="package-lock.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
   
+
+  <!--
+    The server project must compile only its own source files.
+    The real Blazor WebAssembly client is a sibling ProjectReference.
+    Exclude any nested copies accidentally created when a patch ZIP is extracted
+    into this project directory instead of the solution directory.
+    This also keeps the legacy commented client source folder out of the server build.
+  -->
+  <ItemGroup>
+    <Compile Remove="TrechtoStreamSDK\**\*.cs" />
+    <Compile Remove="TrechtoStreamSDK.Client\**\*.cs" />
+    <Compile Remove="old\**\*.cs" />
+  </ItemGroup>
 
 </Project>

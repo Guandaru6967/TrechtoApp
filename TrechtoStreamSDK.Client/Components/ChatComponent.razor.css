@@ -1,139 +1,441 @@
-.meeting-chat-panel {
+/* The client CSS bundle is loaded by the server App.razor after the client project is
+   configured with StaticWebAssetProjectMode=Default. */
+.trechto-chat {
+    --chat-primary: #0642a0;
+    --chat-primary-hover: #0b55bd;
+    --chat-text: #152238;
+    --chat-muted: #77849a;
+    --chat-border: #e5eaf2;
     display: flex;
-    width: clamp(18rem, 25vw, 23rem) !important;
-    flex: 0 0 clamp(18rem, 25vw, 23rem) !important;
+    flex: 0 0 clamp(320px, 27vw, 390px);
+    flex-direction: column;
+    width: clamp(320px, 27vw, 390px);
     min-width: 0;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, .88) !important;
-    border-radius: 1.2rem !important;
-    background: rgba(255, 255, 255, .88) !important;
-    box-shadow: 0 12px 36px rgba(15, 35, 70, .10) !important;
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
-    animation: chat-panel-enter .24s ease both;
-}
-
-.meeting-chat-header {
-    gap: .75rem;
-    flex: 0 0 auto;
-    padding: 1.1rem 1rem !important;
-    border-bottom: 1px solid rgba(100, 116, 139, .13) !important;
-    background: rgba(255, 255, 255, .72) !important;
-}
-
-.meeting-chat-title {
-    margin: 0;
-    font-size: 1.05rem !important;
-    line-height: 1.4;
-    letter-spacing: -.02em;
-}
-
-.meeting-chat-header span {
-    color: #64748b !important;
-    font-size: .75rem;
-}
-
-.meeting-chat-header button {
-    flex: 0 0 auto;
-    width: 2.15rem;
-    height: 2.15rem;
-    display: grid;
-    place-items: center;
-    background: #f1f5f9;
-}
-
-.meeting-chat-messages {
     min-height: 0;
-    padding: 1rem .8rem !important;
-    background: linear-gradient(180deg, rgba(248, 250, 252, .50), rgba(239, 246, 255, .32));
-    scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, .28) transparent;
+    /* Fill the available height of the meeting content row. The row itself
+       reserves space for the top bar and the bottom meeting controls. */
+    height: 100% !important;
+    max-height: 100% !important;
+    align-self: stretch;
+    overflow: hidden;
+    color: var(--chat-text);
+    background: #fff;
+    border: 1px solid rgba(226, 232, 240, .95);
+    border-radius: 22px;
+    box-shadow: 0 14px 42px rgba(15, 35, 70, .11);
+    isolation: isolate;
 }
 
-.chat-message-row { min-width: 0; animation: chat-message-enter .2s ease both; }
-.chat-message-row > div:nth-child(2) { max-width: calc(100% - 2.5rem); min-width: 0; }
-.chat-avatar { width: 2rem !important; height: 2rem !important; border: 1px solid rgba(6, 66, 160, .07); }
-
-.chat-bubble {
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-    padding: .72rem .85rem !important;
-    border-radius: .95rem !important;
-    line-height: 1.5;
-    box-shadow: 0 3px 12px rgba(15, 35, 70, .045) !important;
-}
-
-.chat-bubble-incoming {
-    border-color: rgba(100, 116, 139, .13) !important;
-    border-top-left-radius: .35rem !important;
-    background: #fff !important;
-}
-
-.chat-bubble-outgoing {
-    border-color: rgba(59, 130, 246, .13) !important;
-    border-top-right-radius: .35rem !important;
-    background: #eff6ff !important;
-}
-
-.meeting-chat-compose {
+.trechto-chat__header {
+    display: flex;
     flex: 0 0 auto;
-    padding: .9rem !important;
-    border-top: 1px solid rgba(100, 116, 139, .14) !important;
-    background: rgba(255, 255, 255, .9) !important;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 20px 19px 17px;
+    background: linear-gradient(135deg, #fff 0%, #f8fbff 100%);
+    border-bottom: 1px solid var(--chat-border);
 }
 
-.meeting-chat-compose input {
-    min-height: 2.85rem;
-    padding-right: 3.2rem !important;
-    border-color: rgba(100, 116, 139, .20) !important;
-    background: #f8fafc !important;
-    box-shadow: none !important;
+.trechto-chat__heading { min-width: 0; }
+.trechto-chat__eyebrow {
+    display: block;
+    margin-bottom: 5px;
+    color: #8b98ad;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .14em;
 }
-
-.meeting-chat-compose input:focus {
-    border-color: rgba(59, 130, 246, .65) !important;
-    background: #fff !important;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, .10) !important;
+.trechto-chat__title {
+    margin: 0;
+    color: #14223b;
+    font-size: 19px;
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -.035em;
 }
-
-.meeting-chat-compose button {
-    width: 2.15rem;
-    height: 2.15rem;
-    display: grid;
+.trechto-chat__subtitle {
+    max-width: 280px;
+    margin: 7px 0 0;
+    color: #78869c;
+    font-size: 11px;
+    line-height: 1.55;
+}
+.trechto-chat__close {
+    display: inline-grid;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
     place-items: center;
-    top: .35rem !important;
-    right: .35rem !important;
-    box-shadow: 0 4px 12px rgba(6, 66, 160, .2) !important;
+    padding: 0;
+    color: #64748b;
+    background: #f1f5f9;
+    border: 1px solid #e8edf4;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color .16s ease, background .16s ease, transform .16s ease;
+}
+.trechto-chat__close svg { width: 16px; height: 16px; }
+.trechto-chat__close:hover { color: #1e293b; background: #e8eef7; transform: rotate(4deg); }
+
+.trechto-chat__tabs {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin: 13px 16px 11px;
+    padding: 4px;
+    background: #f1f5fa;
+    border: 1px solid #edf1f6;
+    border-radius: 13px;
+}
+.trechto-chat__tab {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 39px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 7px 9px;
+    color: #738198;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.trechto-chat__tab svg { width: 16px; height: 16px; flex: 0 0 auto; }
+.trechto-chat__tab:hover { color: #263b5c; background: rgba(255,255,255,.65); }
+.trechto-chat__tab.is-active {
+    color: var(--chat-primary);
+    background: #fff;
+    border-color: rgba(6, 66, 160, .08);
+    box-shadow: 0 2px 7px rgba(23, 52, 91, .08);
+}
+.trechto-chat__new-badge,
+.trechto-chat__count-badge {
+    display: inline-flex;
+    min-width: 19px;
+    height: 19px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+}
+.trechto-chat__new-badge { color: #fff; background: #e45b48; }
+.trechto-chat__count-badge { color: #164b9b; background: #e6efff; }
+.trechto-chat__file-input {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    clip-path: inset(50%) !important;
 }
 
-@keyframes chat-panel-enter {
-    from { opacity: 0; transform: translateX(8px); }
-    to { opacity: 1; transform: translateX(0); }
+.trechto-chat__messages,
+.trechto-chat__attachments {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #d5deeb transparent;
 }
-@keyframes chat-message-enter {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+.trechto-chat__messages {
+    gap: 17px;
+    padding: 17px 16px 20px;
+    background: linear-gradient(180deg, #fbfdff 0%, #f7faff 100%);
 }
+.trechto-chat__message {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 10px;
+}
+.trechto-chat__message--outgoing { flex-direction: row-reverse; }
+.trechto-chat__avatar {
+    display: grid;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #164a9d;
+    background: #edf4ff;
+    border: 1px solid #deebff;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 800;
+}
+.trechto-chat__avatar--outgoing { color: #fff; background: var(--chat-primary); border-color: var(--chat-primary); }
+.trechto-chat__message-content { display: flex; min-width: 0; max-width: calc(100% - 44px); flex-direction: column; gap: 5px; }
+.trechto-chat__message-meta { display: flex; min-width: 0; align-items: baseline; gap: 8px; }
+.trechto-chat__message-meta--outgoing { justify-content: flex-end; }
+.trechto-chat__sender { overflow: hidden; color: #4b5d78; font-size: 11px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.trechto-chat__time { flex: 0 0 auto; color: #97a3b4; font-size: 9px; font-weight: 500; }
+.trechto-chat__bubble {
+    max-width: 100%;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+    color: #4a5b75;
+    background: #fff;
+    border: 1px solid #e8edf4;
+    border-radius: 4px 13px 13px 13px;
+    box-shadow: 0 2px 7px rgba(15, 35, 70, .035);
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+}
+.trechto-chat__bubble--outgoing {
+    color: #173c78;
+    background: #edf4ff;
+    border-color: #dce9ff;
+    border-radius: 13px 4px 13px 13px;
+}
+.trechto-chat__empty-state,
+.trechto-chat__empty-files {
+    display: flex;
+    min-height: 180px;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px 18px;
+    color: #8491a5;
+    text-align: center;
+}
+.trechto-chat__empty-icon,
+.trechto-chat__empty-files-icon {
+    display: grid;
+    width: 48px;
+    height: 48px;
+    place-items: center;
+    margin-bottom: 3px;
+    color: #5a7fb5;
+    background: #edf4ff;
+    border-radius: 16px;
+}
+.trechto-chat__empty-icon svg,
+.trechto-chat__empty-files-icon svg { width: 22px; height: 22px; }
+.trechto-chat__empty-state strong,
+.trechto-chat__empty-files strong { color: #40516b; font-size: 12px; font-weight: 750; }
+.trechto-chat__empty-state > span:last-child,
+.trechto-chat__empty-files > span:last-child { max-width: 220px; font-size: 10px; line-height: 1.5; }
 
+.trechto-chat__composer {
+    flex: 0 0 auto;
+    padding: 13px 14px 12px;
+    background: #fff;
+    border-top: 1px solid var(--chat-border);
+}
+.trechto-chat__composer-row {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 5px;
+    background: #f7f9fc;
+    border: 1px solid #dce5f2;
+    border-radius: 17px;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.trechto-chat__composer-row:focus-within {
+    background: #fff;
+    border-color: #8eafe0;
+    box-shadow: 0 0 0 3px rgba(6, 66, 160, .08);
+}
+.trechto-chat__message-input {
+    display: block;
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+    height: 42px;
+    padding: 0 10px;
+    color: #263852;
+    background: transparent;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+    font-family: inherit;
+    font-size: 12px;
+}
+.trechto-chat__message-input::placeholder { color: #8b98ab; opacity: 1; }
+.trechto-chat__message-input:read-only { cursor: not-allowed; opacity: .65; }
+.trechto-chat__icon-button {
+    display: inline-grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    padding: 0;
+    color: #fff;
+    background: var(--chat-primary);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 4px 11px rgba(6, 66, 160, .2);
+    cursor: pointer;
+    transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.trechto-chat__icon-button svg { width: 19px; height: 19px; }
+.trechto-chat__icon-button:hover { background: var(--chat-primary-hover); transform: translateY(-1px); box-shadow: 0 6px 14px rgba(6, 66, 160, .25); }
+.trechto-chat__icon-button:active { transform: translateY(0); }
+.trechto-chat__icon-button:disabled,
+.trechto-chat__icon-button.is-disabled { opacity: .52; cursor: not-allowed; transform: none; }
+.trechto-chat__attach-button { text-decoration: none; }
+.trechto-chat__attach-button svg { width: 18px; height: 18px; }
+.trechto-chat__send-button svg { width: 19px; height: 19px; }
+.trechto-chat__composer-hint { margin: 7px 0 0 4px; color: #9aa5b5; font-size: 9px; }
+.trechto-chat__activity { margin: 7px 0 0 4px; color: #718198; font-size: 10px; }
+
+.trechto-chat__attachments {
+    gap: 13px;
+    padding: 18px 16px 20px;
+    background: #f8faff;
+}
+.trechto-chat__attachments-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trechto-chat__attachments-heading h3 { margin: 0; color: #1f304c; font-size: 14px; font-weight: 800; letter-spacing: -.015em; }
+.trechto-chat__attachments-heading p { margin: 4px 0 0; color: #8290a5; font-size: 10px; line-height: 1.45; }
+.trechto-chat__refresh-button {
+    display: inline-grid;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    color: #61748f;
+    background: #fff;
+    border: 1px solid #e2e9f2;
+    border-radius: 11px;
+    cursor: pointer;
+}
+.trechto-chat__refresh-button svg { width: 16px; height: 16px; }
+.trechto-chat__refresh-button:hover { color: var(--chat-primary); border-color: #c7d8f1; }
+.trechto-chat__refresh-button:disabled { opacity: .45; cursor: wait; }
+.trechto-chat__upload-button {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 9px 12px;
+    color: #fff;
+    background: var(--chat-primary);
+    border: 1px solid var(--chat-primary);
+    border-radius: 13px;
+    box-shadow: 0 5px 13px rgba(6, 66, 160, .13);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 750;
+    transition: background .15s ease, transform .15s ease;
+}
+.trechto-chat__upload-button:hover { background: var(--chat-primary-hover); transform: translateY(-1px); }
+.trechto-chat__upload-button svg { width: 18px; height: 18px; }
+.trechto-chat__upload-limit { margin-left: auto; color: rgba(255,255,255,.72); font-size: 9px; font-weight: 600; }
+.trechto-chat__upload-button.is-disabled { opacity: .55; pointer-events: none; }
+.trechto-chat__permission-note { padding: 10px 11px; color: #65758d; background: #edf3fc; border: 1px solid #e0e9f6; border-radius: 11px; font-size: 10px; line-height: 1.5; }
+.trechto-chat__loading { padding: 26px 10px; color: #8391a5; font-size: 11px; text-align: center; }
+.trechto-chat__attachment-list { display: flex; flex-direction: column; gap: 9px; }
+.trechto-chat__attachment-card {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid #e3eaf3;
+    border-radius: 14px;
+    box-shadow: 0 2px 7px rgba(20, 45, 79, .035);
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.trechto-chat__attachment-card:hover { border-color: #cbd9ed; box-shadow: 0 5px 13px rgba(20, 45, 79, .06); }
+.trechto-chat__attachment-topline { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.trechto-chat__file-icon {
+    display: grid;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    color: #245aa6;
+    background: #eff5ff;
+    border-radius: 11px;
+}
+.trechto-chat__file-icon svg { width: 19px; height: 19px; }
+.trechto-chat__file-details { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 4px; }
+.trechto-chat__file-details strong { overflow: hidden; color: #32435d; font-size: 11px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.trechto-chat__file-details span { overflow: hidden; color: #96a1b0; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.trechto-chat__delete-button {
+    display: inline-grid;
+    flex: 0 0 27px;
+    width: 27px;
+    height: 27px;
+    place-items: center;
+    padding: 0;
+    color: #98a3b2;
+    background: #f6f8fb;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color .15s ease, background .15s ease;
+}
+.trechto-chat__delete-button svg { width: 14px; height: 14px; }
+.trechto-chat__delete-button:hover { color: #c93636; background: #fff0f0; }
+.trechto-chat__delete-button:disabled { opacity: .5; cursor: wait; }
+.trechto-chat__delete-spinner { width: 13px; height: 13px; border: 2px solid #d5dce6; border-top-color: #64748b; border-radius: 50%; animation: trechto-chat-spin .7s linear infinite; }
+.trechto-chat__download-button {
+    display: inline-flex;
+    min-height: 35px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 11px;
+    color: #0754a6;
+    background: #edf4ff;
+    border: 1px solid #e1ecfc;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background .15s ease, border-color .15s ease;
+}
+.trechto-chat__download-button svg { width: 14px; height: 14px; }
+.trechto-chat__download-button:hover { background: #e0ecff; border-color: #ccddf7; }
+.trechto-chat__feedback { flex: 0 0 auto; padding: 8px 15px; background: #fff; border-top: 1px solid #edf1f6; }
+.trechto-chat__success,
+.trechto-chat__error { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 10px; line-height: 1.45; }
+.trechto-chat__success { color: #16834a; }
+.trechto-chat__success svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.trechto-chat__error { color: #c53c3c; }
+
+@keyframes trechto-chat-spin { to { transform: rotate(360deg); } }
 @media (max-width: 900px) {
-    .meeting-chat-panel { width: min(22rem, 42vw) !important; flex-basis: min(22rem, 42vw) !important; }
+    .trechto-chat { flex-basis: min(360px, 42vw); width: min(360px, 42vw); }
 }
-
 @media (max-width: 680px) {
-    .meeting-chat-panel {
+    .trechto-chat {
         position: absolute;
-        z-index: 25 !important;
-        top: .55rem;
+        z-index: 25;
+        top: .25rem;
         right: .5rem;
-        bottom: 5.2rem;
-        width: min(21rem, calc(100vw - 1rem)) !important;
+        /* Mobile layout overrides the desktop height. Keep the panel clear of
+           the meeting controls while giving the chat/attachments more room. */
+        bottom: 4rem;
+        width: min(390px, calc(100vw - 1rem));
         max-width: calc(100vw - 1rem);
-        height: auto !important;
-        flex-basis: auto !important;
-        box-shadow: 0 20px 50px rgba(8, 28, 63, .2) !important;
+        height: auto;
+        max-height: none;
+        flex-basis: auto;
+        box-shadow: 0 18px 48px rgba(8, 28, 63, .2);
     }
 }
-
 @media (prefers-reduced-motion: reduce) {
-    .meeting-chat-panel, .chat-message-row { animation: none !important; }
+    .trechto-chat *, .trechto-chat *::before, .trechto-chat *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

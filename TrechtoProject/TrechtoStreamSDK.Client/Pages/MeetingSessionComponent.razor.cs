@@ -33,10 +33,11 @@ namespace TrechtoStreamSDK.Client.Pages
                     MeetingRecordingSessionService? RecordService { get; set; }
 
                     private string _lastRouteSessionKey = string.Empty;
+                    private string WaitingRoomComponentKey => $"{MeetingId}\u001f{UserId}\u001f{MeetingService.SkipWaitingRoomRegistration}";
 
                     protected override async Task OnParametersSetAsync()
                     {
-                              Console.WriteLine("v0.2.4");
+                              Console.WriteLine("v0.2.5");
                               await base.OnParametersSetAsync();
                               // MeetingViewModel is shared with the room service. Reset admission
                               // state when this page is opened for a new route/session so a stale
@@ -46,6 +47,7 @@ namespace TrechtoStreamSDK.Client.Pages
                               if (!string.Equals(_lastRouteSessionKey, routeSessionKey, StringComparison.Ordinal))
                               {
                                         _lastRouteSessionKey = routeSessionKey;
+                                        MeetingService.BeginMeetingRoute();
                                         ViewModel.IsWaitingRoom = true;
                                         ViewModel.IsJoining = false;
                                         ViewModel.IsHostWaiting = false;
@@ -54,10 +56,10 @@ namespace TrechtoStreamSDK.Client.Pages
                                         ViewModel.MemberTracks.Clear();
                               }
 #if DEBUG
-                              BaseUrl = "https://pk0qf6bn-5000.eun1.devtunnels.ms/";// "http://localhost:5181/";
+                              BaseUrl = "https://t60lls6x-5000.eun1.devtunnels.ms/";// "http://localhost:5181/";
 #elif RELEASE
                               BaseUrl = "https://meet.trechto.in/";
-                                //  BaseUrl = "https://g2wjls04-5000.euw.devtunnels.ms/";
+                                //BaseUrl = "https://g2wjls04-5000.euw.devtunnels.ms/";
 #endif
                               RecordService!.SetBaseUrl(BaseUrl);
                               if (BaseUrl != string.Empty)
@@ -133,7 +135,7 @@ namespace TrechtoStreamSDK.Client.Pages
 
                                         //SER
 #if RELEASE
-                                      //  ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
+                                        ViewModel.MeetingSettings.CloudRecordOnJoin = Roj;
 #endif
 
 #if DEBUG

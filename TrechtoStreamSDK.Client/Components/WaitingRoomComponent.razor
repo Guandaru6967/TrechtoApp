@@ -2,7 +2,6 @@
 @using Microsoft.JSInterop
 @using TrechtoStreamSDK.Client.Services
 @using TrechtoStreamSDK.Client.ViewModels
-@rendermode @(new InteractiveWebAssemblyRenderMode(prerender:true){})
 
 <div class="font-body bg-background-50 text-neutral-900" style="height: auto; min-height: 100%;">
           <!-- Main Layout Container -->
@@ -265,6 +264,10 @@
           public string UserId { get; set; } = string.Empty;
           [Parameter]
           public string UserName { get; set; } = string.Empty;
+          [Parameter]
+          public bool SkipServerRegistration { get; set; }
+          private bool _serverRegistrationCompleted;
+          private bool _serverRegistrationInProgress;
           protected override async Task OnInitializedAsync()
           {
                     await  base.OnInitializedAsync();
@@ -276,9 +279,26 @@
           }
           protected override async Task OnParametersSetAsync()
           {
-                    await MeetSession.ConnectToServer(string.Empty);
+                    // A fresh route load still performs the normal waiting-room lookup.
+                    // After an explicit Leave, however, the meeting hub connection is already
+                    // established and the local waiting-room UI is only a terminal screen.
+                    // Do not open another connection or register a new waiting-room session.
+                    if (SkipServerRegistration || _serverRegistrationCompleted || _serverRegistrationInProgress)
+                    {
+                              return;
+                    }
 
-                    await MeetSession.GetMeeting(UserName, UserId);
+                    _serverRegistrationInProgress = true;
+                    try
+                    {
+                              await MeetSession.ConnectToServer(string.Empty);
+                              await MeetSession.GetMeeting(UserName, UserId);
+                              _serverRegistrationCompleted = true;
+                    }
+                    finally
+                    {
+                              _serverRegistrationInProgress = false;
+                    }
           }
           public async Task OpenMedia()
           {

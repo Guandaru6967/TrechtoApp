@@ -1,3 +1,4 @@
+@implements System.IDisposable
 @using System.Timers
 @using TrechtoStreamSDK.Client.Services
 @using TrechtoStreamSDK.Client.Services.EventArguments
@@ -105,6 +106,7 @@
           protected override async Task OnInitializedAsync()
           {
                     await base.OnInitializedAsync();
+                    MeetingService.OnUserNotification += HandleUserNotification;
                     RecordService.OnRecordSessionDisConnected += (sender, e) =>
                     {
                               if (RecordService.IsCurrentlyRecording == true)
@@ -123,6 +125,15 @@
                                                           //await JS.InvokeVoidAsync("alert", $"Recording Info: {info.Message}");
 
                                                 };
+                    RecordService.OnRecordingError += (sender, e) =>
+                    {
+                              Title = "Recording upload warning";
+                              Message = string.IsNullOrWhiteSpace(e.ErrorMessage)
+                                        ? "A recording upload issue occurred. Attempting again automatically."
+                                        : $"{e.ErrorMessage} Attempting again automatically.";
+                              IsAlert = true;
+                              Show();
+                    };
                     MeetingService.OnMediaDeviceError += (sender, e) =>
                     {
                               Title = e.ErrorTitle;
@@ -144,6 +155,18 @@
                     };
           }
           
+          private void HandleUserNotification(object? sender, UserNotificationEventArgs notification)
+          {
+                    _ = InvokeAsync(() =>
+                    {
+                              Title = notification.Title;
+                              Message = notification.Message;
+                              IsAlert = notification.IsAlert;
+                              MemberPrompt = notification.MemberPrompt;
+                              Show();
+                    });
+          }
+
           System.Timers.Timer aTimer;
           
           public void Show()
@@ -155,15 +178,17 @@
                               ParentStateChange.Invoke();
                     }
                     catch { }
+                    aTimer?.Stop();
+                    aTimer?.Dispose();
                     aTimer = new System.Timers.Timer(10000);
                     aTimer.Elapsed += OnTimedEvent;
                     aTimer.AutoReset = false; // Run only once
                     aTimer.Enabled = true;
           }
 
-          private void OnTimedEvent(Object source, ElapsedEventArgs e)
+          private void OnTimedEvent(Object? source, ElapsedEventArgs e)
           {
-                    Hide();
+                    _ = InvokeAsync(Hide);
           }
 
           public void Hide()
@@ -171,6 +196,14 @@
                     IsVisible = false;
                     Clear();
                     StateHasChanged();
+          }
+
+          public void Dispose()
+          {
+                    MeetingService.OnUserNotification -= HandleUserNotification;
+                    aTimer?.Stop();
+                    aTimer?.Dispose();
+                    aTimer = null;
           }
 
 }

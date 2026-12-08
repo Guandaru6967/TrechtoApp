@@ -42,7 +42,7 @@ public sealed class ChatAttachmentsController : ControllerBase
     [RequestFormLimits(MultipartBodyLengthLimit = RequestLimitBytes)]
     public async Task<IActionResult> Upload(
         [FromForm(Name = "ticket")] string? ticket,
-        [FromForm(Name = "file")] IFormFile? file,
+        IFormFile? file,
         CancellationToken cancellationToken)
     {
         if (!_tickets.TryValidateTicket(ticket, "upload", consumeUploadNonce: false, out var payload) || !payload.CanUpload)

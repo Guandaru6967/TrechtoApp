@@ -100,6 +100,7 @@ namespace TrechtoStreamSDK.Client.Services
                     // SignalR echoing the host's own presenter event back to the host.
                     private bool? _localScreenShareActiveOverride;
                     private TaskCompletionSource<bool>? _recordingSessionReady;
+                    private bool _resumeExistingSessionOnly;
                     private readonly List<string> _screenPresenterStartOrder = new();
                     // A participant can contribute more than one audio producer (for example,
                     // microphone plus shared-tab audio). Track every one so all audio is mixed
@@ -259,8 +260,8 @@ namespace TrechtoStreamSDK.Client.Services
                                         // InitiateSession awaits the recording SignalR connection and the
                                         // server's InitiateRecordingSession call. The recorder must not emit
                                         // chunks before this finishes, otherwise `connection` can still be null.
-                                        await BlazorJS.InvokeVoidAsync("InitiateSession", e.Token);
-                                        completion?.TrySetResult(true);
+                                        var resumedOrStarted = await BlazorJS.InvokeAsync<bool>("InitiateSession", e.Token, _resumeExistingSessionOnly);
+                                        completion?.TrySetResult(resumedOrStarted);
                               }
                               catch (Exception ex)
                               {
@@ -413,15 +414,15 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public Task StartRecordingSession()
                     {
-                              return StartRecordingSession(ViewModel.MeetingParticipant.Id, MeetService.MicAudioTrack, MeetService.CameraVideoTrack);
+                              return StartRecordingSession(ViewModel.MeetingParticipant.Id, MeetService.MicAudioTrack, MeetService.CameraVideoTrack, false);
                     }
 
-                    public async Task StartRecordingSession(string recorderParticipantId, IJSObjectReference? recorderAudioTrack, IJSObjectReference? recorderVideoTrack)
+                    public async Task<bool> StartRecordingSession(string recorderParticipantId, IJSObjectReference? recorderAudioTrack, IJSObjectReference? recorderVideoTrack, bool resumeOnly = false)
                     {
                               await _recordingStartGate.WaitAsync();
                               try
                               {
-                                        if (SHOULD_RECORD || _jsRecorderRunning) return;
+                                        if (SHOULD_RECORD || _jsRecorderRunning) return true;
                                         if (BlazorJS is null) throw new InvalidOperationException("Recording JavaScript module has not been initialized.");
 
                                         // Initialize the JS mixer BEFORE enabling track callbacks or awaiting the token.
@@ -477,11 +478,26 @@ namespace TrechtoStreamSDK.Client.Services
                                         // The server returns the token via an event; that event also initializes
                                         // the upload SignalR connection. Explicitly wait for that async event handler
                                         // before starting MediaRecorder to eliminate the `connection is null` race.
+                                        _resumeExistingSessionOnly = resumeOnly;
                                         _recordingSessionReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                                         await MeetService.InvokeGetRecordingSessionToken();
-                                        await _recordingSessionReady.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                                        var sessionReady = await _recordingSessionReady.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                                        if (!sessionReady)
+                                        {
+                                                  AppLog.Log("[REC] Resume-only check found no recoverable recording session; leaving recording stopped.");
+                                                  SHOULD_RECORD = false;
+                                                  ViewModel.IsRecording = false;
+                                                  _mixerInitialized = false;
+                                                  try { await BlazorJS.InvokeVoidAsync("DisposeMixer"); } catch { }
+                                                  ParticipantAudioTracks.Clear();
+                                                  ParticipantStreams.Clear();
+                                                  _recorderMicTrack = null;
+                                                  _screenPresenterStartOrder.Clear();
+                                                  return false;
+                                        }
                                         await BlazorJS.InvokeVoidAsync("StartRecordingSession");
                                         ViewModel.IsRecording = true;
+                                        return true;
                               }
                               catch
                               {
@@ -498,6 +514,7 @@ namespace TrechtoStreamSDK.Client.Services
                               finally
                               {
                                         _recordingSessionReady = null;
+                                        _resumeExistingSessionOnly = false;
                                         _recordingStartGate.Release();
                               }
                     }
@@ -625,7 +642,13 @@ namespace TrechtoStreamSDK.Client.Services
 
                     public void  SetupRecordingParameters(string meetingid, string participantId)
                     {
-                            
+                              // The recording service is a singleton and can be constructed before
+                              // the waiting-room/join response populates MeetingParticipant. Refresh
+                              // the stable account identity now, rather than using a stale empty ID.
+                              UserId = ViewModel.MeetingParticipant.UserId;
+                              if (string.IsNullOrWhiteSpace(UserId))
+                                        UserId = participantId;
+
                               recordSession.MeetingId = meetingid;
                               recordSession.RecordingId = RecordingId;
                               recordSession.IsStarted = true;

@@ -9,8 +9,9 @@ using StreamingSDK.Application.ResponseSchema;
 using StreamingSDK.Domain.Entities;
 using StreamingSDK.Domain.Interfaces;
 using Supabase.Gotrue;
-using System.Text.Json;
 using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Xml.Linq;
 using TrechtoStreamingSDK.Services;
 using TrechtoStreamSDK.Client.Services;
 using TrechtoStreamSDK.Models;
@@ -82,6 +83,11 @@ namespace TrechtoStreamSDK.Hubs
                                                                       (string.Equals(connection.UserId, disconnectedMeeting.HostId, StringComparison.Ordinal) ||
                                                                        string.Equals(connection.ParticipantId, disconnectedMeeting.HostId, StringComparison.Ordinal) ||
                                                                        string.Equals(connection.Id, disconnectedMeeting.HostId, StringComparison.Ordinal));
+                                                            var id = connection.UserName.Replace("USR-", "");
+                                                            if (ConnectionService.UidNames[connection.MeetingId].Contains(id))
+                                                            {
+                                                                      ConnectionService.UidNames[connection.MeetingId].Remove(id);
+                                                            }
                                                             if (disconnectedMeeting?.IsHostFirstProtocol == true && disconnectedUserIsHost)
                                                             {
                                                                       // Waiting-room connections and already-admitted connections belong to
@@ -165,6 +171,10 @@ namespace TrechtoStreamSDK.Hubs
                               var user = await UserRepository.GetUserbyId(request.ParticipantId);
                               var id = request.ParticipantId;
 
+                              var displayName = user is null ? "USR-" + request.ParticipantId : user.UserName;/* EnsureUniqueMeetingDisplayName(
+                                        request.MeetingId,
+                                        request.ParticipantId,
+                                        user is null ? "USR-" + request.ParticipantId : user.UserName);*/
                               var participantSession = ConnectionService.GetParticipantSession(request.ParticipantId, request.MeetingId);
                               if (participantSession is null)
                               {
@@ -173,7 +183,7 @@ namespace TrechtoStreamSDK.Hubs
                                         {
                                                   Id = id,
                                                   ParticipantId = id,
-                                                  UserName = user is null ? "USR-" + request.ParticipantId : user.UserName,
+                                                  UserName = displayName,
                                                   Email = user is null ? request.Email : user.Email,
                                                   UserId = id,
                                                   // restore media state from client request so transient reconnects don't force re-capture
@@ -190,7 +200,7 @@ namespace TrechtoStreamSDK.Hubs
                               {
                                         AppLog.Log("User session  of id {0} already exsists .", request.ParticipantId);
                                         participantSession.ConnectionId = Context.ConnectionId;
-                                        participantSession.UserName = user is null ? "USR-" + request.ParticipantId : user.UserName;
+                                        participantSession.UserName = displayName;
                                         participantSession.Email = user is null ? request.Email : user.Email;
                                         participantSession.UserId = id;
                                         participantSession.MeetingId = request.MeetingId;
@@ -221,7 +231,7 @@ namespace TrechtoStreamSDK.Hubs
                                                   UserId = request.ParticipantId,
                                                   Mic = true,
                                                   Screen = false,
-                                                  UserName = request.UserName,
+                                                  UserName = displayName,
                                                   Email = request.Email
                               };
                                      
@@ -661,7 +671,9 @@ namespace TrechtoStreamSDK.Hubs
 
                     public async Task JoinConferenceMeeting(JoinMeetingRequest request)
                     {
-                              RecordSessionComplete(request.UserId, request.MeetingId);
+                              // Joining or rejoining a meeting must never complete its recording.
+                              // Recorder completion is handled only by the explicit recording stop
+                              // request or the recorder disconnect recovery lifecycle.
                               // AppLog.Log(JsonSerializer.Serialize(request));
                               var meetingSession = ConnectionService.MeetingSession.FirstOrDefault(x=>x.Id==request.MeetingId);
                               if(meetingSession is null) 
@@ -938,15 +950,33 @@ namespace TrechtoStreamSDK.Hubs
                               AppLog.Log(request.UserId);
                               
                               var user = await UserRepository.GetUserbyId(request.UserId);
-                              var name = request.UserId.Length < 4
-                                        ? Guid.NewGuid().ToString().Substring(0, 4)
-                                        : request.UserId.Substring(0, Math.Min(4, request.UserId.Length - 1));
+
+                              var meetingparticipants = ConnectionService.GetMeetingPartcipants(request.MeetingId);
+                              if (ConnectionService.UidNames.Keys.Contains(request.MeetingId)==false) 
+                              {
+                                        ConnectionService.UidNames[request.MeetingId] = new List<string>();
+                              }
+                              
+                              var names = ConnectionService.UidNames[request.MeetingId];
+                              string name = string.Empty;
+                             name = request.UserId.Length < 4 ? Guid.NewGuid().ToString().Substring(0, 4) : request.UserId.Substring(0, Math.Min(4, request.UserId.Length - 1));
+                              if (names.Contains(name))
+                              {
+                                        name = Guid.NewGuid().ToString().Substring(0, 4);
+                              }
+                              ConnectionService.UidNames[request.MeetingId].Add(name);
+                                         
                               request.UserName = string.IsNullOrWhiteSpace(request.UserName) ? name : request.UserName;
                               var id = request.UserId;
                               if (user is not null)
                               {
                                         id = user.Id;
                               }
+
+                              var meetingDisplayName = user is null ? "USR-" + request.UserName : user.UserName;/* EnsureUniqueMeetingDisplayName(
+                                        request.MeetingId,
+                                        id,
+                                        user is null ? "USR-" + request.UserName : user.UserName);*/
                               AppLog.Log(id);
                               /*   if (ConnectionService.ConnectionCollection.Where(x => x.ConnectionId == Context.ConnectionId).Any()) 
                               {
@@ -961,7 +991,7 @@ namespace TrechtoStreamSDK.Hubs
                                         {
                                                   Id = id,
                                                   ParticipantId=id,
-                                                  UserName = user is null ? "USR-" + request.UserName : user.UserName,
+                                                  UserName = meetingDisplayName,
                                                   Email = user is null ? request.UserName : user.Email,
                                                   UserId=id,
                                                   IsPresenting=false,
@@ -974,10 +1004,15 @@ namespace TrechtoStreamSDK.Hubs
                                         };
                                         ConnectionService.UpsertSession(participantSession);
                               }
+                              participantSession.UserName = meetingDisplayName;
                               // GetMeetingConference is a waiting-room metadata request, not an
                               // admission. This is also important when a new SignalR connection
                               // replaces a participant's old session during refresh/reconnect.
                               participantSession.IsWaitingRoom = true;
+                              // Refresh after UpsertSession: the earlier snapshot predates this
+                              // connection's registration and would omit the current participant,
+                              // making ReceiveMeeting unable to restore its participant identity.
+                              meetingparticipants = ConnectionService.GetMeetingPartcipants(request.MeetingId);
                               MeetingParticipantEntity participant = null;
                               if (participant is null)
                               {
@@ -990,12 +1025,12 @@ namespace TrechtoStreamSDK.Hubs
                                                   UserId = id,
                                                   Mic = true,
                                                   Screen = false,
-                                                  UserName = user is null ? "USR-" + request.UserName : user.UserName,
+                                                  UserName = meetingDisplayName,
                                                   Email = user is null ? request.UserName : user.Email
                                         };    
                               }
 
-                              var meetingparticipants = ConnectionService.GetMeetingPartcipants(request.MeetingId);
+                             
                               var meeting = await MeetingsRepository.GetMeeting(request.MeetingId);
                               if (meeting is null)
                               {
@@ -1147,7 +1182,11 @@ namespace TrechtoStreamSDK.Hubs
 
                               // Optionally, remove any consumer/transport info stored in session
                               await Clients.Group("server").SendAsync("CleanParticipant", new BaseServerRequestParams { MeetingId =request.MeetingId, ParticipantId = request.ParticipantId });
-
+                              var id = request.UserName.Replace("USR-", "");
+                              if (ConnectionService.UidNames[request.MeetingId].Contains(id))
+                              {
+                                        ConnectionService.UidNames[request.MeetingId].Remove(id);
+                              }
                               AppLog.Log($"Cleaned up transports for participant {request.ParticipantId} in meeting {request.MeetingId}");
 
                               // Notify the client that cleanup is done

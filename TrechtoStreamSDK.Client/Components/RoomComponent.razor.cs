@@ -35,6 +35,8 @@ namespace TrechtoStreamSDK.Client.Components
                     private bool _autoRecordOnJoinStarted;
                     private int _autoRecordOnJoinAttempts;
                     private DateTime _autoRecordOnJoinRetryAfterUtc = DateTime.MinValue;
+                    private bool _recordingRecoveryAttempted;
+                    private bool _recordingRecoveryInProgress;
 
                     bool ChatActive { get; set; } = false;
                     
@@ -951,9 +953,22 @@ namespace TrechtoStreamSDK.Client.Components
                                         AppLog.Log($"Remote member stream display failed: {ex.Message}");
                               }
 
-                              // Start ROJ after media sinks have been attached, and do not hold the
-                              // Blazor render lifecycle open while the recording token/mixer starts.
-                              if (ViewModel.MeetingSettings.CloudRecordOnJoin &&
+                              // A full browser refresh creates a new MediaRecorder instance. If this
+                              // host was already recording manually (ROJ disabled), ask the server
+                              // whether the previous acknowledged session is still recoverable.
+                              // This check never creates a recording when none exists.
+                              if (!ViewModel.MeetingSettings.CloudRecordOnJoin &&
+                                        ViewModel.MeetingParticipant.Id == ViewModel.Meeting.HostId &&
+                                        RecordService is not null && !_recordingRecoveryAttempted && !_recordingRecoveryInProgress)
+                              {
+                                        _recordingRecoveryAttempted = true;
+                                        _recordingRecoveryInProgress = true;
+                                        _ = ResumeExistingRecordingAfterRefreshAsync();
+                              }
+
+                              // Start ROJ only after the resume-only check is complete. This avoids
+                              // racing a recovered recording against a brand-new recording start.
+                              if (ViewModel.MeetingSettings.CloudRecordOnJoin && !_recordingRecoveryInProgress &&
                                         ViewModel.MeetingParticipant.Id == ViewModel.Meeting.HostId &&
                                         RecordService is not null &&
                                         !_autoRecordOnJoinInProgress &&
@@ -965,6 +980,37 @@ namespace TrechtoStreamSDK.Client.Components
                                         _autoRecordOnJoinInProgress = true;
                                         _autoRecordOnJoinAttempts++;
                                         _ = StartAutoRecordingOnJoinAsync();
+                              }
+                    }
+
+                    private async Task ResumeExistingRecordingAfterRefreshAsync()
+                    {
+                              try
+                              {
+                                        AppLog.Log("[REC] Checking for a recoverable recording after the host rejoined the meeting.");
+                                        var resumed = await RecordService!.StartRecordingSession(
+                                                  ViewModel.MeetingParticipant.Id,
+                                                  MeetingService.MicAudioTrack,
+                                                  MeetingService.CameraVideoTrack,
+                                                  resumeOnly: true);
+                                        if (resumed)
+                                        {
+                                                  _autoRecordOnJoinStarted = true;
+                                                  ViewModel.IsRecording = true;
+                                                  AppLog.Log("[REC] Existing recording resumed after full meeting-page refresh.");
+                                                  await InvokeAsync(StateHasChanged);
+                                        }
+                              }
+                              catch (Exception ex)
+                              {
+                                        AppLog.Log($"[REC] Could not resume the previous recording after refresh: {ex.Message}");
+                              }
+                              finally
+                              {
+                                        _recordingRecoveryInProgress = false;
+                                        try { await InvokeAsync(StateHasChanged); }
+                                        catch (ObjectDisposedException) { }
+                                        catch (InvalidOperationException) { }
                               }
                     }
 

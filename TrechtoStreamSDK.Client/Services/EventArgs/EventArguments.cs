@@ -1,4 +1,4 @@
-﻿namespace TrechtoStreamSDK.Client.Services.EventArguments
+namespace TrechtoStreamSDK.Client.Services.EventArguments
 {
           public enum RecordErrorSeverity
           {
@@ -9,6 +9,14 @@
           public class RecordingInfoEventArgs : EventArgs
           {
                     public string Message { get; set; } = string.Empty;
+          }
+
+          public class UserNotificationEventArgs : EventArgs
+          {
+                    public string Title { get; set; } = string.Empty;
+                    public string Message { get; set; } = string.Empty;
+                    public bool IsAlert { get; set; }
+                    public string MemberPrompt { get; set; } = string.Empty;
           }
           public class RecordingErrorEventArgs : EventArgs
           {

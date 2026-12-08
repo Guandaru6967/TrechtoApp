@@ -10,6 +10,7 @@ using StreamingSDK.Domain.IService;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using TrechtoStreamSDK.Client.ViewModels;
+using TrechtoStreamSDK.Client.Services.EventArguments;
 
 namespace TrechtoStreamSDK.Client.Services
 {
@@ -21,7 +22,6 @@ namespace TrechtoStreamSDK.Client.Services
                     public bool IsAudioEnabled { get; set; } = false;
                     public bool Connected { get; set; }=false;
                     public bool Connecting { get; set; } = true;
-                    
           }
 
           public partial class MeetingRoomService
@@ -30,6 +30,21 @@ namespace TrechtoStreamSDK.Client.Services
                     public MeetingSession MeetingSession { get; set; } = new MeetingSession() { };
                     public MeetingParticipantEntity Participant { get; set; } = new MeetingParticipantEntity();
                     public bool IsLeavingMeeting { get; set; } = false;
+                    // Keep an explicit leave in local UI state. The waiting-room component
+                    // must not call GetMeetingConference again for this same meeting, because
+                    // that call registers a new server-side waiting-room participant session.
+                    public string ExplicitlyLeftMeetingId { get; private set; } = string.Empty;
+                    private TaskCompletionSource<bool>? _waitingRoomRejoinRegistration;
+                    public bool SkipWaitingRoomRegistration =>
+                              !string.IsNullOrWhiteSpace(ExplicitlyLeftMeetingId) &&
+                              string.Equals(ExplicitlyLeftMeetingId, MeetingVM?.Meeting.Id, StringComparison.Ordinal);
+                    public void BeginMeetingRoute()
+                    {
+                              // A newly opened route (including reopening the same meeting URL)
+                              // is a fresh admission attempt. Only the in-place waiting room shown
+                              // immediately after Leave should suppress server registration.
+                              ExplicitlyLeftMeetingId = string.Empty;
+                    }
                     public string BaseUrl { get; set; } = string.Empty;
                     HubConnection? connection;
                     MeetingViewModel? MeetingVM { get; set; }
@@ -1006,8 +1021,15 @@ namespace TrechtoStreamSDK.Client.Services
                               connection.On<JoinMeetingResponse>(ClientMethods.ReceiveMeeting, async response =>
                               {
                                         AppLog.Log($"Meeting Received (GetMeeting) :  {JsonSerializer.Serialize(response)}");
-                                        MeetingVM!.JoinedParticipants = response.Participants;
-                                        var participant = response.Participants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                        MeetingVM!.JoinedParticipants = response.Participants ?? new List<MeetingParticipantEntity>();
+                                        var participant = MeetingVM.JoinedParticipants.FirstOrDefault(x => x.Id == response.ParticipantId);
+                                        if (participant is null)
+                                        {
+                                                  _waitingRoomRejoinRegistration?.TrySetException(
+                                                            new InvalidOperationException("The server did not return the current participant in the waiting-room response."));
+                                                  AppLog.Log($"[MEETING] Waiting-room response omitted current participant {response.ParticipantId} for meeting {response.Meeting?.Id}.");
+                                                  return;
+                                        }
 
                                         MeetingVM.MeetingParticipant.Email = participant.Email;
                                         MeetingVM.MeetingParticipant.Id = participant.Id;
@@ -1026,6 +1048,7 @@ namespace TrechtoStreamSDK.Client.Services
                                                   string.Equals(x.UserId, hostId, StringComparison.Ordinal)) == true;
                                         MeetingVM.IsHostWaiting = response.Meeting.IsHostFirstProtocol &&
                                                   !currentUserIsHost && !hostIsPresentInLobbySnapshot;
+                                        _waitingRoomRejoinRegistration?.TrySetResult(true);
                                   /*      if (MeetingVM.JoinedParticipants.Select(x => x.Id).Contains(MeetingVM.Meeting.HostId) || MeetingVM.MeetingParticipant.Id==MeetingVM.Meeting.HostId)
                                         {
                                                   MeetingVM.IsHostWaiting = false;
@@ -1200,6 +1223,21 @@ namespace TrechtoStreamSDK.Client.Services
                               }
                     }
                     public event EventHandler OnStreamWipe;
+
+                    // Shared notification channel used by meeting child components. The
+                    // NotificationComponent renders these through the existing toast UI.
+                    public event EventHandler<UserNotificationEventArgs>? OnUserNotification;
+
+                    public void NotifyUser(string title, string message, bool isAlert = false, string memberPrompt = "")
+                    {
+                              OnUserNotification?.Invoke(this, new UserNotificationEventArgs
+                              {
+                                        Title = title ?? string.Empty,
+                                        Message = message ?? string.Empty,
+                                        IsAlert = isAlert,
+                                        MemberPrompt = memberPrompt ?? string.Empty
+                              });
+                    }
                     public async Task ReconnectMeetingSession() 
                     {
                               // await GetMeeting(string.Empty,MeetingVM.MeetingParticipant.Id);
@@ -1468,17 +1506,33 @@ namespace TrechtoStreamSDK.Client.Services
                     }
                     public async Task JoinMeeting(string username, string userid)
                     {
-                             
+                              var isRejoiningAfterExplicitLeave =
+                                        string.Equals(ExplicitlyLeftMeetingId, MeetingVM?.Meeting.Id, StringComparison.Ordinal);
+
+                              // LeaveMeeting removes the server participant and does not recreate it
+                              // merely to display the terminal waiting room. Re-register only after
+                              // the user explicitly selects Join, and wait for ReceiveMeeting before
+                              // asking the hub to admit that participant.
+                              if (isRejoiningAfterExplicitLeave)
+                              {
+                                        var registrationReady = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                                        _waitingRoomRejoinRegistration = registrationReady;
+                                        try
+                                        {
+                                                  await GetMeeting(username, userid);
+                                                  await registrationReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                                        }
+                                        finally
+                                        {
+                                                  _waitingRoomRejoinRegistration = null;
+                                        }
+                              }
+
                               AppLog.Log($" Joining meeting ......conn state :{connection!.State}");
-                              
-                             /* while (connection?.State != HubConnectionState.Connected)
-                              { }*/
                               await connection!.InvokeAsync("JoinConferenceMeeting", new JoinMeetingRequest
                                         {
                                                   MemberSettings = new ParticipantSettings
                                                   {
-                                                            //VideoEnabled= , 
-                                                            //AudioEnabled=
                                                             VideoEnabled = MeetingVM!.MeetingParticipant.Camera,
                                                             AudioEnabled = MeetingVM!.MeetingParticipant.Mic
                                                   },
@@ -1486,10 +1540,13 @@ namespace TrechtoStreamSDK.Client.Services
                                                   UserId = userid,
                                                   UserName = username
                                         });
-                              
+                              ExplicitlyLeftMeetingId = string.Empty;
                     }
                     public async Task LeaveMeeting() 
                     {
+                              // This is a user-initiated exit, not a temporary network reconnect.
+                              // Suppress waiting-room server registration until JoinMeeting is selected.
+                              ExplicitlyLeftMeetingId = MeetingVM?.Meeting.Id ?? string.Empty;
                               //IsLeavingMeeting = true;
                               
                               if (MeetingVM!.IsRecording) 
@@ -1510,11 +1567,13 @@ namespace TrechtoStreamSDK.Client.Services
                               await CloseAllTransports();
                               MeetingVM!.IsJoining = false;
                               MeetingVM!.IsHostWaiting = false;
-                              await ClearMeetingProperties();
-                              if(FallBackUrl is null || FallBackUrl == string.Empty) 
-                              {
-                                        await GetMeeting(UserName, UserId);
-                              }
+                              await ClearMeetingProperties(preserveWaitingRoomIdentity: true);
+                              // Do not call GetMeetingConference here. That hub method registers a
+                              // new waiting-room participant session, which makes an intentional
+                              // meeting exit look like a reconnect to the server. ClearMeetingProperties
+                              // preserves the meeting details and local identity needed to render the
+                              // waiting room; the server will register the participant only if Join is
+                              // explicitly selected again.
       
                               RouterRtpCapabilites = string.Empty;
                               SendTransportAvailable = false;
@@ -1545,24 +1604,47 @@ namespace TrechtoStreamSDK.Client.Services
                     string UserName { get; set; } = string.Empty;
                     string UserId { get; set; } = string.Empty;
 
-                    public async Task ClearMeetingProperties() 
+                    public async Task ClearMeetingProperties(bool preserveWaitingRoomIdentity = false)
                     {
-                              if(MeetingVM is null) 
+                              if (MeetingVM is null)
                               {
                                         return;
                               }
                               MeetingVM.Participants.Clear();
                               MeetingVM.JoinedParticipants.Clear();
                               MeetingVM.MemberTracks.Clear();
-                              UserName = MeetingVM.MeetingParticipant.UserName;
-                              UserId = MeetingVM.MeetingParticipant.UserId;
-                              MeetingVM.MeetingParticipant = new MeetingParticipantEntity();
-                              var meeting= new MeetingEntity() { Id =MeetingVM.Meeting.Id,Title=MeetingVM.Meeting.Title};
-                              MeetingVM.Meeting = meeting;
+                              var previousParticipant = MeetingVM.MeetingParticipant;
+                              UserName = previousParticipant.UserName;
+                              UserId = previousParticipant.UserId;
+                              if (preserveWaitingRoomIdentity)
+                              {
+                                        // Keep the current meeting metadata and participant identity
+                                        // locally. Rendering the waiting room must not register a new
+                                        // server-side participant session after an explicit Leave.
+                                        MeetingVM.MeetingParticipant = new MeetingParticipantEntity
+                                        {
+                                                  Id = previousParticipant.Id,
+                                                  UserId = previousParticipant.UserId,
+                                                  UserName = previousParticipant.UserName,
+                                                  Email = previousParticipant.Email,
+                                                  MeetingId = MeetingVM.Meeting.Id,
+                                                  Mic = previousParticipant.Mic,
+                                                  Camera = previousParticipant.Camera,
+                                                  Screen = false
+                                        };
+                              }
+                              else
+                              {
+                                        // Retain the existing reset semantics for host-leave handling.
+                                        MeetingVM.MeetingParticipant = new MeetingParticipantEntity();
+                                        MeetingVM.Meeting = new MeetingEntity
+                                        {
+                                                  Id = MeetingVM.Meeting.Id,
+                                                  Title = MeetingVM.Meeting.Title
+                                        };
+                              }
                               MeetingVM.IsJoining = false;
                               MeetingVM.IsWaitingRoom = true;
-                              
-
                     }
 
                     public async Task ToWaitingRoom() 
